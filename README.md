@@ -51,8 +51,8 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
   - **Auto-Stagger & Ripple Edit**: Instantly re-stagger multi-speaker dialogue tracks with any custom gap.
 - **2D Visual Volume Envelope & Fade Handles**: Drag clip handles **horizontally** for smooth Fade-In/Fade-Out ramps and **vertically** (or drag the horizontal gain line) to dial clip volume (0%–150%) with live HUD readouts.
 - **Pitch-Preserved Speed Control (`0.5x–2.0x`)**: Speed up or slow down any individual clip or entire track without chipmunk/robot pitch distortion.
-- **Apple-Native Studio Experience**: Collapsible Right Inspector (**`⌘⌥I`**), silky **Trackpad Pinch & `⌥ Option + Wheel` Zoom**, **`Z`** zoom-to-selection / fit, **Auto-Scroll Follow Playhead** (auto-pauses on manual scroll), **📖 Live Teleprompter Sync** (highlights & centers the active spoken line), borderless edge-drag panels, **vertical drag-to-reorder tracks**, and **60–120fps GPU playhead**.
-- **Project Hub (`Cmd+O`) & Mastering (`Cmd+E`)**: Finder-style **Card / List view toggle**, **Newest / Oldest / Name A–Z / Z–A sorting**, instant auto-save, **100-step Undo/Redo**, Split at Playhead (`Cmd+B`), and one-click **-16 LUFS** broadcast MP3/WAV export with aligned `.srt` subtitles and optional per-track **Stems**.
+- **Flexible Workspace**: Borderless edge-drag resizable panels (Script ↔ Timeline & List ↔ Inspector), **vertical drag-to-reorder tracks**, auto-switching **2-Tab Inspector** (`🎙️ Director & TTS` | `🎚️ Clip Properties`), **60–120fps GPU playhead**, and sticky high-precision time ruler.
+- **Project Hub (`Cmd+O`) & Mastering (`Cmd+E`)**: Instant auto-save, **100-step Undo/Redo**, Split at Playhead (`Cmd+B`), and one-click **-16 LUFS** broadcast MP3/WAV export with aligned `.srt` subtitles and optional per-track **Stems**.
 
 ### 🎵 Huge Zero-API-Key Free SFX & Video BGM Library
 - **★ Favorites Tab**: Star your go-to sounds from any source (including AI-generated music) and save them permanently.
