@@ -37,18 +37,22 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **All 30 Official Multilingual Prebuilt Voices** (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) — every voice natively speaks **24+ languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, and more) with automatic language detection and **zero unwanted translation**.
 - **Cloud Voice Cloning**: Upload a 20–25s voice sample + 5s consent recording directly inside the extensible **Multi-Provider Voice Studio** (with expansion slots ready for Local MLX/Kokoro/GPT-SoVITS & 3rd-party APIs).
 - **Dual-Text Architecture (SRT vs. TTS)**: Keep `display_text` crystal-clean for `.srt` subtitles while customizing `tts_text` with phonetic tweaks and **all 25 official Gemini inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.) plus whole-line **Director Style** prompts.
-- **Cost Guard**: Real-time USD/TWD cost estimation before batch synthesis, plus per-line **Take Re-roll** history.
+- **Line-by-Line & Batch Synthesis + Cost Guard**: Generate any individual line on demand (with full **Take 1 / Take 2 / Take 3** Re-roll history), or batch-generate **Missing** / **All** lines in one click — always previewing real-time USD/TWD cost estimates before synthesis.
 
 ### ✨ Built-in Google Lyria AI Music Generator & Local Library
 - Generate custom **44.1 kHz stereo BGM, intros, and ambient beds** using your same `GEMINI_API_KEY` via **Lyria 3 Clip** (30s · \$0.04) or **Lyria 3.5** (full-length · \$0.08).
 - **Custom Target Duration (3–240s)**: Type any exact duration — shorter clips are automatically trimmed with a smooth FFmpeg fade-out.
 - **Persistent Local AI Library**: Every generated track is auto-saved locally with instant single-channel **Preview / Stop**, **Insert to Timeline**, **★ Star Favorites**, **Inline Rename**, and **Delete** — plus a one-click **`✨ AI Gen`** shortcut right on BGM & SFX track headers.
 
-### 🎚️ Pro DAW Multi-Track Timeline & Mastering
+### 🎚️ Pro DAW Multi-Track Timeline, Smart Edit & Mastering
+- **✨ Smart Edit Suite**:
+  - **Per-Clip Auto-Trim Silence**: Automatically trims leading & trailing dead air strictly inside each individual audio clip while preserving natural conversational gaps between clips.
+  - **One-Click Smart BGM Auto-Ducking**: Automatically ducks background music beneath active speech with smooth crossfades.
+  - **Auto-Stagger & Ripple Edit**: Instantly re-stagger multi-speaker dialogue tracks with any custom gap.
 - **2D Visual Volume Envelope & Fade Handles**: Drag clip handles **horizontally** for smooth Fade-In/Fade-Out ramps and **vertically** (or drag the horizontal gain line) to dial clip volume (0%–150%) with live HUD readouts.
 - **Pitch-Preserved Speed Control (`0.5x–2.0x`)**: Speed up or slow down any individual clip or entire track without chipmunk/robot pitch distortion.
-- **Flexible Workspace**: Borderless edge-drag resizable panels (Script ↔ Timeline & List ↔ Inspector), **vertical drag-to-reorder tracks**, auto-switching **2-Tab Inspector** (`🎙️ Director & TTS` | `🎚️ Clip Properties`), **60–120fps GPU playhead**, and sticky high-precision time ruler.
-- **Project Hub (`Cmd+O`) & Mastering (`Cmd+E`)**: Instant auto-save, **100-step Undo/Redo**, Ripple Edit, Split at Playhead (`Cmd+B`), and one-click **-16 LUFS** broadcast MP3/WAV export with perfectly aligned `.srt` subtitles and optional per-track **Stems**.
+- **Apple-Native Studio Experience**: Collapsible Right Inspector (**`⌘⌥I`**), silky **Trackpad Pinch & `⌥ Option + Wheel` Zoom**, **`Z`** zoom-to-selection / fit, **Auto-Scroll Follow Playhead** (auto-pauses on manual scroll), **📖 Live Teleprompter Sync** (highlights & centers the active spoken line), borderless edge-drag panels, **vertical drag-to-reorder tracks**, and **60–120fps GPU playhead**.
+- **Project Hub (`Cmd+O`) & Mastering (`Cmd+E`)**: Finder-style **Card / List view toggle**, **Newest / Oldest / Name A–Z / Z–A sorting**, instant auto-save, **100-step Undo/Redo**, Split at Playhead (`Cmd+B`), and one-click **-16 LUFS** broadcast MP3/WAV export with aligned `.srt` subtitles and optional per-track **Stems**.
 
 ### 🎵 Huge Zero-API-Key Free SFX & Video BGM Library
 - **★ Favorites Tab**: Star your go-to sounds from any source (including AI-generated music) and save them permanently.
@@ -61,7 +65,8 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 
 ### 🤖 100% AI-Operable via Built-in MCP Server (50 Live Tools)
 - Ships with a native Rust **`heliovox-mcp`** binary bundled inside `HelioVox.app` (`Contents/MacOS/heliovox-mcp`).
-- **41 Full-Parity MCP Tools + 2 Resources + 2 Prompts**: Every project, track, clip, voice, free SFX search, **Lyria AI music generation**, preference, and export action can be driven by **Claude Desktop, Antigravity, Cursor, Windsurf, or Codex** with **real-time UI sync**.
+- **50 Full-Parity MCP Tools + 2 Resources + 2 Prompts**: Every project, track, clip, voice, free SFX search, **Lyria AI music generation**, **Auto-Trim Silence**, **Smart Auto-Ducking**, **Live Playback Control**, preference, and export action can be driven by **Claude Desktop, Antigravity, Cursor, Windsurf, or Codex** with **real-time UI sync**.
+- **✦ Live AI Co-Pilot Presence**: Whenever an external AI edits your timeline via MCP, a top-center Liquid Glass pill (`✦ AI Co-Pilot`) slides in and the touched clip or script line pulses with a 1.4s golden shimmer ring.
 - Built-in **MCP Connection Center** in Preferences (`Cmd+,`): toggle server on/off, configure optional Bearer Token security, and one-click copy client JSON or a localized universal AI prompt.
 
 ### 🌍 Native 7-Language UI
