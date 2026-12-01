@@ -5,10 +5,10 @@
 # HelioVox
 
 ### Estudio nativo de macOS multipista para voz IA, música y pódcast
-**Impulsado por Google Gemini 3.8 Flash TTS & Lyria AI Music · Servidor MCP de 43 herramientas · Apple Liquid Glass UI**
+**DMG de 7.6 MB · App nativa macOS de 14 MB (Rust/Tauri, sin Electron) · Gemini 3.8 TTS & Lyria · 43 herramientas MCP**
 
 [![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voces%20%C2%B7%20BGM%20IA-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-41%20Herramientas-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)

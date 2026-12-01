@@ -55,6 +55,8 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **64 Built-in Royalty-Free Broadcast SFX & BGM**: Intros, transitions, variety SFX, lo-fi/jazz/tech BGM, and ambient beds — 100% offline CC0.
 - **🇯🇵 Japan SoundEffect-Lab (`効果音ラボ`)**: 200+ studio-recorded Japanese commercial-free SFX across 6 categories — **zero API key**.
 - **🎬 Envato Mixkit Stock Music & Video SFX**: Pro video-editing BGM tracks & transition SFX — **zero API key**.
+- **🎧 Unminus Curated Free BGM**: Handpicked high-quality royalty-free background music — **zero API key, no attribution required**.
+- **🌐 Openverse (Official WordPress Audio API)**: Thousands of CC0 / Public Domain music & SFX via official public REST API — **zero API key**.
 - **Freesound CC0**: Optional free API key expansion.
 
 ### 🤖 100% AI-Operable via Built-in MCP Server (43 Live Tools)

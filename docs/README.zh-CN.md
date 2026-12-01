@@ -5,10 +5,10 @@
 # HelioVox
 
 ### 原生 macOS 多轨 AI 语音、配乐与播客广播制作工作室
-**支持 Google Gemini 3.8 Flash TTS & Lyria AI 配乐 · 43 项全功能实时 MCP 协作 · Apple Liquid Glass 界面**
+**7.6 MB 安装包 · 14 MB 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8 TTS & Lyria AI 配乐 · 43 项实时 MCP 工具**
 
 [![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20声线%20%C2%B7%20AI%20配乐-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-41%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授权-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
