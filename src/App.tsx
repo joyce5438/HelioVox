@@ -1605,7 +1605,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.3.0 (macOS Native · Apple Silicon / Universal)
+            Version 1.3.1 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -1953,7 +1953,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.0</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.1</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -2103,9 +2103,21 @@ function HelioVoxInner({
 
           <div className="hub-grid">
             {projectList.map((ps) => (
-              <div key={ps.id} className="hub-card">
-                <div>
-                  <div style={{ fontSize: 15.5, fontWeight: 700, marginBottom: 6 }}>{ps.name}</div>
+              <div key={ps.id} className="hub-card" style={{ minWidth: 0, overflow: "hidden" }}>
+                <div style={{ minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 15.5,
+                      fontWeight: 700,
+                      marginBottom: 6,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                    title={ps.name}
+                  >
+                    {ps.name}
+                  </div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                     {t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}
                   </div>
@@ -2776,12 +2788,12 @@ function HelioVoxInner({
           onMouseDown={(e) => startEdgeResize("timeline", e)}
         />
         <div className="panel-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div className="panel-title">
+          <div style={{ display: "flex", alignItems: "center", gap: 0 }}>
+            <div className="panel-title" style={{ width: 206, flexShrink: 0 }}>
               <Layers size={15} color="var(--accent)" />
               {t("timeline.title")}
             </div>
-            {/* Pro Timeline Transport Deck (Right next to your edit cursor!) */}
+            {/* Pro Timeline Transport Deck — Pixel-aligned with 00:00 (x = 220px) */}
             <div className="timeline-transport">
               <button
                 className="btn btn-icon btn-sm"

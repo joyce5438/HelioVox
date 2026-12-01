@@ -7,7 +7,7 @@
 ### 네이티브 macOS 멀티트랙 AI 보이스 & 팟캐스트 방송 제작 스튜디오
 **Google Gemini 3.8 Flash TTS 지원 · 36개 풀기능 실시간 MCP 서버 · Apple Liquid Glass UI**
 
-[![Version](https://img.shields.io/badge/release-v1.3.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.3.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-상업적%20이용%20금지-EF4444?style=for-the-badge)](../LICENSE)

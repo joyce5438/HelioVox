@@ -7,7 +7,7 @@
 ### 原生 macOS 多轨 AI 语音与播客广播制作工作室
 **支持 Google Gemini 3.8 Flash TTS · 36 项全功能实时 MCP 协作 · Apple Liquid Glass 界面**
 
-[![Version](https://img.shields.io/badge/release-v1.3.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.3.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/许可-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
