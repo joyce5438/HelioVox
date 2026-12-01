@@ -380,6 +380,7 @@ fn add_local_audio_clip(
         trim_start_sec: 0.0,
         trim_end_sec: 0.0,
         gain: 1.0,
+        speed: 1.0,
         fade_in_sec: 0.25,
         fade_out_sec: 0.8,
         peaks,
@@ -708,6 +709,7 @@ struct McpTrackUpdateReq {
     voice_id: Option<String>,
     color: Option<String>,
     volume: Option<f64>,
+    speed: Option<f64>,
     muted: Option<bool>,
     solo: Option<bool>,
 }
@@ -763,6 +765,7 @@ struct McpClipUpdateReq {
     trim_start_sec: Option<f64>,
     trim_end_sec: Option<f64>,
     gain: Option<f64>,
+    speed: Option<f64>,
     fade_in_sec: Option<f64>,
     fade_out_sec: Option<f64>,
 }
@@ -1230,6 +1233,7 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                     voice_id: req.voice_id,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
                     volume: 1.0,
+                    speed: 1.0,
                     muted: false,
                     solo: false,
                 };
@@ -1252,6 +1256,7 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                     if let Some(v) = req.voice_id { tr.voice_id = Some(v); }
                     if let Some(c) = req.color { tr.color = c; }
                     if let Some(vol) = req.volume { tr.volume = vol.clamp(0.0, 2.0); }
+                    if let Some(spd) = req.speed { tr.speed = spd.clamp(0.5, 2.0); }
                     if let Some(m) = req.muted { tr.muted = m; }
                     if let Some(s) = req.solo { tr.solo = s; }
                 }
@@ -1315,6 +1320,7 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                     if let Some(ts) = req.trim_start_sec { c.trim_start_sec = ts.max(0.0); }
                     if let Some(te) = req.trim_end_sec { c.trim_end_sec = te.max(0.0); }
                     if let Some(g) = req.gain { c.gain = g.clamp(0.0, 2.0); }
+                    if let Some(spd) = req.speed { c.speed = spd.clamp(0.5, 2.0); }
                     if let Some(fi) = req.fade_in_sec { c.fade_in_sec = fi.max(0.0); }
                     if let Some(fo) = req.fade_out_sec { c.fade_out_sec = fo.max(0.0); }
                 }
@@ -1405,6 +1411,7 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                     trim_start_sec: 0.0,
                     trim_end_sec: 0.0,
                     gain: 0.7,
+                    speed: 1.0,
                     fade_in_sec: 0.4,
                     fade_out_sec: 1.0,
                     peaks,
@@ -1615,6 +1622,7 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                     trim_start_sec: 0.0,
                     trim_end_sec: 0.0,
                     gain: if req.asset.category == "bgm" { 0.45 } else { 0.85 },
+                    speed: 1.0,
                     fade_in_sec: 0.3,
                     fade_out_sec: 0.8,
                     peaks,

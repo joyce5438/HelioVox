@@ -102,10 +102,10 @@ fn format_srt_time(sec: f64) -> String {
 }
 
 pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> {
-    let track_map: HashMap<&str, (&str, bool, bool)> = project
+    let track_map: HashMap<&str, (&str, bool, bool, f64)> = project
         .tracks
         .iter()
-        .map(|t| (t.id.as_str(), (t.name.as_str(), t.muted, t.solo)))
+        .map(|t| (t.id.as_str(), (t.name.as_str(), t.muted, t.solo, t.speed)))
         .collect();
     let any_solo = project.tracks.iter().any(|t| t.solo);
 
@@ -116,7 +116,7 @@ pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> 
             if c.display_text.trim().is_empty() {
                 return false;
             }
-            if let Some((_, muted, solo)) = track_map.get(c.track_id.as_str()) {
+            if let Some((_, muted, solo, _)) = track_map.get(c.track_id.as_str()) {
                 if *muted {
                     return false;
                 }
@@ -136,12 +136,18 @@ pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> 
 
     let mut out = String::new();
     for (idx, clip) in voice_clips.iter().enumerate() {
-        let dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
+        let track_spd = track_map
+            .get(clip.track_id.as_str())
+            .map(|(_, _, _, spd)| *spd)
+            .unwrap_or(1.0);
+        let eff_speed = (clip.speed * track_spd).clamp(0.5, 2.0);
+        let raw_dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
+        let dur = (raw_dur / eff_speed).max(0.05);
         let start = clip.start_sec.max(0.0);
         let end = start + dur;
         let speaker = track_map
             .get(clip.track_id.as_str())
-            .map(|(n, _, _)| *n)
+            .map(|(n, _, _, _)| *n)
             .unwrap_or("");
         let line_text = if speaker.is_empty() {
             clip.display_text.trim().to_string()
@@ -160,7 +166,7 @@ pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> 
 }
 
 fn mix_clips_with_ffmpeg(
-    clips: &[(&TimelineClip, f64)],
+    clips: &[(&TimelineClip, f64, f64)],
     output_path: &str,
     format: &str,
     normalize_lufs: bool,
@@ -174,11 +180,13 @@ fn mix_clips_with_ffmpeg(
     let mut mix_inputs: Vec<String> = Vec::new();
     let mut max_end = 0.0_f64;
 
-    for (idx, (clip, effective_vol)) in clips.iter().enumerate() {
+    for (idx, (clip, effective_vol, effective_speed)) in clips.iter().enumerate() {
         if !Path::new(&clip.file_path).exists() {
             continue;
         }
-        let dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
+        let spd = effective_speed.clamp(0.5, 2.0);
+        let raw_dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
+        let dur = (raw_dur / spd).max(0.05);
         let end_t = clip.start_sec + dur;
         if end_t > max_end {
             max_end = end_t;
@@ -192,6 +200,9 @@ fn mix_clips_with_ffmpeg(
             clip.trim_start_sec.max(0.0),
             (clip.source_duration_sec - clip.trim_end_sec).max(clip.trim_start_sec + 0.05)
         );
+        if (spd - 1.0).abs() > 0.005 {
+            chain.push_str(&format!(",atempo={spd:.4}"));
+        }
         if clip.fade_in_sec > 0.005 {
             chain.push_str(&format!(",afade=t=in:st=0:d={:.3}", clip.fade_in_sec));
         }
@@ -260,13 +271,13 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
     let track_map: HashMap<&str, &crate::models::Track> =
         project.tracks.iter().map(|t| (t.id.as_str(), t)).collect();
 
-    let mut active_clips: Vec<(&TimelineClip, f64)> = Vec::new();
+    let mut active_clips: Vec<(&TimelineClip, f64, f64)> = Vec::new();
     for clip in &project.clips {
         if let Some(track) = track_map.get(clip.track_id.as_str()) {
             if track.muted || (any_solo && !track.solo) {
                 continue;
             }
-            active_clips.push((clip, clip.gain * track.volume));
+            active_clips.push((clip, clip.gain * track.volume, (clip.speed * track.speed).clamp(0.5, 2.0)));
         }
     }
 
@@ -294,11 +305,11 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
             if track.muted || (any_solo && !track.solo) {
                 continue;
             }
-            let t_clips: Vec<(&TimelineClip, f64)> = project
+            let t_clips: Vec<(&TimelineClip, f64, f64)> = project
                 .clips
                 .iter()
                 .filter(|c| c.track_id == track.id)
-                .map(|c| (c, c.gain * track.volume))
+                .map(|c| (c, c.gain * track.volume, (c.speed * track.speed).clamp(0.5, 2.0)))
                 .collect();
             if t_clips.is_empty() {
                 continue;

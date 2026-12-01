@@ -182,6 +182,34 @@ function HelioVoxInner({
   const [undoStack, setUndoStack] = useState<Project[]>([]);
   const [redoStack, setRedoStack] = useState<Project[]>([]);
 
+  // Clip Clipboard & Custom Liquid Glass Context Menu (replaces WebKit default Reload)
+  const [clipboardClip, setClipboardClip] = useState<TimelineClip | null>(null);
+  const [contextMenu, setContextMenu] = useState<
+    | null
+    | {
+        x: number;
+        y: number;
+        kind: "clip" | "lane";
+        clipId?: string;
+        trackId: string;
+        atSec: number;
+      }
+  >(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setContextMenu(null);
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [contextMenu]);
+
   // Modals
   const [activeModal, setActiveModal] = useState<
     null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about"
@@ -391,17 +419,148 @@ function HelioVoxInner({
     setVuLevels([14, 18, 16, 20, 14]);
   }, []);
 
+  const getClipEffSpeed = useCallback(
+    (clip: TimelineClip, track?: Track) => {
+      const tr = track || project?.tracks.find((t) => t.id === clip.track_id);
+      return Math.min(2.0, Math.max(0.5, (clip.speed ?? 1.0) * (tr?.speed ?? 1.0)));
+    },
+    [project]
+  );
+
+  const getClipEffDur = useCallback(
+    (clip: TimelineClip, track?: Track) => {
+      const raw = Math.max(0.05, clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec);
+      return Math.max(0.05, raw / getClipEffSpeed(clip, track));
+    },
+    [getClipEffSpeed]
+  );
+
+  const handleCopyClip = useCallback(
+    (clipId?: string) => {
+      if (!project) return;
+      const cid = clipId || selectedClipId;
+      const c = project.clips.find((x) => x.id === cid);
+      if (!c) return;
+      setClipboardClip({ ...c });
+      showToast(`已複製片段「${c.label}」(⌘V 貼上)`);
+    },
+    [project, selectedClipId, showToast]
+  );
+
+  const handleCutClip = useCallback(
+    (clipId?: string) => {
+      if (!project) return;
+      const cid = clipId || selectedClipId;
+      const c = project.clips.find((x) => x.id === cid);
+      if (!c) return;
+      setClipboardClip({ ...c });
+      const clips = project.clips.filter((x) => x.id !== cid);
+      setSelectedClipId(null);
+      void commitProject({ ...project, clips });
+      showToast(`已剪下片段「${c.label}」`);
+    },
+    [project, selectedClipId, commitProject, showToast]
+  );
+
+  const handlePasteClip = useCallback(
+    (targetTrackId?: string, atSec?: number) => {
+      if (!project || !clipboardClip) return;
+      const tid = targetTrackId || clipboardClip.track_id;
+      const validTrack = project.tracks.some((t) => t.id === tid) ? tid : project.tracks[0]?.id;
+      if (!validTrack) return;
+      const newClip: TimelineClip = {
+        ...clipboardClip,
+        id: `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        track_id: validTrack,
+        line_id: null,
+        label: `${clipboardClip.label} (複製)`,
+        start_sec: Math.max(0, atSec !== undefined ? atSec : playheadSec),
+      };
+      setSelectedClipId(newClip.id);
+      void commitProject({ ...project, clips: [...project.clips, newClip] });
+      showToast(`已貼上片段於 ${formatTimecode(newClip.start_sec)}`);
+    },
+    [project, clipboardClip, playheadSec, commitProject, showToast]
+  );
+
+  const handleDuplicateClip = useCallback(
+    (clipId?: string) => {
+      if (!project) return;
+      const cid = clipId || selectedClipId;
+      const c = project.clips.find((x) => x.id === cid);
+      if (!c) return;
+      const dur = getClipEffDur(c);
+      const dup: TimelineClip = {
+        ...c,
+        id: `clip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        line_id: null,
+        label: `${c.label} (副本)`,
+        start_sec: c.start_sec + dur + 0.15,
+      };
+      setSelectedClipId(dup.id);
+      void commitProject({ ...project, clips: [...project.clips, dup] });
+      showToast(`已原地複製「${c.label}」`);
+    },
+    [project, selectedClipId, getClipEffDur, commitProject, showToast]
+  );
+
+  const handleSetClipSpeed = useCallback(
+    (clipId: string, speed: number) => {
+      if (!project) return;
+      const clamped = Math.min(2.0, Math.max(0.5, Math.round(speed * 100) / 100));
+      const clips = project.clips.map((c) => (c.id === clipId ? { ...c, speed: clamped } : c));
+      void commitProject({ ...project, clips });
+    },
+    [project, commitProject]
+  );
+
+  const handleSetTrackSpeed = useCallback(
+    (trackId: string, speed: number) => {
+      if (!project) return;
+      const clamped = Math.min(2.0, Math.max(0.5, Math.round(speed * 100) / 100));
+      const tracks = project.tracks.map((t) => (t.id === trackId ? { ...t, speed: clamped } : t));
+      void commitProject({ ...project, tracks });
+    },
+    [project, commitProject]
+  );
+
+  const handleResetClipAudio = useCallback(
+    (clipId: string) => {
+      if (!project) return;
+      const clips = project.clips.map((c) =>
+        c.id === clipId
+          ? { ...c, speed: 1.0, gain: 1.0, trim_start_sec: 0, trim_end_sec: 0, fade_in_sec: 0.02, fade_out_sec: 0.03 }
+          : c
+      );
+      void commitProject({ ...project, clips });
+      showToast("已重設片段速度、修剪與音量");
+    },
+    [project, commitProject, showToast]
+  );
+
+  const handlePreviewSingleClip = useCallback(
+    (clip: TimelineClip) => {
+      if (previewAudioRef.current) previewAudioRef.current.pause();
+      const tr = project?.tracks.find((t) => t.id === clip.track_id);
+      const effSpeed = getClipEffSpeed(clip, tr);
+      const a = new Audio(convertFileSrc(clip.file_path));
+      a.currentTime = clip.trim_start_sec;
+      a.volume = Math.min(1, Math.max(0, clip.gain * (tr?.volume ?? 1.0)));
+      a.playbackRate = effSpeed;
+      (a as unknown as { preservesPitch?: boolean }).preservesPitch = true;
+      previewAudioRef.current = a;
+      a.play().catch(() => {});
+      const stopMs = Math.max(60, getClipEffDur(clip, tr) * 1000);
+      setTimeout(() => a.pause(), stopMs);
+    },
+    [project, getClipEffSpeed, getClipEffDur]
+  );
+
   const totalDurationSec = useMemo(() => {
     if (!project || project.clips.length === 0) return 30;
-    const maxEnd = Math.max(
-      ...project.clips.map(
-        (c) =>
-          c.start_sec +
-          Math.max(0.1, c.source_duration_sec - c.trim_start_sec - c.trim_end_sec)
-      )
-    );
+    const maxEnd = Math.max(...project.clips.map((c) => c.start_sec + getClipEffDur(c)));
     return Math.max(30, maxEnd + 8);
-  }, [project]);
+  }, [project, getClipEffDur]);
 
   const startPlayback = useCallback(() => {
     if (!project) return;
@@ -423,18 +582,19 @@ function HelioVoxInner({
       for (const clip of project.clips) {
         const track = trackMap.get(clip.track_id);
         if (!track || track.muted || (anySolo && !track.solo)) continue;
-        const effDur = Math.max(
-          0.05,
-          clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec
-        );
+        const effSpeed = getClipEffSpeed(clip, track);
+        const effDur = getClipEffDur(clip, track);
         const clipEnd = clip.start_sec + effDur;
         if (cur >= clip.start_sec && cur < clipEnd) {
           activeCount++;
           if (!triggeredClipsRef.current.has(clip.id)) {
             triggeredClipsRef.current.add(clip.id);
             const audio = new Audio(convertFileSrc(clip.file_path));
-            audio.currentTime = clip.trim_start_sec + Math.max(0, cur - clip.start_sec);
+            audio.currentTime =
+              clip.trim_start_sec + Math.max(0, cur - clip.start_sec) * effSpeed;
             audio.volume = Math.min(1, Math.max(0, clip.gain * track.volume));
+            audio.playbackRate = effSpeed;
+            (audio as unknown as { preservesPitch?: boolean }).preservesPitch = true;
             audio.play().catch(() => {});
             audioPoolRef.current.push(audio);
             const stopDelayMs = Math.max(20, (clipEnd - cur) * 1000);
@@ -596,6 +756,18 @@ function HelioVoxInner({
         e.preventDefault();
         if (isPlaying) stopPlayback();
         else startPlayback();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && !inInput && selectedClipId) {
+        e.preventDefault();
+        handleCopyClip();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "x" && !inInput && selectedClipId) {
+        e.preventDefault();
+        handleCutClip();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v" && !inInput && clipboardClip) {
+        e.preventDefault();
+        handlePasteClip();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && !inInput && selectedClipId) {
+        e.preventDefault();
+        handleDuplicateClip();
       } else if ((e.key === "Backspace" || e.key === "Delete") && !inInput && selectedClipId) {
         e.preventDefault();
         handleDeleteSelectedClip();
@@ -608,6 +780,7 @@ function HelioVoxInner({
     project,
     isPlaying,
     selectedClipId,
+    clipboardClip,
     startPlayback,
     stopPlayback,
     closeCurrentProject,
@@ -615,6 +788,10 @@ function HelioVoxInner({
     handleRedo,
     handleSplitSelectedClip,
     handleDeleteSelectedClip,
+    handleCopyClip,
+    handleCutClip,
+    handlePasteClip,
+    handleDuplicateClip,
     showToast,
   ]);
 
@@ -1873,7 +2050,7 @@ function HelioVoxInner({
         {activeModal === "voices" && renderVoiceStudioModal()}
         {activeModal === "settings" && renderSettingsModal()}
         {activeModal === "about" && renderAboutModal()}
-        {(busyMsg || toast) && (
+      {(busyMsg || toast) && (
           <div className="glass-strong status-toast">{busyMsg ? `⏳ ${busyMsg}` : toast}</div>
         )}
       </div>
@@ -1886,7 +2063,15 @@ function HelioVoxInner({
   for (let t = 0; t <= totalDurationSec; t += tickStep) ticks.push(t);
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      onContextMenu={(e) => {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+        }
+      }}
+    >
       {/* Top Broadcast Console Bar */}
       <header className="glass topbar" data-tauri-drag-region>
         <div className="brand-group" data-tauri-drag-region>
@@ -2233,15 +2418,58 @@ function HelioVoxInner({
               >
                 <span>片段音訊：{selectedClip.label}</span>
                 <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>
-                  {selectedClip.start_sec.toFixed(2)}s ·{" "}
-                  {Math.max(
-                    0.05,
-                    selectedClip.source_duration_sec -
-                      selectedClip.trim_start_sec -
-                      selectedClip.trim_end_sec
-                  ).toFixed(2)}
-                  s
+                  {selectedClip.start_sec.toFixed(2)}s · {getClipEffDur(selectedClip).toFixed(2)}s
                 </span>
+              </div>
+              <div className="slider-row">
+                <span>
+                  片段速度（不變聲）：<strong>{(selectedClip.speed ?? 1.0).toFixed(2)}x</strong>（
+                  {Math.round(((selectedClip.speed ?? 1.0) - 1) * 100) >= 0 ? "+" : ""}
+                  {Math.round(((selectedClip.speed ?? 1.0) - 1) * 100)}%）
+                </span>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.0}
+                  step={0.05}
+                  value={selectedClip.speed ?? 1.0}
+                  onChange={(e) => handleSetClipSpeed(selectedClip.id, parseFloat(e.target.value))}
+                />
+                <div className="tag-bar" style={{ marginTop: 2 }}>
+                  {[
+                    { v: 0.8, l: "-20%" },
+                    { v: 0.9, l: "-10%" },
+                    { v: 1.0, l: "1.0x" },
+                    { v: 1.1, l: "+10%" },
+                    { v: 1.2, l: "+20%" },
+                    { v: 1.5, l: "+50%" },
+                  ].map((p) => (
+                    <button
+                      key={p.v}
+                      className={`tag-chip ${Math.abs((selectedClip.speed ?? 1.0) - p.v) < 0.01 ? "btn-active" : ""}`}
+                      onClick={() => handleSetClipSpeed(selectedClip.id, p.v)}
+                    >
+                      {p.l}
+                    </button>
+                  ))}
+                  <button
+                    className="tag-chip"
+                    title="將此速度套用至整條軌道"
+                    onClick={() => {
+                      const spd = selectedClip.speed ?? 1.0;
+                      const tracks = project.tracks.map((tr) =>
+                        tr.id === selectedClip.track_id ? { ...tr, speed: spd } : tr
+                      );
+                      const clips = project.clips.map((c) =>
+                        c.track_id === selectedClip.track_id ? { ...c, speed: 1.0 } : c
+                      );
+                      void commitProject({ ...project, tracks, clips });
+                      showToast(`已將整軌速度設為 ${spd.toFixed(2)}x`);
+                    }}
+                  >
+                    套用整軌
+                  </button>
+                </div>
               </div>
               <div className="slider-row">
                 <span>單句音量：{Math.round(selectedClip.gain * 100)}%</span>
@@ -2477,7 +2705,7 @@ function HelioVoxInner({
                   </div>
                 )}
 
-                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10 }}>
                   <Volume2 size={11} />
                   <input
                     type="range"
@@ -2494,6 +2722,22 @@ function HelioVoxInner({
                       void commitProject({ ...project, tracks }, false);
                     }}
                   />
+                  <select
+                    className="select-input"
+                    title="整軌播放速度（原音高不變聲）"
+                    style={{ width: 54, padding: "1px 3px", fontSize: 10, fontWeight: 700 }}
+                    value={(track.speed ?? 1.0).toFixed(2)}
+                    onChange={(e) => handleSetTrackSpeed(track.id, parseFloat(e.target.value))}
+                  >
+                    <option value="0.75">0.75x</option>
+                    <option value="0.85">0.85x</option>
+                    <option value="0.90">0.9x</option>
+                    <option value="1.00">1.0x</option>
+                    <option value="1.10">1.1x</option>
+                    <option value="1.20">1.2x</option>
+                    <option value="1.35">1.35x</option>
+                    <option value="1.50">1.5x</option>
+                  </select>
                 </div>
               </div>
             ))}
@@ -2523,12 +2767,23 @@ function HelioVoxInner({
                     key={track.id}
                     className="track-lane"
                     style={{ backgroundSize: `${pxPerSec}px 100%` }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const atSec = Math.max(0, (e.clientX - rect.left) / pxPerSec);
+                      setContextMenu({
+                        x: Math.min(e.clientX, window.innerWidth - 265),
+                        y: Math.min(e.clientY, window.innerHeight - 240),
+                        kind: "lane",
+                        trackId: track.id,
+                        atSec,
+                      });
+                    }}
                   >
                     {trackClips.map((clip) => {
-                      const effDur = Math.max(
-                        0.1,
-                        clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec
-                      );
+                      const effSpeed = getClipEffSpeed(clip, track);
+                      const effDur = getClipEffDur(clip, track);
                       const left = clip.start_sec * pxPerSec;
                       const width = Math.max(26, effDur * pxPerSec);
                       const isSel = selectedClipId === clip.id;
@@ -2542,8 +2797,29 @@ function HelioVoxInner({
                             width,
                             background: `linear-gradient(180deg, ${track.color}dd 0%, ${track.color}99 100%)`,
                           }}
-                          onMouseDown={(e) => startClipDrag(e, clip, "move")}
-                          title={`${clip.label}\n${clip.display_text}`}
+                          onMouseDown={(e) => {
+                            if (e.button === 2) return;
+                            startClipDrag(e, clip, "move");
+                          }}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setSelectedClipId(clip.id);
+                            if (clip.line_id) setSelectedLineId(clip.line_id);
+                            const laneEl = e.currentTarget.parentElement;
+                            const atSec = laneEl
+                              ? Math.max(0, (e.clientX - laneEl.getBoundingClientRect().left) / pxPerSec)
+                              : clip.start_sec;
+                            setContextMenu({
+                              x: Math.min(e.clientX, window.innerWidth - 270),
+                              y: Math.min(e.clientY, window.innerHeight - 360),
+                              kind: "clip",
+                              clipId: clip.id,
+                              trackId: track.id,
+                              atSec,
+                            });
+                          }}
+                          title={`${clip.label} (${effSpeed.toFixed(2)}x)\n${clip.display_text}`}
                         >
                           <div
                             className="trim-handle left"
@@ -2551,6 +2827,9 @@ function HelioVoxInner({
                           />
                           <div className="clip-caption">
                             {clip.label} {clip.display_text ? `· ${clip.display_text}` : ""}
+                            {Math.abs(effSpeed - 1.0) > 0.01 && (
+                              <span className="clip-speed-badge">{effSpeed.toFixed(2)}x</span>
+                            )}
                           </div>
                           <div className="clip-waveform">
                             {clip.peaks.map((pk, idx) => (
@@ -3224,6 +3503,196 @@ function HelioVoxInner({
           </div>
         </div>
       )}
+
+      {/* Custom Pro Liquid Glass Context Menu (replaces WebKit default Reload) */}
+      {contextMenu && (() => {
+        const ctxClip = contextMenu.clipId
+          ? project.clips.find((c) => c.id === contextMenu.clipId) || null
+          : null;
+        return (
+          <div
+            className="ctx-menu"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {contextMenu.kind === "clip" && ctxClip ? (
+              <>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    handlePreviewSingleClip(ctxClip);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>▶ 試聽此片段</span>
+                  <span className="ctx-kbd">Space</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={async () => {
+                    setContextMenu(null);
+                    setPlayheadSec(contextMenu.atSec);
+                    try {
+                      const updated = await invoke<Project>("split_clip", {
+                        clipId: ctxClip.id,
+                        splitAtSec: contextMenu.atSec,
+                      });
+                      setProject(updated);
+                      showToast(`已於 ${formatTimecode(contextMenu.atSec)} 分割片段`);
+                    } catch (e) {
+                      showToast(String(e));
+                    }
+                  }}
+                >
+                  <span>✂️ 在此處切割片段</span>
+                  <span className="ctx-kbd">⌘B</span>
+                </button>
+                <div className="ctx-sep" />
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    handleCopyClip(ctxClip.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>📋 複製片段</span>
+                  <span className="ctx-kbd">⌘C</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    handleCutClip(ctxClip.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>✂️ 剪下片段</span>
+                  <span className="ctx-kbd">⌘X</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    handleDuplicateClip(ctxClip.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>📑 原地複製一份</span>
+                  <span className="ctx-kbd">⌘D</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  disabled={!clipboardClip}
+                  onClick={() => {
+                    handlePasteClip(contextMenu.trackId, contextMenu.atSec);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>📥 貼上片段</span>
+                  <span className="ctx-kbd">⌘V</span>
+                </button>
+                <div className="ctx-sep" />
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "3px 10px 0" }}>
+                  ⚡ 快速調速（不變聲，目前 {(ctxClip.speed ?? 1.0).toFixed(2)}x）
+                </div>
+                <div className="ctx-speed-row">
+                  {[
+                    { v: 0.8, l: "-20%" },
+                    { v: 0.9, l: "-10%" },
+                    { v: 1.0, l: "1.0x" },
+                    { v: 1.1, l: "+10%" },
+                    { v: 1.2, l: "+20%" },
+                    { v: 1.5, l: "+50%" },
+                  ].map((p) => (
+                    <button
+                      key={p.v}
+                      className={`tag-chip ${Math.abs((ctxClip.speed ?? 1.0) - p.v) < 0.01 ? "btn-active" : ""}`}
+                      onClick={() => {
+                        handleSetClipSpeed(ctxClip.id, p.v);
+                        setContextMenu(null);
+                      }}
+                    >
+                      {p.l}
+                    </button>
+                  ))}
+                </div>
+                <div className="ctx-sep" />
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    const clips = project.clips.map((c) =>
+                      c.id === ctxClip.id ? { ...c, fade_in_sec: 0.3, fade_out_sec: 0.8 } : c
+                    );
+                    void commitProject({ ...project, clips });
+                    showToast("已套用平滑淡入淡出 (0.3s / 0.8s)");
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>🔉 一鍵平滑淡入淡出</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    handleResetClipAudio(ctxClip.id);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>↺ 重設速度、修剪與音量</span>
+                </button>
+                <div className="ctx-sep" />
+                <button
+                  className="ctx-item danger"
+                  onClick={() => {
+                    const clips = project.clips.filter((c) => c.id !== ctxClip.id);
+                    setSelectedClipId(null);
+                    void commitProject({ ...project, clips });
+                    showToast(`已刪除「${ctxClip.label}」`);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>🗑️ 刪除此片段</span>
+                  <span className="ctx-kbd">⌫</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="ctx-item"
+                  disabled={!clipboardClip}
+                  onClick={() => {
+                    handlePasteClip(contextMenu.trackId, contextMenu.atSec);
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>📥 在此處貼上片段 ({formatTimecode(contextMenu.atSec)})</span>
+                  <span className="ctx-kbd">⌘V</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    setPlayheadSec(contextMenu.atSec);
+                    setSoundTargetTrackId(contextMenu.trackId);
+                    setActiveModal("sounds");
+                    setContextMenu(null);
+                  }}
+                >
+                  <span>🎵 從音效／BGM 庫插入至此處</span>
+                  <span className="ctx-kbd">⌘K</span>
+                </button>
+                <button
+                  className="ctx-item"
+                  onClick={() => {
+                    setPlayheadSec(contextMenu.atSec);
+                    setContextMenu(null);
+                    void handleAddLocalAudio(contextMenu.trackId);
+                  }}
+                >
+                  <span>📁 匯入本機音檔至此處</span>
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {(busyMsg || toast) && (
         <div className="glass-strong status-toast">

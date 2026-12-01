@@ -58,6 +58,7 @@ export interface Track {
   voice_id?: string | null;
   color: string;
   volume: number;
+  speed?: number;
   muted: boolean;
   solo: boolean;
 }
@@ -97,6 +98,7 @@ export interface TimelineClip {
   trim_start_sec: number;
   trim_end_sec: number;
   gain: number;
+  speed?: number;
   fade_in_sec: number;
   fade_out_sec: number;
   peaks: number[];

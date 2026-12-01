@@ -208,6 +208,7 @@ pub fn default_project() -> Project {
                 voice_id: Some("Puck".to_string()),
                 color: "#F59E0B".to_string(),
                 volume: 1.0,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -218,6 +219,7 @@ pub fn default_project() -> Project {
                 voice_id: Some("Kore".to_string()),
                 color: "#EC4899".to_string(),
                 volume: 1.0,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -228,6 +230,7 @@ pub fn default_project() -> Project {
                 voice_id: None,
                 color: "#0EA5E9".to_string(),
                 volume: 0.35,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -294,6 +297,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
                 voice_id: Some("Puck".to_string()),
                 color: "#F59E0B".to_string(),
                 volume: 1.0,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -304,6 +308,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
                 voice_id: Some("Kore".to_string()),
                 color: "#EC4899".to_string(),
                 volume: 1.0,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -314,6 +319,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
                 voice_id: None,
                 color: "#0EA5E9".to_string(),
                 volume: 0.35,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             },
@@ -363,13 +369,21 @@ pub fn split_clip_at(project: &mut Project, clip_id: &str, split_at_sec: f64) ->
         .position(|c| c.id == clip_id)
         .ok_or_else(|| "找不到選中的片段".to_string())?;
     let orig = project.clips[idx].clone();
-    let eff_dur = (orig.source_duration_sec - orig.trim_start_sec - orig.trim_end_sec).max(0.05);
+    let track_speed = project
+        .tracks
+        .iter()
+        .find(|t| t.id == orig.track_id)
+        .map(|t| t.speed)
+        .unwrap_or(1.0);
+    let eff_speed = (orig.speed * track_speed).clamp(0.5, 2.0);
+    let raw_dur = (orig.source_duration_sec - orig.trim_start_sec - orig.trim_end_sec).max(0.05);
+    let eff_dur = (raw_dur / eff_speed).max(0.05);
     let local_offset = split_at_sec - orig.start_sec;
     if local_offset <= 0.1 || local_offset >= eff_dur - 0.1 {
         return Err("請將紅色播放頭移到選中片段的中間位置再按切割 (Cmd+B)".to_string());
     }
 
-    let split_source_pos = orig.trim_start_sec + local_offset;
+    let split_source_pos = orig.trim_start_sec + local_offset * eff_speed;
     let ratio = (local_offset / eff_dur).clamp(0.05, 0.95);
     let peak_split = ((orig.peaks.len() as f64) * ratio).round() as usize;
     let peak_split = peak_split.clamp(1, orig.peaks.len().saturating_sub(1).max(1));
@@ -427,7 +441,16 @@ pub fn restagger_voice_clips(project: &mut Project) {
             let prev = old_clips.get(&line.id);
             let trim_start = prev.map(|c| c.trim_start_sec).unwrap_or(0.0);
             let trim_end = prev.map(|c| c.trim_end_sec).unwrap_or(0.0);
-            let eff_dur = (take.duration_sec - trim_start - trim_end).max(0.05);
+            let clip_spd = prev.map(|c| c.speed).unwrap_or(1.0);
+            let track_spd = project
+                .tracks
+                .iter()
+                .find(|t| t.id == line.track_id)
+                .map(|t| t.speed)
+                .unwrap_or(1.0);
+            let eff_spd = (clip_spd * track_spd).clamp(0.5, 2.0);
+            let raw_dur = (take.duration_sec - trim_start - trim_end).max(0.05);
+            let eff_dur = (raw_dur / eff_spd).max(0.05);
 
             new_clips.push(TimelineClip {
                 id: prev
@@ -443,6 +466,7 @@ pub fn restagger_voice_clips(project: &mut Project) {
                 trim_start_sec: trim_start,
                 trim_end_sec: trim_end,
                 gain: prev.map(|c| c.gain).unwrap_or(1.0),
+                speed: clip_spd,
                 fade_in_sec: prev.map(|c| c.fade_in_sec).unwrap_or(0.02),
                 fade_out_sec: prev.map(|c| c.fade_out_sec).unwrap_or(0.03),
                 peaks: take.peaks.clone(),
@@ -539,6 +563,7 @@ pub fn parse_raw_script(project: &mut Project, raw_text: &str, mode: &str) -> us
                 voice_id: Some("Kore".to_string()),
                 color,
                 volume: 1.0,
+                speed: 1.0,
                 muted: false,
                 solo: false,
             });

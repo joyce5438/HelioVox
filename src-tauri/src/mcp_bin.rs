@@ -225,6 +225,7 @@ fn tool_definitions() -> Value {
                     "voice_id": { "type": "string" },
                     "color": { "type": "string" },
                     "volume": { "type": "number" },
+                    "speed": { "type": "number", "description": "Whole-track pitch-preserved playback speed (0.5 to 2.0, default 1.0)" },
                     "muted": { "type": "boolean" },
                     "solo": { "type": "boolean" }
                 },
@@ -265,6 +266,7 @@ fn tool_definitions() -> Value {
                     "trim_start_sec": { "type": "number" },
                     "trim_end_sec": { "type": "number" },
                     "gain": { "type": "number" },
+                    "speed": { "type": "number", "description": "Single-clip pitch-preserved playback speed (0.5 to 2.0, default 1.0)" },
                     "fade_in_sec": { "type": "number" },
                     "fade_out_sec": { "type": "number" }
                 },

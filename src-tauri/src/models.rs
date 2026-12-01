@@ -98,6 +98,10 @@ pub struct VoiceProfile {
     pub expire_time: Option<String>,
 }
 
+fn default_speed() -> f64 {
+    1.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Track {
     pub id: String,
@@ -106,6 +110,8 @@ pub struct Track {
     pub voice_id: Option<String>,
     pub color: String,
     pub volume: f64,
+    #[serde(default = "default_speed")]
+    pub speed: f64,
     pub muted: bool,
     pub solo: bool,
 }
@@ -148,6 +154,8 @@ pub struct TimelineClip {
     pub trim_start_sec: f64,
     pub trim_end_sec: f64,
     pub gain: f64,
+    #[serde(default = "default_speed")]
+    pub speed: f64,
     pub fade_in_sec: f64,
     pub fade_out_sec: f64,
     pub peaks: Vec<f32>,
