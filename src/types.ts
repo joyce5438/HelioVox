@@ -1,0 +1,130 @@
+export interface AppSettings {
+  api_key: string;
+  tts_model: string;
+  default_gap_sec: number;
+  freesound_api_key: string;
+  theme: "light" | "dark";
+  locale: "en" | "zh-TW" | "zh-CN" | "ja" | "ko" | "es" | "fr";
+  mcp_enabled: boolean;
+  mcp_port: number;
+  mcp_api_token: string;
+  update_feed_url: string;
+  favorite_sounds: SoundAsset[];
+}
+
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  release_notes: string;
+  download_url: string;
+  status_message: string;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  project_dir: string;
+  line_count: number;
+  clip_count: number;
+}
+
+export interface SoundAsset {
+  id: string;
+  name: string;
+  category: string;
+  duration_sec: number;
+  license: string;
+  author: string;
+  local_path?: string | null;
+  preview_url?: string | null;
+}
+
+export interface VoiceProfile {
+  id: string;
+  display_name: string;
+  kind: "prebuilt" | "replicated";
+  google_voice_id: string;
+  language_code: string;
+  source_audio_path?: string | null;
+  consent_audio_path?: string | null;
+  expire_time?: string | null;
+}
+
+export interface Track {
+  id: string;
+  name: string;
+  kind: "speaker" | "bgm" | "sfx";
+  voice_id?: string | null;
+  color: string;
+  volume: number;
+  muted: boolean;
+  solo: boolean;
+}
+
+export interface AudioTake {
+  id: string;
+  label: string;
+  file_path: string;
+  duration_sec: number;
+  peaks: number[];
+  style_used: string;
+  tts_text_used: string;
+  created_at: string;
+}
+
+export interface ScriptLine {
+  id: string;
+  track_id: string;
+  speaker_name: string;
+  scene: string;
+  display_text: string;
+  tts_text: string;
+  style: string;
+  takes: AudioTake[];
+  active_take_id?: string | null;
+}
+
+export interface TimelineClip {
+  id: string;
+  track_id: string;
+  line_id?: string | null;
+  label: string;
+  display_text: string;
+  file_path: string;
+  start_sec: number;
+  source_duration_sec: number;
+  trim_start_sec: number;
+  trim_end_sec: number;
+  gain: number;
+  fade_in_sec: number;
+  fade_out_sec: number;
+  peaks: number[];
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  project_dir: string;
+  default_gap_sec: number;
+  ripple_edit: boolean;
+  tracks: Track[];
+  lines: ScriptLine[];
+  clips: TimelineClip[];
+}
+
+export interface CostEstimate {
+  line_count: number;
+  total_chars: number;
+  est_seconds: number;
+  est_usd: number;
+  est_twd: number;
+  model: string;
+}
+
+export interface ExportResult {
+  audio_path: string;
+  srt_path?: string | null;
+  stem_paths: string[];
+  total_duration_sec: number;
+}

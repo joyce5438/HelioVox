@@ -1,0 +1,3235 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  ArrowLeft,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  Globe,
+  Layers,
+  Mic,
+  Moon,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Scissors,
+  Search,
+  Settings,
+  Sparkles,
+  Star,
+  Sun,
+  Terminal,
+  Trash2,
+  Undo2,
+  Volume2,
+  X,
+} from "lucide-react";
+import { I18nProvider, SUPPORTED_LOCALES, useI18n, type LocaleCode } from "./i18n";
+import type {
+  AppSettings,
+  CostEstimate,
+  ExportResult,
+  Project,
+  ProjectSummary,
+  ScriptLine,
+  SoundAsset,
+  TimelineClip,
+  Track,
+  UpdateCheckResult,
+  VoiceProfile,
+} from "./types";
+
+// Official Gemini 3.8 Flash TTS Inline Vocal Tags (Point-in-time events inside transcript)
+const OFFICIAL_TAG_GROUPS: {
+  group: string;
+  tags: { tag: string; label: string }[];
+}[] = [
+  {
+    group: "笑聲",
+    tags: [
+      { tag: "<chuckle>", label: "輕笑" },
+      { tag: "<laugh>", label: "大笑" },
+      { tag: "<giggle>", label: "咯咯笑" },
+      { tag: "<snicker>", label: "偷笑" },
+      { tag: "<cheer>", label: "歡呼" },
+    ],
+  },
+  {
+    group: "停頓與呼吸",
+    tags: [
+      { tag: "<short pause>", label: "短停頓" },
+      { tag: "<long pause>", label: "長停頓" },
+      { tag: "<breath>", label: "吸氣" },
+      { tag: "<heavy breath>", label: "深呼吸" },
+      { tag: "<exhales>", label: "吐氣" },
+      { tag: "<sigh>", label: "嘆氣" },
+      { tag: "<phew>", label: "鬆口氣" },
+      { tag: "<yawn>", label: "打哈欠" },
+    ],
+  },
+  {
+    group: "情緒反應",
+    tags: [
+      { tag: "<gasp>", label: "驚訝倒抽氣" },
+      { tag: "<tsk>", label: "嘖一聲" },
+      { tag: "<pff>", label: "噗嗤不屑" },
+      { tag: "<groan>", label: "無奈呻吟" },
+      { tag: "<snort>", label: "嗤鼻" },
+      { tag: "<argh>", label: "懊惱" },
+      { tag: "<sob>", label: "啜泣" },
+    ],
+  },
+  {
+    group: "喉嚨與聲量",
+    tags: [
+      { tag: "<throat-clearing>", label: "清喉嚨" },
+      { tag: "<cough>", label: "咳嗽" },
+      { tag: "<sneeze>", label: "打噴嚏" },
+      { tag: "<whispers>", label: "壓低耳語" },
+      { tag: "<shout>", label: "大喊" },
+    ],
+  },
+];
+
+// Universal cross-topic Turn-level Delivery Styles (speech_metadata.style)
+const UNIVERSAL_STYLE_PRESETS: { label: string; value: string }[] = [
+  { label: "自然聊天", value: "warm, relaxed conversational tone, natural pacing" },
+  { label: "專業說書", value: "clear, articulate storytelling tone, engaging and steady" },
+  { label: "沉穩播報", value: "calm, authoritative broadcast news anchor tone" },
+  { label: "好奇追問", value: "curious, inquisitive tone with slightly rising intonation" },
+  { label: "幽默調侃", value: "playful, light-hearted, slightly teasing with a smile" },
+  { label: "溫柔感性", value: "gentle, empathetic, nostalgic and warm tone" },
+  { label: "激動興奮", value: "energetic, excited, enthusiastic and fast-paced" },
+  { label: "低聲神秘", value: "hushed, suspenseful, intimate whispering tone" },
+];
+
+const CONSENT_PHRASE =
+  "I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.";
+
+function formatTimecode(sec: number): string {
+  const s = Math.max(0, sec);
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  const whole = Math.floor(rem);
+  const centi = Math.floor((rem - whole) * 100);
+  return `${String(mins).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${String(centi).padStart(2, "0")}`;
+}
+
+export default function App() {
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+
+  useEffect(() => {
+    invoke<AppSettings>("get_settings").then((s) => {
+      setSettings(s);
+      document.documentElement.setAttribute("data-theme", s.theme || "light");
+    });
+    const unlisten = listen<AppSettings>("settings-updated", (evt) => {
+      setSettings(evt.payload);
+      document.documentElement.setAttribute("data-theme", evt.payload.theme || "light");
+    });
+    return () => {
+      unlisten.then((u) => u());
+    };
+  }, []);
+
+  if (!settings) {
+    return (
+      <div className="app-shell" style={{ justifyContent: "center", alignItems: "center" }}>
+        <div className="glass" style={{ padding: "24px 32px", fontWeight: 700 }}>
+          正在載入 HelioVox 1.1...
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <I18nProvider locale={(settings.locale as LocaleCode) || "zh-TW"}>
+      <HelioVoxInner settings={settings} setSettings={setSettings} />
+    </I18nProvider>
+  );
+}
+
+function HelioVoxInner({
+  settings,
+  setSettings,
+}: {
+  settings: AppSettings;
+  setSettings: React.Dispatch<React.SetStateAction<AppSettings | null>>;
+}) {
+  const { locale, t, presets } = useI18n();
+  const [viewMode, setViewMode] = useState<"hub" | "studio">("hub");
+  const [project, setProject] = useState<Project | null>(null);
+  const [voices, setVoices] = useState<VoiceProfile[]>([]);
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [tagGroupIdx, setTagGroupIdx] = useState<number>(0);
+  const [pxPerSec, setPxPerSec] = useState<number>(64);
+  const [playheadSec, setPlayheadSec] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [vuLevels, setVuLevels] = useState<number[]>([20, 35, 28, 45, 30]);
+  const [busyMsg, setBusyMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Undo/Redo stacks (up to 100 steps)
+  const [undoStack, setUndoStack] = useState<Project[]>([]);
+  const [redoStack, setRedoStack] = useState<Project[]>([]);
+
+  // Modals
+  const [activeModal, setActiveModal] = useState<
+    null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about"
+  >(null);
+
+  // Settings & Updater state
+  const [settingsTab, setSettingsTab] = useState<"general" | "ai" | "mcp" | "updates">("general");
+  const [mcpSnippetTab, setMcpSnippetTab] = useState<"json" | "prompt">("json");
+  const [showMcpToken, setShowMcpToken] = useState<boolean>(false);
+  const [mcpBinaryPath, setMcpBinaryPath] = useState<string>("heliovox-mcp");
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+
+  // Voice Studio Provider + Subtab
+  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "local" | "external">("gemini");
+  const [voiceSubTab, setVoiceSubTab] = useState<"browse" | "clone">("browse");
+  const [voiceSearch, setVoiceSearch] = useState<string>("");
+
+  // Projects state
+  const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
+  const [newProjName, setNewProjName] = useState<string>("");
+
+  // Import state
+  const [importText, setImportText] = useState<string>("");
+  const [importMode, setImportMode] = useState<"both" | "tts_only" | "display_only">("both");
+
+  // Cost state
+  const [costEst, setCostEst] = useState<CostEstimate | null>(null);
+  const [costOnlyMissing, setCostOnlyMissing] = useState<boolean>(true);
+
+  // Sound Library state (5 tabs: favorites | builtin (64) | jplab (Japan no-key) | mixkit (Video BGM/SFX no-key) | freesound)
+  const [soundTab, setSoundTab] = useState<"favorites" | "builtin" | "jplab" | "mixkit" | "online">("builtin");
+  const [builtinSounds, setBuiltinSounds] = useState<SoundAsset[]>([]);
+  const [builtinCategory, setBuiltinCategory] = useState<string>("all");
+  const [builtinFilter, setBuiltinFilter] = useState<string>("");
+  const [jpCategory, setJpCategory] = useState<string>("anime");
+  const [jpQuery, setJpQuery] = useState<string>("");
+  const [jpSounds, setJpSounds] = useState<SoundAsset[]>([]);
+  const [mixkitKind, setMixkitKind] = useState<"music" | "sfx">("music");
+  const [mixkitQuery, setMixkitQuery] = useState<string>("");
+  const [mixkitSounds, setMixkitSounds] = useState<SoundAsset[]>([]);
+  const [onlineSounds, setOnlineSounds] = useState<SoundAsset[]>([]);
+  const [soundQuery, setSoundQuery] = useState<string>("whoosh");
+  const [soundPage, setSoundPage] = useState<number>(1);
+  const [soundTargetTrackId, setSoundTargetTrackId] = useState<string>("");
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Voice replication form
+  const [newVoiceName, setNewVoiceName] = useState("");
+  const [newVoiceLang, setNewVoiceLang] = useState("en-US");
+  const [newVoiceSource, setNewVoiceSource] = useState("");
+  const [newVoiceConsent, setNewVoiceConsent] = useState("");
+  const [auditionText, setAuditionText] = useState(presets.auditionSample);
+  const [auditionEdited, setAuditionEdited] = useState(false);
+
+  // Auto-adapt audition sample when user switches UI language (unless they customized it)
+  useEffect(() => {
+    if (!auditionEdited) {
+      setAuditionText(presets.auditionSample);
+    }
+  }, [locale, presets.auditionSample, auditionEdited]);
+
+  // Export & Settings form
+  const [exportFormat, setExportFormat] = useState<"mp3" | "wav">("mp3");
+  const [exportLufs, setExportLufs] = useState(true);
+  const [exportSrt, setExportSrt] = useState(true);
+  const [exportStems, setExportStems] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+
+  // Playback engine refs
+  const audioPoolRef = useRef<HTMLAudioElement[]>([]);
+  const rafRef = useRef<number | null>(null);
+  const playStartWallRef = useRef<number>(0);
+  const playStartSecRef = useRef<number>(0);
+  const triggeredClipsRef = useRef<Set<string>>(new Set());
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4200);
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    const list = await invoke<ProjectSummary[]>("list_projects");
+    setProjectList(list);
+  }, []);
+
+  // Initial load
+  useEffect(() => {
+    (async () => {
+      try {
+        const [list, v, bs, mcpBin] = await Promise.all([
+          invoke<ProjectSummary[]>("list_projects"),
+          invoke<VoiceProfile[]>("list_voices"),
+          invoke<SoundAsset[]>("list_builtin_sounds"),
+          invoke<string>("get_mcp_binary_path"),
+        ]);
+        setProjectList(list);
+        setVoices(v);
+        setBuiltinSounds(bs);
+        setMcpBinaryPath(mcpBin);
+      } catch (e) {
+        showToast(`初始化失敗：${String(e)}`);
+      }
+    })();
+
+    const unlistenProj = listen<Project>("project-updated", (evt) => {
+      setProject(evt.payload);
+      showToast("已即時同步 MCP 更新");
+    });
+    return () => {
+      unlistenProj.then((u) => u());
+    };
+  }, [showToast]);
+
+  const enterProject = useCallback((p: Project) => {
+    setProject(p);
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedLineId(p.lines[0]?.id || null);
+    setSelectedClipId(null);
+    setPlayheadSec(0);
+    const bgm = p.tracks.find((tr) => tr.kind !== "speaker") || p.tracks[0];
+    if (bgm) setSoundTargetTrackId(bgm.id);
+    setViewMode("studio");
+  }, []);
+
+  const closeCurrentProject = useCallback(async () => {
+    if (project) {
+      await invoke("update_project", { project }).catch(() => {});
+    }
+    await refreshProjects();
+    setViewMode("hub");
+    setActiveModal(null);
+  }, [project, refreshProjects]);
+
+  const commitProject = useCallback(
+    async (next: Project, recordUndo = true) => {
+      if (recordUndo && project) {
+        setUndoStack((prev) => [...prev.slice(-99), project]);
+        setRedoStack([]);
+      }
+      setProject(next);
+      try {
+        await invoke("update_project", { project: next });
+      } catch (e) {
+        showToast(`存檔失敗：${String(e)}`);
+      }
+    },
+    [project, showToast]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0 || !project) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((s) => [...s, project]);
+    setProject(prev);
+    void invoke("update_project", { project: prev });
+  }, [undoStack, project]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0 || !project) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((s) => s.slice(0, -1));
+    setUndoStack((s) => [...s, project]);
+    setProject(next);
+    void invoke("update_project", { project: next });
+  }, [redoStack, project]);
+
+  const handleSplitSelectedClip = useCallback(async () => {
+    if (!project || !selectedClipId) {
+      showToast("請先點選時間軸上的片段，再將紅色播放頭移到切割位置按 Cmd+B");
+      return;
+    }
+    try {
+      setUndoStack((prev) => [...prev.slice(-29), project]);
+      setRedoStack([]);
+      const updated = await invoke<Project>("split_clip", {
+        clipId: selectedClipId,
+        splitAtSec: playheadSec,
+      });
+      setProject(updated);
+      showToast(`已在 ${formatTimecode(playheadSec)} 分割片段`);
+    } catch (e) {
+      showToast(String(e));
+    }
+  }, [project, selectedClipId, playheadSec, showToast]);
+
+  const handleDeleteSelectedClip = useCallback(() => {
+    if (!project || !selectedClipId) return;
+    const clips = project.clips.filter((c) => c.id !== selectedClipId);
+    setSelectedClipId(null);
+    void commitProject({ ...project, clips });
+    showToast("已刪除選中片段");
+  }, [project, selectedClipId, commitProject, showToast]);
+
+  const stopPlayback = useCallback(() => {
+    setIsPlaying(false);
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    for (const a of audioPoolRef.current) {
+      a.pause();
+      a.src = "";
+    }
+    audioPoolRef.current = [];
+    triggeredClipsRef.current.clear();
+    setVuLevels([14, 18, 16, 20, 14]);
+  }, []);
+
+  const totalDurationSec = useMemo(() => {
+    if (!project || project.clips.length === 0) return 30;
+    const maxEnd = Math.max(
+      ...project.clips.map(
+        (c) =>
+          c.start_sec +
+          Math.max(0.1, c.source_duration_sec - c.trim_start_sec - c.trim_end_sec)
+      )
+    );
+    return Math.max(30, maxEnd + 8);
+  }, [project]);
+
+  const startPlayback = useCallback(() => {
+    if (!project) return;
+    stopPlayback();
+    setIsPlaying(true);
+    playStartWallRef.current = performance.now();
+    playStartSecRef.current = playheadSec;
+    triggeredClipsRef.current = new Set();
+
+    const anySolo = project.tracks.some((t) => t.solo);
+    const trackMap = new Map(project.tracks.map((t) => [t.id, t]));
+
+    const tick = () => {
+      const elapsed = (performance.now() - playStartWallRef.current) / 1000;
+      const cur = playStartSecRef.current + elapsed;
+      setPlayheadSec(cur);
+
+      let activeCount = 0;
+      for (const clip of project.clips) {
+        const track = trackMap.get(clip.track_id);
+        if (!track || track.muted || (anySolo && !track.solo)) continue;
+        const effDur = Math.max(
+          0.05,
+          clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec
+        );
+        const clipEnd = clip.start_sec + effDur;
+        if (cur >= clip.start_sec && cur < clipEnd) {
+          activeCount++;
+          if (!triggeredClipsRef.current.has(clip.id)) {
+            triggeredClipsRef.current.add(clip.id);
+            const audio = new Audio(convertFileSrc(clip.file_path));
+            audio.currentTime = clip.trim_start_sec + Math.max(0, cur - clip.start_sec);
+            audio.volume = Math.min(1, Math.max(0, clip.gain * track.volume));
+            audio.play().catch(() => {});
+            audioPoolRef.current.push(audio);
+            const stopDelayMs = Math.max(20, (clipEnd - cur) * 1000);
+            setTimeout(() => {
+              audio.pause();
+            }, stopDelayMs);
+          }
+        }
+      }
+
+      if (activeCount > 0) {
+        setVuLevels([
+          35 + Math.random() * 55,
+          45 + Math.random() * 50,
+          55 + Math.random() * 45,
+          40 + Math.random() * 55,
+          30 + Math.random() * 50,
+        ]);
+      } else {
+        setVuLevels([12, 16, 14, 18, 12]);
+      }
+
+      if (cur >= totalDurationSec) {
+        stopPlayback();
+        setPlayheadSec(0);
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, [project, playheadSec, totalDurationSec, stopPlayback]);
+
+  const toggleTheme = useCallback(async () => {
+    if (!settings) return;
+    const nextTheme = settings.theme === "light" ? "dark" : "light";
+    const next = { ...settings, theme: nextTheme as "light" | "dark" };
+    document.documentElement.setAttribute("data-theme", nextTheme);
+    setSettings(next);
+    await invoke("update_settings", { settings: next });
+  }, [settings]);
+
+  // Listen to native macOS Menu Bar events!
+  useEffect(() => {
+    const unlistenMenu = listen<string>("menu-action", (evt) => {
+      switch (evt.payload) {
+        case "open_about":
+          setActiveModal("about");
+          break;
+        case "check_updates":
+          setActiveModal("about");
+          setCheckingUpdate(true);
+          void invoke<UpdateCheckResult>("check_for_updates")
+            .then((res) => setUpdateResult(res))
+            .catch((e) => showToast(String(e)))
+            .finally(() => setCheckingUpdate(false));
+          break;
+        case "open_settings":
+          setActiveModal("settings");
+          break;
+        case "new_project":
+        case "open_project":
+          void refreshProjects();
+          setViewMode("hub");
+          break;
+        case "close_project":
+          stopPlayback();
+          void closeCurrentProject();
+          break;
+        case "save_project":
+          if (project) {
+            void invoke("update_project", { project }).then(() =>
+              showToast(`專案「${project.name}」已儲存`)
+            );
+          }
+          break;
+        case "import_script":
+          setActiveModal("import");
+          break;
+        case "export_master":
+          setActiveModal("export");
+          break;
+        case "undo":
+          handleUndo();
+          break;
+        case "redo":
+          handleRedo();
+          break;
+        case "split_clip":
+          void handleSplitSelectedClip();
+          break;
+        case "delete_clip":
+          handleDeleteSelectedClip();
+          break;
+        case "open_sounds":
+          setActiveModal("sounds");
+          break;
+        case "open_voices":
+          setActiveModal("voices");
+          break;
+        case "toggle_theme":
+          void toggleTheme();
+          break;
+        case "zoom_in":
+          setPxPerSec((p) => Math.min(160, p + 16));
+          break;
+        case "zoom_out":
+          setPxPerSec((p) => Math.max(24, p - 16));
+          break;
+        case "toggle_play":
+          if (isPlaying) stopPlayback();
+          else startPlayback();
+          break;
+        case "jump_start":
+          setPlayheadSec(0);
+          break;
+      }
+    });
+    return () => {
+      unlistenMenu.then((u) => u());
+    };
+  }, [
+    project,
+    isPlaying,
+    refreshProjects,
+    handleUndo,
+    handleRedo,
+    handleSplitSelectedClip,
+    handleDeleteSelectedClip,
+    toggleTheme,
+    startPlayback,
+    stopPlayback,
+    closeCurrentProject,
+    showToast,
+  ]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "w" && viewMode === "studio") {
+        e.preventDefault();
+        void closeCurrentProject();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        void handleSplitSelectedClip();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (project) {
+          void invoke("update_project", { project }).then(() =>
+            showToast(`專案「${project.name}」已儲存`)
+          );
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !inInput) {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if (e.code === "Space" && !inInput) {
+        e.preventDefault();
+        if (isPlaying) stopPlayback();
+        else startPlayback();
+      } else if ((e.key === "Backspace" || e.key === "Delete") && !inInput && selectedClipId) {
+        e.preventDefault();
+        handleDeleteSelectedClip();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    viewMode,
+    project,
+    isPlaying,
+    selectedClipId,
+    startPlayback,
+    stopPlayback,
+    closeCurrentProject,
+    handleUndo,
+    handleRedo,
+    handleSplitSelectedClip,
+    handleDeleteSelectedClip,
+    showToast,
+  ]);
+
+  const handleGenerateLine = async (lineId: string) => {
+    setBusyMsg("正在呼叫 Gemini 3.8 Flash TTS 生成單句並自動排軌...");
+    try {
+      const updated = await invoke<Project>("generate_line_audio", { lineId });
+      setProject(updated);
+      showToast("單句生成完成，已自動交錯排上時間軸");
+    } catch (e) {
+      showToast(`生成失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const openCostModal = async (onlyMissing: boolean) => {
+    if (!project) return;
+    setCostOnlyMissing(onlyMissing);
+    const ids = project.lines
+      .filter((l) => !onlyMissing || l.takes.length === 0)
+      .map((l) => l.id);
+    if (ids.length === 0) {
+      showToast("所有台詞都已有音訊；如需重跑請點單句 Re-roll 或選擇全部重跑");
+      return;
+    }
+    const est = await invoke<CostEstimate>("estimate_generation_cost", { lineIds: ids });
+    setCostEst(est);
+    setActiveModal("cost");
+  };
+
+  const confirmBatchGenerate = async () => {
+    setActiveModal(null);
+    setBusyMsg("正在逐句合成並自動交錯排列到雙軌時間軸...");
+    try {
+      const updated = await invoke<Project>("generate_all_lines", {
+        onlyMissing: costOnlyMissing,
+      });
+      setProject(updated);
+      showToast("整集生成完成，已自動按字稿順序交錯排好！");
+    } catch (e) {
+      showToast(`批次生成失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleRestagger = async (gap: number) => {
+    try {
+      const updated = await invoke<Project>("restagger_timeline", { gapSec: gap });
+      setProject(updated);
+      showToast(`已依 ${gap.toFixed(2)}s 間隔重新交錯排列雙軌`);
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
+
+  const handleAddTrack = (kind: "speaker" | "bgm" | "sfx") => {
+    if (!project) return;
+    const colors = ["#10B981", "#8B5CF6", "#0EA5E9", "#F97316", "#F59E0B", "#EC4899"];
+    const name =
+      kind === "speaker"
+        ? `來賓 ${project.tracks.filter((t) => t.kind === "speaker").length + 1}`
+        : kind === "bgm"
+        ? `BGM ${project.tracks.filter((t) => t.kind === "bgm").length + 1}`
+        : `音效 SFX ${project.tracks.filter((t) => t.kind === "sfx").length + 1}`;
+    const nextTrack: Track = {
+      id: `track-${Date.now()}`,
+      name,
+      kind,
+      voice_id: kind === "speaker" ? "Kore" : null,
+      color: colors[project.tracks.length % colors.length],
+      volume: kind === "bgm" ? 0.35 : 1.0,
+      muted: false,
+      solo: false,
+    };
+    void commitProject({ ...project, tracks: [...project.tracks, nextTrack] });
+  };
+
+  const handleAddLocalAudio = async (trackId: string) => {
+    const picked = await open({
+      multiple: false,
+      filters: [{ name: "Audio", extensions: ["wav", "mp3", "m4a", "aac", "flac"] }],
+    });
+    if (!picked || typeof picked !== "string") return;
+    setBusyMsg("正在匯入音訊並計算波形...");
+    try {
+      const updated = await invoke<Project>("add_local_audio_clip", {
+        trackId,
+        sourcePath: picked,
+        startSec: playheadSec,
+      });
+      setProject(updated);
+      showToast("本機音訊已匯入時間軸");
+    } catch (e) {
+      showToast(`匯入失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handlePreviewSound = async (asset: SoundAsset) => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+    }
+    try {
+      const localPath = await invoke<string>("prepare_sound_preview", { asset });
+      const a = new Audio(convertFileSrc(localPath));
+      previewAudioRef.current = a;
+      await a.play();
+    } catch (e) {
+      showToast(`試聽失敗：${String(e)}`);
+    }
+  };
+
+  const toggleFavoriteSound = async (asset: SoundAsset) => {
+    const cur = settings.favorite_sounds || [];
+    const exists = cur.some((x) => x.id === asset.id);
+    const nextFavs = exists ? cur.filter((x) => x.id !== asset.id) : [asset, ...cur];
+    const nextSettings: AppSettings = { ...settings, favorite_sounds: nextFavs };
+    setSettings(nextSettings);
+    await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+    showToast(exists ? `已取消收藏「${asset.name}」` : `★ 已加入常用喜愛「${asset.name}」`);
+  };
+
+  const loadJpSounds = async (cat: string, q: string) => {
+    setBusyMsg("正在載入日本「効果音ラボ」商用免費音效...");
+    try {
+      const res = await invoke<SoundAsset[]>("browse_jp_sounds", { category: cat, query: q });
+      setJpSounds(res);
+      setSoundPage(1);
+      if (res.length === 0) showToast("此分類找不到符合關鍵字的音效");
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const loadMixkitSounds = async (kind: "music" | "sfx", q: string) => {
+    setBusyMsg(kind === "music" ? "Loading Mixkit Stock Music..." : "Loading Mixkit Video SFX...");
+    try {
+      const res = await invoke<SoundAsset[]>("search_mixkit_sounds", { kind, query: q });
+      setMixkitSounds(res);
+      setSoundPage(1);
+      if (res.length === 0) showToast("No matching Mixkit tracks found");
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleInsertSound = async (asset: SoundAsset) => {
+    if (!project) return;
+    const targetTid =
+      soundTargetTrackId ||
+      project.tracks.find((t) => t.kind !== "speaker")?.id ||
+      project.tracks[0]?.id;
+    if (!targetTid) return;
+    setBusyMsg(`正在將「${asset.name}」插入時間軸...`);
+    try {
+      const updated = await invoke<Project>("insert_sound_asset", {
+        asset,
+        trackId: targetTid,
+        startSec: playheadSec,
+      });
+      setProject(updated);
+      setActiveModal(null);
+      showToast(`已插入「${asset.name}」於 ${formatTimecode(playheadSec)}`);
+    } catch (e) {
+      showToast(`插入失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleAddLine = () => {
+    if (!project) return;
+    const speakerTracks = project.tracks.filter((t) => t.kind === "speaker");
+    const lastLine = project.lines[project.lines.length - 1];
+    let nextTrack = speakerTracks[0];
+    if (speakerTracks.length >= 2 && lastLine) {
+      nextTrack = speakerTracks.find((t) => t.id !== lastLine.track_id) || speakerTracks[0];
+    }
+    const nl: ScriptLine = {
+      id: `line-${Date.now()}`,
+      track_id: nextTrack?.id || project.tracks[0]?.id || "",
+      speaker_name: nextTrack?.name || "主持人 A",
+      scene: lastLine?.scene || "場次 1",
+      display_text: "",
+      tts_text: "",
+      style: "",
+      takes: [],
+      active_take_id: null,
+    };
+    void commitProject({ ...project, lines: [...project.lines, nl] });
+    setSelectedLineId(nl.id);
+  };
+
+  const updateLineField = (
+    lineId: string,
+    patch: Partial<ScriptLine>,
+    syncClipDisplay = false
+  ) => {
+    if (!project) return;
+    const lines = project.lines.map((l) => (l.id === lineId ? { ...l, ...patch } : l));
+    let clips = project.clips;
+    if (syncClipDisplay && patch.display_text !== undefined) {
+      clips = clips.map((c) =>
+        c.line_id === lineId ? { ...c, display_text: patch.display_text! } : c
+      );
+    }
+    if (patch.track_id) {
+      clips = clips.map((c) =>
+        c.line_id === lineId ? { ...c, track_id: patch.track_id! } : c
+      );
+    }
+    void commitProject({ ...project, lines, clips }, false);
+  };
+
+  const selectTake = (lineId: string, takeId: string) => {
+    if (!project) return;
+    const line = project.lines.find((l) => l.id === lineId);
+    const take = line?.takes.find((t) => t.id === takeId);
+    if (!line || !take) return;
+    const lines = project.lines.map((l) =>
+      l.id === lineId ? { ...l, active_take_id: takeId } : l
+    );
+    const clips = project.clips.map((c) =>
+      c.line_id === lineId
+        ? {
+            ...c,
+            file_path: take.file_path,
+            source_duration_sec: take.duration_sec,
+            trim_start_sec: 0,
+            trim_end_sec: 0,
+            peaks: take.peaks,
+          }
+        : c
+    );
+    void commitProject({ ...project, lines, clips });
+  };
+
+  const startClipDrag = (
+    e: React.MouseEvent,
+    clip: TimelineClip,
+    mode: "move" | "trim-left" | "trim-right"
+  ) => {
+    e.stopPropagation();
+    if (!project) return;
+    setSelectedClipId(clip.id);
+    if (clip.line_id) setSelectedLineId(clip.line_id);
+
+    const startX = e.clientX;
+    const origStart = clip.start_sec;
+    const origTrimStart = clip.trim_start_sec;
+    const origTrimEnd = clip.trim_end_sec;
+    const snapshot = project;
+
+    const onMove = (me: MouseEvent) => {
+      const dxSec = (me.clientX - startX) / pxPerSec;
+      setProject((cur) => {
+        if (!cur) return cur;
+        if (mode === "move") {
+          const newStart = Math.max(0, origStart + dxSec);
+          const delta = newStart - origStart;
+          const clips = cur.clips.map((c) => {
+            if (c.id === clip.id) return { ...c, start_sec: newStart };
+            if (
+              cur.ripple_edit &&
+              clip.line_id &&
+              c.line_id &&
+              snapshot.clips.find((sc) => sc.id === c.id)!.start_sec > origStart
+            ) {
+              const origC = snapshot.clips.find((sc) => sc.id === c.id)!;
+              return { ...c, start_sec: Math.max(0, origC.start_sec + delta) };
+            }
+            return c;
+          });
+          return { ...cur, clips };
+        }
+        if (mode === "trim-left") {
+          const maxTrim = clip.source_duration_sec - origTrimEnd - 0.1;
+          const nextTrim = Math.min(maxTrim, Math.max(0, origTrimStart + dxSec));
+          const appliedDelta = nextTrim - origTrimStart;
+          const clips = cur.clips.map((c) =>
+            c.id === clip.id
+              ? {
+                  ...c,
+                  trim_start_sec: nextTrim,
+                  start_sec: Math.max(0, origStart + appliedDelta),
+                }
+              : c
+          );
+          return { ...cur, clips };
+        }
+        const maxTrim = clip.source_duration_sec - origTrimStart - 0.1;
+        const nextTrim = Math.min(maxTrim, Math.max(0, origTrimEnd - dxSec));
+        const clips = cur.clips.map((c) =>
+          c.id === clip.id ? { ...c, trim_end_sec: nextTrim } : c
+        );
+        return { ...cur, clips };
+      });
+    };
+
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      setProject((cur) => {
+        if (cur) {
+          setUndoStack((prev) => [...prev.slice(-29), snapshot]);
+          setRedoStack([]);
+          void invoke("update_project", { project: cur });
+        }
+        return cur;
+      });
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  const handleCreateVoice = async () => {
+    if (!newVoiceName.trim() || !newVoiceSource || !newVoiceConsent) {
+      showToast("請填寫聲線名稱，並選擇「說話樣本」與「授權錄音」");
+      return;
+    }
+    setBusyMsg("正在轉檔並向 Google 建立專屬複製聲線...");
+    try {
+      const created = await invoke<VoiceProfile>("create_voice", {
+        displayName: newVoiceName.trim(),
+        languageCode: newVoiceLang,
+        sourcePath: newVoiceSource,
+        consentPath: newVoiceConsent,
+      });
+      setVoices((v) => [...v, created]);
+      setNewVoiceName("");
+      setNewVoiceSource("");
+      setNewVoiceConsent("");
+      showToast(`聲線「${created.display_name}」建立成功！`);
+    } catch (e) {
+      showToast(`聲線建立失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleAuditionVoice = async (googleVoiceId: string) => {
+    setBusyMsg("正在用 Gemini 3.8 Flash TTS 試唸...");
+    try {
+      const wavPath = await invoke<string>("audition_voice", {
+        googleVoiceId,
+        sampleText: auditionText,
+      });
+      const a = new Audio(convertFileSrc(wavPath));
+      await a.play();
+      showToast("正在播放試聽");
+    } catch (e) {
+      showToast(`試聽失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleExport = async () => {
+    if (!project) return;
+    const outPath = await save({
+      defaultPath: `${project.name.replace(/[\\/:*?"<>|]/g, "_")}.${exportFormat}`,
+      filters: [{ name: exportFormat.toUpperCase(), extensions: [exportFormat] }],
+    });
+    if (!outPath) return;
+    setActiveModal(null);
+    setBusyMsg("正在用 FFmpeg 進行多軌混音與母帶輸出...");
+    try {
+      const res = await invoke<ExportResult>("export_master", {
+        req: {
+          output_path: outPath,
+          format: exportFormat,
+          normalize_lufs: exportLufs,
+          export_srt: exportSrt,
+          export_stems: exportStems,
+        },
+      });
+      showToast(
+        `匯出完成！主檔：${res.audio_path}${res.srt_path ? "（含 SRT 字幕）" : ""}`
+      );
+    } catch (e) {
+      showToast(`匯出失敗：${String(e)}`);
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const selectedLine = useMemo(
+    () => project?.lines.find((l) => l.id === selectedLineId) || null,
+    [project, selectedLineId]
+  );
+
+  const selectedClip = useMemo(
+    () =>
+      project?.clips.find(
+        (c) => c.id === selectedClipId || (selectedLineId && c.line_id === selectedLineId)
+      ) || null,
+    [project, selectedClipId, selectedLineId]
+  );
+
+  const changeLocale = async (nextLocale: LocaleCode) => {
+    const next = { ...settings, locale: nextLocale };
+    setSettings(next);
+    await invoke("update_settings", { settings: next });
+  };
+
+  const filteredVoices = useMemo(() => {
+    const q = voiceSearch.trim().toLowerCase();
+    if (!q) return voices;
+    return voices.filter(
+      (v) =>
+        v.display_name.toLowerCase().includes(q) ||
+        v.google_voice_id.toLowerCase().includes(q) ||
+        v.kind.toLowerCase().includes(q)
+    );
+  }, [voices, voiceSearch]);
+
+  // Extensible 2-Column Multi-Provider Voice Studio (usable from both Project Hub & Studio)
+  const renderVoiceStudioModal = () => (
+    <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+      <div className="glass-strong modal-box modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <span>{t("voices.title")}</span>
+          <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+            <X size={14} />
+          </button>
+        </div>
+
+        <div className="voice-studio-grid">
+          {/* Left Provider Sidebar (Future-proof architecture) */}
+          <nav className="provider-sidebar">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "2px 6px" }}>
+              TTS PROVIDERS
+            </div>
+            <button
+              className={`provider-item ${voiceProvider === "gemini" ? "active" : ""}`}
+              onClick={() => setVoiceProvider("gemini")}
+            >
+              <span>{t("voices.providerGemini")}</span>
+              <span className="meta-pill accent">{voices.length}</span>
+            </button>
+            <button
+              className={`provider-item ${voiceProvider === "local" ? "active" : ""}`}
+              onClick={() => setVoiceProvider("local")}
+            >
+              <span>{t("voices.providerLocal")}</span>
+              <span className="meta-pill">擴充槽</span>
+            </button>
+            <button
+              className={`provider-item ${voiceProvider === "external" ? "active" : ""}`}
+              onClick={() => setVoiceProvider("external")}
+            >
+              <span>{t("voices.providerExternal")}</span>
+              <span className="meta-pill">擴充槽</span>
+            </button>
+          </nav>
+
+          {/* Right Provider Workspace */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+            {voiceProvider === "gemini" && (
+              <>
+                <div className="segmented-control">
+                  <button
+                    className={`seg-btn ${voiceSubTab === "browse" ? "active" : ""}`}
+                    onClick={() => setVoiceSubTab("browse")}
+                  >
+                    {t("voices.browseTab")}（{voices.length}）
+                  </button>
+                  <button
+                    className={`seg-btn ${voiceSubTab === "clone" ? "active" : ""}`}
+                    onClick={() => setVoiceSubTab("clone")}
+                  >
+                    {t("voices.cloneTab")}
+                  </button>
+                </div>
+
+                {voiceSubTab === "browse" ? (
+                  <>
+                    <div style={{ fontSize: 11.5, color: "var(--text-secondary)", padding: "6px 10px", borderRadius: 10, background: "var(--accent-soft)" }}>
+                      {t("voices.multilingualTip")}
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input
+                        className="text-input"
+                        value={auditionText}
+                        onChange={(e) => {
+                          setAuditionText(e.target.value);
+                          setAuditionEdited(e.target.value.trim().length > 0);
+                        }}
+                        placeholder={presets.auditionSample}
+                      />
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          try {
+                            const v = await invoke<VoiceProfile[]>("sync_voices");
+                            setVoices(v);
+                            showToast("Synced cloud voices");
+                          } catch (e) {
+                            showToast(String(e));
+                          }
+                        }}
+                      >
+                        <RefreshCw size={12} /> {t("voices.syncCloud")}
+                      </button>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input
+                        className="text-input"
+                        value={voiceSearch}
+                        onChange={(e) => setVoiceSearch(e.target.value)}
+                        placeholder={t("voices.searchPlaceholder")}
+                      />
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 330, overflowY: "auto" }}>
+                      {filteredVoices.map((v) => (
+                        <div
+                          key={v.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "8px 12px",
+                            borderRadius: 11,
+                            background: "var(--glass-subtle)",
+                            border: "1px solid var(--glass-stroke)",
+                            fontSize: 12.5,
+                          }}
+                        >
+                          <div>
+                            <strong>
+                              {v.kind === "replicated" ? "★ " : ""}
+                              {v.display_name}
+                            </strong>{" "}
+                            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
+                              ({v.google_voice_id})
+                            </span>
+                          </div>
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => void handleAuditionVoice(v.google_voice_id)}
+                          >
+                            <Play size={11} /> {t("voices.audition")}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="inspector-card" style={{ gap: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>建立 Google Gemini 專屬複製聲線</div>
+                    <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                      步驟 1：在安靜環境使用同支麥克風錄製 <strong>20–25 秒說話樣本</strong>。<br />
+                      步驟 2：再錄製一段 <strong>5 秒授權聲明</strong>：<br />
+                      <code style={{ display: "inline-block", marginTop: 4, padding: "4px 8px", borderRadius: 6, background: "var(--glass-subtle)" }}>
+                        {CONSENT_PHRASE}
+                      </code>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 8 }}>
+                      <input
+                        className="text-input"
+                        placeholder="聲線名稱（例如 Austin / Mia）"
+                        value={newVoiceName}
+                        onChange={(e) => setNewVoiceName(e.target.value)}
+                      />
+                      <select
+                        className="select-input"
+                        value={newVoiceLang}
+                        onChange={(e) => setNewVoiceLang(e.target.value)}
+                      >
+                        <option value="en-US">英文授權</option>
+                        <option value="zh-CN">中文授權</option>
+                      </select>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          const p = await open({
+                            filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
+                          });
+                          if (typeof p === "string") setNewVoiceSource(p);
+                        }}
+                      >
+                        選取說話樣本 {newVoiceSource ? "✓" : ""}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          const p = await open({
+                            filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
+                          });
+                          if (typeof p === "string") setNewVoiceConsent(p);
+                        }}
+                      >
+                        選取授權錄音 {newVoiceConsent ? "✓" : ""}
+                      </button>
+                      <button className="btn btn-sm btn-primary" onClick={handleCreateVoice}>
+                        上傳並建立專屬聲線
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {voiceProvider === "local" && (
+              <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>本機離線 TTS 模型（架構預留擴充槽）</div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                  此面板專為未來接入 Apple Silicon 本機語音模型設計，無需重新改動主介面即可掛載：
+                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                    <li><strong>MLX Audio / Kokoro-82M</strong>（極速本機推理）</li>
+                    <li><strong>GPT-SoVITS / Fish Speech / CosyVoice</strong>（繁體中文高擬真本機複製）</li>
+                    <li><strong>自訂本機 HTTP Endpoint</strong>（相容 OpenAI `/v1/audio/speech` 格式）</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {voiceProvider === "external" && (
+              <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>第三方雲端 TTS API（架構預留擴充槽）</div>
+                <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                  未來可在此獨立管理各家 API Key 與聲線清單，並與 Google Gemini 聲線混編於同一張時間軸：
+                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                    <li><strong>ElevenLabs</strong>（多語系情感與即時聲音複製）</li>
+                    <li><strong>OpenAI TTS / gpt-4o-mini-tts</strong></li>
+                    <li><strong>MiniMax Speech / Fish Audio / Azure Speech</strong></li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await invoke<UpdateCheckResult>("check_for_updates");
+      setUpdateResult(res);
+      showToast(res.status_message);
+    } catch (e) {
+      showToast(`檢查更新失敗：${String(e)}`);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`已複製${label}`);
+    } catch {
+      showToast("複製失敗，請手動全選複製");
+    }
+  };
+
+  const mcpServerUrl = `http://127.0.0.1:${settings.mcp_port || 17920}`;
+
+  const mcpConfigJson = useMemo(() => {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          heliovox: {
+            command: mcpBinaryPath,
+            env: {
+              HELIOVOX_URL: mcpServerUrl,
+              ...(settings.mcp_api_token?.trim()
+                ? { HELIOVOX_TOKEN: settings.mcp_api_token.trim() }
+                : {}),
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+  }, [mcpBinaryPath, mcpServerUrl, settings.mcp_api_token]);
+
+  const universalAiPrompt = useMemo(
+    () => presets.buildUniversalAiPrompt(mcpServerUrl),
+    [presets, mcpServerUrl]
+  );
+
+  // Rich Custom About & Software Update Modal
+  const renderAboutModal = () => (
+    <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+      <div className="glass-strong modal-box" style={{ width: "min(520px, 94vw)" }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <span>{t("about.title")}</span>
+          <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+            <X size={14} />
+          </button>
+        </div>
+
+        <div className="about-hero">
+          <div className="about-sunflower">
+            <Sun size={34} strokeWidth={2.4} />
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
+          <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
+            Version 1.2.0 (macOS Native · Apple Silicon / Universal)
+          </div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
+            {t("app.tagline")}
+          </div>
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65, maxWidth: 420 }}>
+            {t("app.aboutDesc")}
+          </div>
+        </div>
+
+        <div className="inspector-card" style={{ gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: 12.5 }}>{t("about.updateTitle")}</span>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdates()}
+            >
+              <RefreshCw size={12} /> {checkingUpdate ? t("settings.checking") : t("settings.checkUpdate")}
+            </button>
+          </div>
+          {updateResult ? (
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+              <div style={{ fontWeight: 700, color: updateResult.update_available ? "var(--accent-text)" : "var(--text-primary)" }}>
+                {updateResult.status_message}
+              </div>
+              {updateResult.release_notes && (
+                <div style={{ marginTop: 4, fontSize: 11.5, color: "var(--text-muted)" }}>
+                  {updateResult.release_notes}
+                </div>
+              )}
+              {updateResult.update_available && updateResult.download_url && (
+                <button
+                  className="btn btn-sm btn-primary"
+                  style={{ marginTop: 8 }}
+                  onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
+                >
+                  <ExternalLink size={12} /> 前往下載 v{updateResult.latest_version}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+              點選「檢查更新」即可比對最新 Release 版本；亦可於「偏好設定 → 軟體更新」自訂發佈伺服器網址。
+            </div>
+          )}
+        </div>
+
+        <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
+          <div>
+            Created by <strong>Austin</strong> ·{" "}
+            <button
+              className="tag-chip"
+              style={{ display: "inline-flex", padding: "2px 8px", fontSize: 11 }}
+              onClick={() => void invoke("open_external_url", { url: "https://x.com/austinsayhi" })}
+            >
+              𝕏 @austinsayhi
+            </button>
+          </div>
+          <div>© 2026 Austin (HelioVox Studio) · Non-Commercial License (禁止商用)</div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // Full 4-Tab macOS Preferences Center (General | AI & APIs | MCP & Agents | Updates)
+  const renderSettingsModal = () => (
+    <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+      <div className="glass-strong modal-box modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <span>{t("settings.title")}</span>
+          <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+            <X size={14} />
+          </button>
+        </div>
+
+        <div className="voice-studio-grid">
+          <nav className="provider-sidebar">
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "2px 6px" }}>
+              PREFERENCES
+            </div>
+            <button
+              className={`provider-item ${settingsTab === "general" ? "active" : ""}`}
+              onClick={() => setSettingsTab("general")}
+            >
+              <span>{t("settings.tabGeneral")}</span>
+            </button>
+            <button
+              className={`provider-item ${settingsTab === "ai" ? "active" : ""}`}
+              onClick={() => setSettingsTab("ai")}
+            >
+              <span>{t("settings.tabAi")}</span>
+            </button>
+            <button
+              className={`provider-item ${settingsTab === "mcp" ? "active" : ""}`}
+              onClick={() => setSettingsTab("mcp")}
+            >
+              <span>{t("settings.tabMcp")}</span>
+              <span className={`meta-pill ${settings.mcp_enabled ? "accent" : ""}`}>
+                {settings.mcp_enabled ? t("settings.mcpRunning") : t("settings.mcpStopped")}
+              </span>
+            </button>
+            <button
+              className={`provider-item ${settingsTab === "updates" ? "active" : ""}`}
+              onClick={() => setSettingsTab("updates")}
+            >
+              <span>{t("settings.tabUpdates")}</span>
+            </button>
+          </nav>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+            {settingsTab === "general" && (
+              <>
+                <div className="slider-row">
+                  <span>{t("settings.language")}</span>
+                  <select
+                    className="select-input"
+                    value={settings.locale || "zh-TW"}
+                    onChange={(e) => void changeLocale(e.target.value as LocaleCode)}
+                  >
+                    {SUPPORTED_LOCALES.map((loc) => (
+                      <option key={loc.code} value={loc.code}>
+                        {loc.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="slider-row">
+                  <span>{t("settings.themeLabel")}</span>
+                  <div className="segmented-control">
+                    <button
+                      className={`seg-btn ${settings.theme === "light" ? "active" : ""}`}
+                      onClick={() => {
+                        const next: AppSettings = { ...settings, theme: "light" };
+                        setSettings(next);
+                        document.documentElement.setAttribute("data-theme", "light");
+                      }}
+                    >
+                      {t("settings.themeLight")}
+                    </button>
+                    <button
+                      className={`seg-btn ${settings.theme === "dark" ? "active" : ""}`}
+                      onClick={() => {
+                        const next: AppSettings = { ...settings, theme: "dark" };
+                        setSettings(next);
+                        document.documentElement.setAttribute("data-theme", "dark");
+                      }}
+                    >
+                      {t("settings.themeDark")}
+                    </button>
+                  </div>
+                </div>
+                <div className="slider-row">
+                  <span>{t("settings.defaultGap")}</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={-0.3}
+                    max={3}
+                    className="text-input"
+                    value={settings.default_gap_sec}
+                    onChange={(e) =>
+                      setSettings({ ...settings, default_gap_sec: parseFloat(e.target.value) || 0.25 })
+                    }
+                  />
+                </div>
+                <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                  <strong>自動儲存與復原保護：</strong>每次編輯皆會即時寫入專案資料夾，並於記憶體保留最多 <strong>100 步</strong> 復原／重做記錄（<code>Cmd+Z</code> / <code>Cmd+Shift+Z</code>）。
+                </div>
+              </>
+            )}
+
+            {settingsTab === "ai" && (
+              <>
+                <div className="slider-row">
+                  <span>GEMINI_API_KEY（已自動從鑰匙圈解碼載入）</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      type={showApiKey ? "text" : "password"}
+                      className="text-input"
+                      value={settings.api_key}
+                      onChange={(e) => setSettings({ ...settings, api_key: e.target.value })}
+                    />
+                    <button className="btn btn-sm" onClick={() => setShowApiKey((v) => !v)}>
+                      {showApiKey ? "隱藏" : "顯示"}
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={async () => {
+                        setBusyMsg("正在測試 Gemini API 連線...");
+                        try {
+                          const msg = await invoke<string>("test_api_connection", {
+                            apiKey: settings.api_key,
+                          });
+                          showToast(msg);
+                        } catch (e) {
+                          showToast(String(e));
+                        } finally {
+                          setBusyMsg(null);
+                        }
+                      }}
+                    >
+                      測試連線
+                    </button>
+                  </div>
+                </div>
+                <div className="slider-row">
+                  <span>Google TTS 語音模型</span>
+                  <select
+                    className="select-input"
+                    value={settings.tts_model}
+                    onChange={(e) => setSettings({ ...settings, tts_model: e.target.value })}
+                  >
+                    <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts（標準高品質）</option>
+                    <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts（輕量低價）</option>
+                  </select>
+                </div>
+                <div className="slider-row">
+                  <span>Freesound API Key（選填；Internet Archive 免費庫已免金鑰）</span>
+                  <input
+                    type="password"
+                    className="text-input"
+                    value={settings.freesound_api_key}
+                    onChange={(e) => setSettings({ ...settings, freesound_api_key: e.target.value })}
+                    placeholder="於 freesound.org/apiv2/apply 免費取得"
+                  />
+                </div>
+              </>
+            )}
+
+            {settingsTab === "mcp" && (
+              <>
+                <div className="switch-row">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{t("settings.mcpToggleTitle")}</div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                      {t("settings.mcpToggleDesc")}
+                    </div>
+                  </div>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.mcp_enabled ?? true}
+                      onChange={(e) => setSettings({ ...settings, mcp_enabled: e.target.checked })}
+                    />
+                    {settings.mcp_enabled ? t("settings.mcpRunning") : t("settings.mcpStopped")}
+                  </label>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 8 }}>
+                  <div className="slider-row">
+                    <span>{t("settings.mcpUrl")}</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input className="text-input" readOnly value={mcpServerUrl} />
+                      <button className="btn btn-sm" onClick={() => void copyText(mcpServerUrl, "URL")}>
+                        <Copy size={12} /> {t("settings.copy")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="slider-row">
+                    <span>{t("settings.mcpPort")}</span>
+                    <input
+                      type="number"
+                      className="text-input"
+                      value={settings.mcp_port || 17920}
+                      onChange={(e) =>
+                        setSettings({ ...settings, mcp_port: parseInt(e.target.value, 10) || 17920 })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="slider-row">
+                  <span>{t("settings.mcpToken")}</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      type={showMcpToken ? "text" : "password"}
+                      className="text-input"
+                      value={settings.mcp_api_token || ""}
+                      onChange={(e) => setSettings({ ...settings, mcp_api_token: e.target.value })}
+                      placeholder="hvox_..."
+                    />
+                    <button className="btn btn-sm" onClick={() => setShowMcpToken((v) => !v)}>
+                      {showMcpToken ? t("common.hide") : t("common.show")}
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => {
+                        const rand = `hvox_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+                        setSettings({ ...settings, mcp_api_token: rand });
+                        setShowMcpToken(true);
+                      }}
+                    >
+                      {t("settings.mcpGenToken")}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="segmented-control">
+                  <button
+                    className={`seg-btn ${mcpSnippetTab === "json" ? "active" : ""}`}
+                    onClick={() => setMcpSnippetTab("json")}
+                  >
+                    <Terminal size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                    {t("settings.mcpTabJson")}
+                  </button>
+                  <button
+                    className={`seg-btn ${mcpSnippetTab === "prompt" ? "active" : ""}`}
+                    onClick={() => setMcpSnippetTab("prompt")}
+                  >
+                    <Sparkles size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                    {t("settings.mcpTabPrompt")}
+                  </button>
+                </div>
+
+                {mcpSnippetTab === "json" ? (
+                  <>
+                    <div className="code-box">{mcpConfigJson}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        貼入 <code>mcp_config.json</code> 或 <code>claude_desktop_config.json</code> 即可連線
+                      </span>
+                      <button className="btn btn-sm" onClick={() => void copyText(mcpConfigJson, " MCP 設定 JSON")}>
+                        <Copy size={12} /> 複製設定 JSON
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="code-box">{universalAiPrompt}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        專案根目錄亦附有 <code>AGENTS.md</code> 與 <code>MCP_GUIDE.md</code> 供 AI 自動讀取
+                      </span>
+                      <button className="btn btn-sm" onClick={() => void copyText(universalAiPrompt, "通用 AI 連接提示語")}>
+                        <Copy size={12} /> 複製通用提示語
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {settingsTab === "updates" && (
+              <>
+                <div className="inspector-card" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.2.0</div>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                        原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-sm btn-primary"
+                      disabled={checkingUpdate}
+                      onClick={() => void handleCheckUpdates()}
+                    >
+                      <RefreshCw size={12} /> {checkingUpdate ? "檢查中..." : "立即檢查更新"}
+                    </button>
+                  </div>
+                  {updateResult && (
+                    <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55, marginTop: 4 }}>
+                      <strong>{updateResult.status_message}</strong>
+                      {updateResult.release_notes && (
+                        <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>
+                          {updateResult.release_notes}
+                        </div>
+                      )}
+                      {updateResult.update_available && updateResult.download_url && (
+                        <button
+                          className="btn btn-sm btn-primary"
+                          style={{ marginTop: 8 }}
+                          onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
+                        >
+                          <ExternalLink size={12} /> 下載新版 v{updateResult.latest_version}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="slider-row">
+                  <span>更新來源網址（支援 GitHub Releases API 或自訂 JSON）</span>
+                  <input
+                    className="text-input"
+                    value={settings.update_feed_url || ""}
+                    onChange={(e) => setSettings({ ...settings, update_feed_url: e.target.value })}
+                    placeholder="https://api.github.com/repos/你的帳號/HelioVox/releases/latest"
+                  />
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.55 }}>
+                  未來正式發佈時，只需將 GitHub Repo 網址填入此處並在 GitHub 建立 Release（Tag 例如 <code>v1.2.0</code> 附上 <code>.dmg</code>），所有使用者的 App 點選「檢查更新」或選單「HelioVox → 檢查更新…」即可自動偵測並引導升級。
+                </div>
+              </>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  await invoke("update_settings", { settings });
+                  setActiveModal(null);
+                  showToast("偏好設定已儲存");
+                }}
+              >
+                {t("settings.save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // PROJECT HUB LAUNCHER VIEW (Default on startup & after Close Project Cmd+W)
+  if (viewMode === "hub" || !project) {
+    return (
+      <div className="hub-shell">
+        <header className="glass topbar" data-tauri-drag-region>
+          <div className="brand-group" data-tauri-drag-region>
+            <div className="sunflower-badge">
+              <Sun size={18} strokeWidth={2.5} />
+            </div>
+            <span className="brand-title">HelioVox 1.2</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("app.tagline")}</span>
+          </div>
+          <div className="top-actions">
+            <select
+              className="select-input"
+              style={{ width: 112, padding: "4px 8px", fontSize: 12 }}
+              value={settings.locale || "zh-TW"}
+              onChange={(e) => void changeLocale(e.target.value as LocaleCode)}
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+            <button className="btn" onClick={() => setActiveModal("voices")}>
+              <Mic size={14} /> {t("top.voices")}
+            </button>
+            <button className="btn btn-icon" onClick={toggleTheme}>
+              {settings.theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+            <button className="btn btn-icon" onClick={() => setActiveModal("settings")}>
+              <Settings size={14} />
+            </button>
+          </div>
+        </header>
+
+        <main className="hub-content">
+          <div className="glass-strong hub-hero">
+            <div>
+              <h1 style={{ margin: 0, fontSize: 24, letterSpacing: "-0.02em" }}>
+                {t("hub.title")}
+              </h1>
+              <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "var(--text-secondary)" }}>
+                {t("hub.subtitle")}
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 8, minWidth: 380, flex: "0 1 460px" }}>
+              <input
+                className="text-input"
+                placeholder={t("hub.newPlaceholder")}
+                value={newProjName}
+                onChange={(e) => setNewProjName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newProjName.trim()) {
+                    void invoke<Project>("new_project", { name: newProjName }).then((p) => {
+                      setNewProjName("");
+                      enterProject(p);
+                    });
+                  }
+                }}
+              />
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  const p = await invoke<Project>("new_project", {
+                    name: newProjName || t("hub.newProject"),
+                  });
+                  setNewProjName("");
+                  enterProject(p);
+                }}
+              >
+                <Plus size={14} /> {t("hub.createBtn")}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-secondary)" }}>
+            {t("hub.recentProjects")} ({projectList.length})
+          </div>
+
+          <div className="hub-grid">
+            {projectList.map((ps) => (
+              <div key={ps.id} className="hub-card">
+                <div>
+                  <div style={{ fontSize: 15.5, fontWeight: 700, marginBottom: 6 }}>{ps.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    {t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}
+                  </div>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={async () => {
+                      const opened = await invoke<Project>("open_project", {
+                        projectDir: ps.project_dir,
+                      });
+                      enterProject(opened);
+                    }}
+                  >
+                    <FolderOpen size={13} /> {t("hub.open")}
+                  </button>
+                  <button
+                    className="btn btn-sm"
+                    onClick={async () => {
+                      try {
+                        await invoke("delete_project", { projectDir: ps.project_dir });
+                        await refreshProjects();
+                        showToast(`已刪除「${ps.name}」`);
+                      } catch (e) {
+                        showToast(String(e));
+                      }
+                    }}
+                  >
+                    <Trash2 size={12} /> {t("hub.delete")}
+                  </button>
+                </div>
+              </div>
+            ))}
+            {projectList.length === 0 && (
+              <div className="glass" style={{ padding: 24, color: "var(--text-muted)" }}>
+                {t("hub.empty")}
+              </div>
+            )}
+          </div>
+        </main>
+
+        {/* Allow opening Voices, Settings & About directly from Project Hub */}
+        {activeModal === "voices" && renderVoiceStudioModal()}
+        {activeModal === "settings" && renderSettingsModal()}
+        {activeModal === "about" && renderAboutModal()}
+        {(busyMsg || toast) && (
+          <div className="glass-strong status-toast">{busyMsg ? `⏳ ${busyMsg}` : toast}</div>
+        )}
+      </div>
+    );
+  }
+
+  const timelineWidth = Math.max(960, Math.ceil(totalDurationSec * pxPerSec));
+  const tickStep = pxPerSec >= 80 ? 2 : 5;
+  const ticks: number[] = [];
+  for (let t = 0; t <= totalDurationSec; t += tickStep) ticks.push(t);
+
+  return (
+    <div className="app-shell">
+      {/* Top Broadcast Console Bar */}
+      <header className="glass topbar" data-tauri-drag-region>
+        <div className="brand-group" data-tauri-drag-region>
+          <button
+            className="btn btn-sm"
+            onClick={() => void closeCurrentProject()}
+            title="關閉專案並返回專案大廳 (Cmd+W)"
+          >
+            <ArrowLeft size={13} /> {t("top.backToHub")}
+          </button>
+          <div className="sunflower-badge" title="HelioVox 1.1.0">
+            <Sun size={18} strokeWidth={2.5} />
+          </div>
+          <input
+            className="project-name-input"
+            value={project.name}
+            onChange={(e) => void commitProject({ ...project, name: e.target.value }, false)}
+          />
+          <span className="autosave-pill" title="每次編輯都會自動存檔，並保留 100 步復原記錄 (Cmd+Z)">
+            <span className="autosave-dot" />
+            {t("top.autoSaved")}
+          </span>
+        </div>
+
+        {/* Y2K Broadcast LED Deck */}
+        <div className="broadcast-deck">
+          <span className={`on-air-pill ${isPlaying ? "live" : ""}`}>
+            <span className="on-air-dot" />
+            ON AIR
+          </span>
+          <button
+            className="btn btn-icon btn-primary"
+            onClick={() => (isPlaying ? stopPlayback() : startPlayback())}
+            title="播放 / 暫停 (Space)"
+          >
+            {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+          </button>
+          <div className="led-timecode">{formatTimecode(playheadSec)}</div>
+          <div className="vu-bars" aria-label="VU Meter">
+            {vuLevels.map((lvl, idx) => (
+              <div key={idx} className="vu-bar" style={{ height: `${Math.round(lvl)}%` }} />
+            ))}
+          </div>
+        </div>
+
+        <div className="top-actions">
+          <button
+            className="btn btn-icon"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            title="復原 (Cmd+Z)"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            className="btn btn-icon"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            title="重做 (Cmd+Shift+Z)"
+          >
+            <Redo2 size={14} />
+          </button>
+          <button className="btn" onClick={() => setActiveModal("import")} title="匯入腳本 (Cmd+I)">
+            <FileText size={14} /> {t("top.import")}
+          </button>
+          <button className="btn" onClick={() => setActiveModal("sounds")} title="音效與 BGM 庫 (Cmd+K)">
+            <Music size={14} /> {t("top.sounds")}
+          </button>
+          <button className="btn" onClick={() => setActiveModal("voices")} title="聲線庫 (Cmd+L)">
+            <Mic size={14} /> {t("top.voices")}
+          </button>
+          <button className="btn btn-primary" onClick={() => setActiveModal("export")} title="匯出母帶 (Cmd+E)">
+            <Download size={14} /> {t("top.export")}
+          </button>
+          <button className="btn btn-icon" onClick={toggleTheme} title="切換亮暗主題 (Cmd+Shift+L)">
+            {settings.theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+          </button>
+          <button className="btn btn-icon" onClick={() => setActiveModal("settings")} title="偏好設定 (Cmd+,)">
+            <Settings size={14} />
+          </button>
+        </div>
+      </header>
+
+      {/* Upper Workspace: Script List + Director & Audio Inspector */}
+      <section className="workspace-upper">
+        <div className="glass script-panel">
+          <div className="panel-header">
+            <div className="panel-title">
+              <Sparkles size={15} color="var(--accent)" />
+              劇本列表（共 {project.lines.length} 句）
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button className="btn btn-sm" onClick={handleAddLine}>
+                <Plus size={13} /> 新增一句
+              </button>
+              <button className="btn btn-sm btn-primary" onClick={() => openCostModal(true)}>
+                <Sparkles size={13} /> 生成未完成句子
+              </button>
+              <button className="btn btn-sm" onClick={() => openCostModal(false)}>
+                全部重生成
+              </button>
+            </div>
+          </div>
+
+          <div className="script-list">
+            {project.lines.map((line, index) => {
+              const track = project.tracks.find((t) => t.id === line.track_id);
+              const clip = project.clips.find((c) => c.line_id === line.id);
+              const isSelected = selectedLineId === line.id;
+
+              return (
+                <div
+                  key={line.id}
+                  className={`script-row ${isSelected ? "selected" : ""}`}
+                  onClick={() => {
+                    setSelectedLineId(line.id);
+                    if (clip) {
+                      setSelectedClipId(clip.id);
+                      setPlayheadSec(clip.start_sec);
+                    }
+                  }}
+                >
+                  <div className="speaker-col">
+                    <div className="line-badge">
+                      <span
+                        className="color-dot"
+                        style={{ background: track?.color || "#F59E0B" }}
+                      />
+                      #{index + 1}
+                    </div>
+                    <select
+                      className="select-input"
+                      value={line.track_id}
+                      onChange={(e) => {
+                        const t = project.tracks.find((x) => x.id === e.target.value);
+                        updateLineField(line.id, {
+                          track_id: e.target.value,
+                          speaker_name: t?.name || line.speaker_name,
+                        });
+                      }}
+                    >
+                      {project.tracks
+                        .filter((t) => t.kind === "speaker")
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      className="text-input"
+                      style={{ fontSize: 11 }}
+                      value={line.scene}
+                      onChange={(e) => updateLineField(line.id, { scene: e.target.value })}
+                      placeholder="場次"
+                    />
+                  </div>
+
+                  <div className="text-col">
+                    <textarea
+                      className="textarea-input"
+                      rows={Math.min(5, Math.max(2, Math.ceil(line.display_text.length / 36)))}
+                      value={line.display_text}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const syncTts = line.tts_text === line.display_text;
+                        updateLineField(
+                          line.id,
+                          syncTts ? { display_text: val, tts_text: val } : { display_text: val },
+                          true
+                        );
+                      }}
+                      placeholder="原文字幕（匯出 SRT 用；右側面板可單獨調整 TTS 發音稿與導演語氣）"
+                    />
+                    <div className="meta-pills">
+                      {line.tts_text !== line.display_text && (
+                        <span className="meta-pill accent" title={line.tts_text}>
+                          發音稿／標籤已自訂
+                        </span>
+                      )}
+                      {line.style && (
+                        <span className="meta-pill" title={line.style}>
+                          語氣：{line.style}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="row-actions">
+                    <div className="row-actions-inline">
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleGenerateLine(line.id);
+                        }}
+                      >
+                        <RefreshCw size={12} />
+                        {line.takes.length === 0 ? "生成" : "Re-roll"}
+                      </button>
+                      {clip && (
+                        <button
+                          className="btn btn-sm btn-icon"
+                          title="試聽此句"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const a = new Audio(convertFileSrc(clip.file_path));
+                            a.currentTime = clip.trim_start_sec;
+                            a.play().catch(() => {});
+                          }}
+                        >
+                          <Play size={12} />
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-sm btn-icon"
+                        title="刪除此句"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const nextLines = project.lines.filter((l) => l.id !== line.id);
+                          const nextClips = project.clips.filter((c) => c.line_id !== line.id);
+                          void commitProject({ ...project, lines: nextLines, clips: nextClips });
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                    {line.takes.length > 0 && (
+                      <select
+                        className="select-input"
+                        style={{ width: 122, padding: "3px 7px", fontSize: 11.5 }}
+                        value={line.active_take_id || line.takes[line.takes.length - 1].id}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => selectTake(line.id, e.target.value)}
+                      >
+                        {line.takes.map((tk) => (
+                          <option key={tk.id} value={tk.id}>
+                            {tk.label} ({tk.duration_sec.toFixed(1)}s)
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Inspector: Official Gemini Inline Vocal Tags vs Turn-Level Style + Clip Audio */}
+        <aside className="glass inspector-panel">
+          <div className="panel-title">
+            <Sparkles size={15} color="var(--accent)" />
+            {t("inspector.title")}
+          </div>
+
+          {selectedLine ? (
+            <div className="inspector-card">
+              <div className="field-label">
+                <span>{t("inspector.ttsHeader")}</span>
+                <button
+                  className="tag-chip"
+                  onClick={() =>
+                    updateLineField(selectedLine.id, { tts_text: selectedLine.display_text })
+                  }
+                >
+                  {t("inspector.copyDisplay")}
+                </button>
+              </div>
+              <textarea
+                className="textarea-input"
+                rows={4}
+                value={selectedLine.tts_text}
+                onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
+                placeholder={t("inspector.ttsHeader")}
+              />
+              {/* Official Gemini 3.8 Flash TTS Tag Categories (Clear Segmented Hierarchy) */}
+              <div className="segmented-control">
+                {OFFICIAL_TAG_GROUPS.map((g, idx) => (
+                  <button
+                    key={g.group}
+                    className={`seg-btn ${tagGroupIdx === idx ? "active" : ""}`}
+                    onClick={() => setTagGroupIdx(idx)}
+                  >
+                    {presets.tagGroupLabels[idx] || g.group}
+                  </button>
+                ))}
+              </div>
+              <div className="tag-bar">
+                {OFFICIAL_TAG_GROUPS[tagGroupIdx].tags.map((item) => (
+                  <button
+                    key={item.tag}
+                    className="tag-chip"
+                    title={item.tag}
+                    onClick={() =>
+                      updateLineField(selectedLine.id, {
+                        tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
+                      })
+                    }
+                  >
+                    {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                  </button>
+                ))}
+              </div>
+
+              <div className="field-label" style={{ marginTop: 6 }}>
+                <span>{t("inspector.styleHeader")}</span>
+              </div>
+              <textarea
+                className="textarea-input"
+                rows={2}
+                value={selectedLine.style}
+                onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
+                placeholder={t("inspector.stylePlaceholder")}
+              />
+              <div className="tag-bar">
+                {presets.universalStyles.map((p) => (
+                  <button
+                    key={p.label}
+                    className="tag-chip"
+                    title={p.value}
+                    onClick={() => updateLineField(selectedLine.id, { style: p.value })}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              {t("inspector.emptyHint")}
+            </div>
+          )}
+
+          {selectedClip && (
+            <div className="inspector-card">
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  display: "flex",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span>片段音訊：{selectedClip.label}</span>
+                <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>
+                  {selectedClip.start_sec.toFixed(2)}s ·{" "}
+                  {Math.max(
+                    0.05,
+                    selectedClip.source_duration_sec -
+                      selectedClip.trim_start_sec -
+                      selectedClip.trim_end_sec
+                  ).toFixed(2)}
+                  s
+                </span>
+              </div>
+              <div className="slider-row">
+                <span>單句音量：{Math.round(selectedClip.gain * 100)}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={2}
+                  step={0.05}
+                  value={selectedClip.gain}
+                  onChange={(e) => {
+                    const gain = parseFloat(e.target.value);
+                    const clips = project.clips.map((c) =>
+                      c.id === selectedClip.id ? { ...c, gain } : c
+                    );
+                    void commitProject({ ...project, clips }, false);
+                  }}
+                />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                <div className="slider-row">
+                  <span>淡入 {selectedClip.fade_in_sec.toFixed(2)}s</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={3}
+                    step={0.05}
+                    value={selectedClip.fade_in_sec}
+                    onChange={(e) => {
+                      const fade_in_sec = parseFloat(e.target.value);
+                      const clips = project.clips.map((c) =>
+                        c.id === selectedClip.id ? { ...c, fade_in_sec } : c
+                      );
+                      void commitProject({ ...project, clips }, false);
+                    }}
+                  />
+                </div>
+                <div className="slider-row">
+                  <span>淡出 {selectedClip.fade_out_sec.toFixed(2)}s</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={4}
+                    step={0.05}
+                    value={selectedClip.fade_out_sec}
+                    onChange={(e) => {
+                      const fade_out_sec = parseFloat(e.target.value);
+                      const clips = project.clips.map((c) =>
+                        c.id === selectedClip.id ? { ...c, fade_out_sec } : c
+                      );
+                      void commitProject({ ...project, clips }, false);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </aside>
+      </section>
+
+      {/* Lower Panel: Multi-Track Staggered Timeline + Pro Editing Toolbar */}
+      <section className="glass timeline-panel">
+        <div className="panel-header">
+          <div className="panel-title">
+            <Layers size={15} color="var(--accent)" />
+            多軌時間軸
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <button
+              className="btn btn-sm"
+              onClick={() => void handleSplitSelectedClip()}
+              disabled={!selectedClipId}
+              title="在紅色播放頭處分割選中片段 (Cmd+B)"
+            >
+              <Scissors size={12} /> 切割 (⌘B)
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={handleDeleteSelectedClip}
+              disabled={!selectedClipId}
+              title="刪除選中片段 (Delete)"
+            >
+              <Trash2 size={12} /> 刪除
+            </button>
+            <button className="btn btn-sm" onClick={() => handleAddTrack("speaker")}>
+              <Plus size={12} /> 說話者軌
+            </button>
+            <button className="btn btn-sm" onClick={() => handleAddTrack("bgm")}>
+              <Music size={12} /> BGM 軌
+            </button>
+            <button className="btn btn-sm" onClick={() => handleAddTrack("sfx")}>
+              <FolderPlus size={12} /> 音效軌
+            </button>
+            <button
+              className={`btn btn-sm ${project.ripple_edit ? "btn-active" : ""}`}
+              onClick={() =>
+                void commitProject({ ...project, ripple_edit: !project.ripple_edit }, false)
+              }
+            >
+              連動推移：{project.ripple_edit ? "開" : "關"}
+            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5 }}>
+              <span>間距</span>
+              <input
+                type="number"
+                step={0.05}
+                min={-0.3}
+                max={3}
+                className="text-input"
+                style={{ width: 56, padding: "3px 6px" }}
+                value={project.default_gap_sec}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value) || 0;
+                  void commitProject({ ...project, default_gap_sec: v }, false);
+                }}
+              />
+              <button
+                className="btn btn-sm"
+                onClick={() => void handleRestagger(project.default_gap_sec)}
+              >
+                交錯重排
+              </button>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }}>
+              <span>縮放</span>
+              <input
+                type="range"
+                min={24}
+                max={160}
+                value={pxPerSec}
+                onChange={(e) => setPxPerSec(Number(e.target.value))}
+                style={{ width: 76, accentColor: "var(--accent)" }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="timeline-body">
+          <div className="track-headers">
+            <div className="ruler-corner">TRACKS / VOICE</div>
+            {project.tracks.map((track) => (
+              <div key={track.id} className="track-header-row">
+                <div className="track-header-top">
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span className="color-dot" style={{ background: track.color }} />
+                    <input
+                      className="track-name-input"
+                      value={track.name}
+                      onChange={(e) => {
+                        const tracks = project.tracks.map((t) =>
+                          t.id === track.id ? { ...t, name: e.target.value } : t
+                        );
+                        void commitProject({ ...project, tracks }, false);
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: "flex", gap: 3 }}>
+                    <button
+                      className={`ms-btn ${track.muted ? "mute-on" : ""}`}
+                      onClick={() => {
+                        const tracks = project.tracks.map((t) =>
+                          t.id === track.id ? { ...t, muted: !t.muted } : t
+                        );
+                        void commitProject({ ...project, tracks }, false);
+                      }}
+                    >
+                      M
+                    </button>
+                    <button
+                      className={`ms-btn ${track.solo ? "solo-on" : ""}`}
+                      onClick={() => {
+                        const tracks = project.tracks.map((t) =>
+                          t.id === track.id ? { ...t, solo: !t.solo } : t
+                        );
+                        void commitProject({ ...project, tracks }, false);
+                      }}
+                    >
+                      S
+                    </button>
+                    {project.tracks.length > 1 && (
+                      <button
+                        className="ms-btn"
+                        title="刪除軌道"
+                        onClick={() => {
+                          const tracks = project.tracks.filter((t) => t.id !== track.id);
+                          const clips = project.clips.filter((c) => c.track_id !== track.id);
+                          void commitProject({ ...project, tracks, clips });
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {track.kind === "speaker" ? (
+                  <select
+                    className="select-input"
+                    style={{ fontSize: 11, padding: "2px 6px" }}
+                    value={track.voice_id || "Kore"}
+                    onChange={(e) => {
+                      const tracks = project.tracks.map((t) =>
+                        t.id === track.id ? { ...t, voice_id: e.target.value } : t
+                      );
+                      void commitProject({ ...project, tracks }, false);
+                    }}
+                  >
+                    {voices.map((v) => (
+                      <option key={v.id} value={v.google_voice_id}>
+                        {v.kind === "replicated" ? "★ " : ""}
+                        {v.display_name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button
+                      className="btn btn-sm"
+                      style={{ padding: "2px 7px", fontSize: 10.5 }}
+                      onClick={() => {
+                        setSoundTargetTrackId(track.id);
+                        setActiveModal("sounds");
+                      }}
+                    >
+                      音效庫
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      style={{ padding: "2px 7px", fontSize: 10.5 }}
+                      onClick={() => void handleAddLocalAudio(track.id)}
+                    >
+                      + 本機檔
+                    </button>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10 }}>
+                  <Volume2 size={11} />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    value={track.volume}
+                    style={{ flex: 1, accentColor: track.color }}
+                    onChange={(e) => {
+                      const volume = parseFloat(e.target.value);
+                      const tracks = project.tracks.map((t) =>
+                        t.id === track.id ? { ...t, volume } : t
+                      );
+                      void commitProject({ ...project, tracks }, false);
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="lanes-scroll">
+            <div className="lanes-canvas" style={{ width: timelineWidth }}>
+              <div
+                className="time-ruler"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const sec = Math.max(0, (e.clientX - rect.left) / pxPerSec);
+                  setPlayheadSec(sec);
+                }}
+              >
+                {ticks.map((t) => (
+                  <div key={t} className="ruler-tick" style={{ left: t * pxPerSec }}>
+                    {formatTimecode(t).slice(0, 5)}
+                  </div>
+                ))}
+              </div>
+
+              {project.tracks.map((track) => {
+                const trackClips = project.clips.filter((c) => c.track_id === track.id);
+                return (
+                  <div
+                    key={track.id}
+                    className="track-lane"
+                    style={{ backgroundSize: `${pxPerSec}px 100%` }}
+                  >
+                    {trackClips.map((clip) => {
+                      const effDur = Math.max(
+                        0.1,
+                        clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec
+                      );
+                      const left = clip.start_sec * pxPerSec;
+                      const width = Math.max(26, effDur * pxPerSec);
+                      const isSel = selectedClipId === clip.id;
+
+                      return (
+                        <div
+                          key={clip.id}
+                          className={`clip-block ${isSel ? "selected" : ""}`}
+                          style={{
+                            left,
+                            width,
+                            background: `linear-gradient(180deg, ${track.color}dd 0%, ${track.color}99 100%)`,
+                          }}
+                          onMouseDown={(e) => startClipDrag(e, clip, "move")}
+                          title={`${clip.label}\n${clip.display_text}`}
+                        >
+                          <div
+                            className="trim-handle left"
+                            onMouseDown={(e) => startClipDrag(e, clip, "trim-left")}
+                          />
+                          <div className="clip-caption">
+                            {clip.label} {clip.display_text ? `· ${clip.display_text}` : ""}
+                          </div>
+                          <div className="clip-waveform">
+                            {clip.peaks.map((pk, idx) => (
+                              <div
+                                key={idx}
+                                className="wave-bar"
+                                style={{ height: `${Math.max(12, Math.round(pk * 100))}%` }}
+                              />
+                            ))}
+                          </div>
+                          <div
+                            className="trim-handle right"
+                            onMouseDown={(e) => startClipDrag(e, clip, "trim-right")}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+
+              <div className="playhead-line" style={{ left: playheadSec * pxPerSec }} />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* MODAL: Project Manager (Cmd+O / Cmd+N) */}
+      {activeModal === "projects" && (
+        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span>專案管理（新建／開啟／另存）</span>
+              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="inspector-card">
+              <div style={{ fontWeight: 700, fontSize: 13 }}>新建空白節目專案</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="text-input"
+                  placeholder="輸入新專案名稱（例如：EP02｜東京咖啡館）"
+                  value={newProjName}
+                  onChange={(e) => setNewProjName(e.target.value)}
+                />
+                <button
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const p = await invoke<Project>("new_project", {
+                      name: newProjName || "未命名節目專案",
+                    });
+                    setProject(p);
+                    setSelectedLineId(p.lines[0]?.id || null);
+                    setSelectedClipId(null);
+                    setNewProjName("");
+                    setActiveModal(null);
+                    showToast(`已建立新專案「${p.name}」`);
+                  }}
+                >
+                  新建專案
+                </button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    const p = await invoke<Project>("save_project_as", {
+                      newName: newProjName || `${project.name} (副本)`,
+                    });
+                    setProject(p);
+                    setNewProjName("");
+                    setActiveModal(null);
+                    showToast(`已另存為「${p.name}」`);
+                  }}
+                >
+                  另存目前專案
+                </button>
+              </div>
+            </div>
+
+            <div style={{ fontWeight: 700, fontSize: 13 }}>已有專案列表</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 260, overflowY: "auto" }}>
+              {projectList.map((ps) => (
+                <div
+                  key={ps.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "8px 12px",
+                    borderRadius: 12,
+                    background: ps.id === project.id ? "var(--accent-soft)" : "var(--glass-subtle)",
+                    border: "1px solid var(--glass-stroke)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div>
+                    <strong>{ps.name}</strong>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      {ps.line_count} 句台詞 · {ps.clip_count} 個音訊片段
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-sm"
+                    disabled={ps.id === project.id}
+                    onClick={async () => {
+                      const opened = await invoke<Project>("open_project", {
+                        projectDir: ps.project_dir,
+                      });
+                      setProject(opened);
+                      setSelectedLineId(opened.lines[0]?.id || null);
+                      setSelectedClipId(null);
+                      setActiveModal(null);
+                      showToast(`已開啟「${opened.name}」`);
+                    }}
+                  >
+                    {ps.id === project.id ? "使用中" : "開啟"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Spacious 5-Tab Paginated Sound & BGM Library with Favorites + Japan SoundEffect-Lab */}
+      {activeModal === "sounds" && (() => {
+        const favList = settings.favorite_sounds || [];
+        const favIds = new Set(favList.map((f) => f.id));
+        const filteredBuiltin = builtinSounds.filter((s) => {
+          const catOk = builtinCategory === "all" || s.category === builtinCategory;
+          const q = builtinFilter.trim().toLowerCase();
+          const qOk = !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+
+        const activeList =
+          soundTab === "favorites"
+            ? favList
+            : soundTab === "builtin"
+            ? filteredBuiltin
+            : soundTab === "jplab"
+            ? jpSounds
+            : soundTab === "mixkit"
+            ? mixkitSounds
+            : onlineSounds;
+
+        const pageSize = 20;
+        const totalPages = Math.max(1, Math.ceil(activeList.length / pageSize));
+        const safePage = Math.min(soundPage, totalPages);
+        const pageItems = activeList.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+        return (
+          <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+            <div className="glass-strong modal-box modal-library" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <span>{t("sounds.title")}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                    <span style={{ color: "var(--text-secondary)" }}>{t("sounds.insertTrack")}</span>
+                    <select
+                      className="select-input"
+                      style={{ width: 150, padding: "4px 8px", fontSize: 12 }}
+                      value={soundTargetTrackId}
+                      onChange={(e) => setSoundTargetTrackId(e.target.value)}
+                    >
+                      {project.tracks.map((tr) => (
+                        <option key={tr.id} value={tr.id}>
+                          {tr.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* 5 Clean Human-Readable Source Tabs */}
+              <div className="segmented-control">
+                <button
+                  className={`seg-btn ${soundTab === "favorites" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("favorites");
+                    setSoundPage(1);
+                  }}
+                >
+                  <Star size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                  {t("sounds.tabFavorites")} ({favList.length})
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "builtin" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("builtin");
+                    setSoundPage(1);
+                  }}
+                >
+                  {t("sounds.tabBuiltin")} ({builtinSounds.length})
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "jplab" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("jplab");
+                    setSoundPage(1);
+                    if (jpSounds.length === 0) {
+                      void loadJpSounds(jpCategory, jpQuery);
+                    }
+                  }}
+                >
+                  🇯🇵 {t("sounds.tabJpLab")}
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "mixkit" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("mixkit");
+                    setSoundPage(1);
+                    if (mixkitSounds.length === 0) {
+                      void loadMixkitSounds(mixkitKind, mixkitQuery);
+                    }
+                  }}
+                >
+                  🎬 {t("sounds.tabMixkit")}
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "online" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("online");
+                    setSoundPage(1);
+                  }}
+                >
+                  {t("sounds.tabFreesound")}
+                </button>
+              </div>
+
+              {/* Sub-controls per tab */}
+              {soundTab === "builtin" && (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <div className="tag-bar">
+                    {[
+                      { id: "all", label: `全部 (${builtinSounds.length})` },
+                      { id: "broadcast", label: "廣播開場／片尾 (10)" },
+                      { id: "transition", label: "過場轉場 (12)" },
+                      { id: "ui_sfx", label: "綜藝與提示 (16)" },
+                      { id: "bgm", label: "背景音樂 BGM (14)" },
+                      { id: "ambience", label: "環境氛圍 (12)" },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        className={`tag-chip ${builtinCategory === cat.id ? "btn-active" : ""}`}
+                        onClick={() => {
+                          setBuiltinCategory(cat.id);
+                          setSoundPage(1);
+                        }}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    className="text-input"
+                    style={{ width: 240, padding: "5px 10px" }}
+                    value={builtinFilter}
+                    onChange={(e) => {
+                      setBuiltinFilter(e.target.value);
+                      setSoundPage(1);
+                    }}
+                    placeholder="快速篩選內建音效／BGM..."
+                  />
+                </div>
+              )}
+
+              {soundTab === "jplab" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <div className="tag-bar">
+                      {[
+                        { id: "anime", label: "綜藝・演出動畫" },
+                        { id: "button", label: "介面・決定按鈕" },
+                        { id: "life", label: "生活・日常音效" },
+                        { id: "environment", label: "自然・環境氛圍" },
+                        { id: "battle", label: "衝擊・戰鬥特效" },
+                        { id: "voice", label: "日系人聲歡呼" },
+                      ].map((cat) => (
+                        <button
+                          key={cat.id}
+                          className={`tag-chip ${jpCategory === cat.id ? "btn-active" : ""}`}
+                          onClick={() => {
+                            setJpCategory(cat.id);
+                            void loadJpSounds(cat.id, jpQuery);
+                          }}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        className="text-input"
+                        style={{ width: 220, padding: "5px 10px" }}
+                        value={jpQuery}
+                        onChange={(e) => setJpQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void loadJpSounds(jpCategory, jpQuery);
+                        }}
+                        placeholder="輸入日文或關鍵字篩選（如：太鼓、鐘、決定）"
+                      />
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => void loadJpSounds(jpCategory, jpQuery)}
+                      >
+                        <Search size={12} /> 篩選
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {soundTab === "mixkit" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <div className="segmented-control" style={{ maxWidth: 340 }}>
+                      <button
+                        className={`seg-btn ${mixkitKind === "music" ? "active" : ""}`}
+                        onClick={() => {
+                          setMixkitKind("music");
+                          setMixkitQuery("");
+                          void loadMixkitSounds("music", "");
+                        }}
+                      >
+                        {t("sounds.mixkitMusic")}
+                      </button>
+                      <button
+                        className={`seg-btn ${mixkitKind === "sfx" ? "active" : ""}`}
+                        onClick={() => {
+                          setMixkitKind("sfx");
+                          setMixkitQuery("");
+                          void loadMixkitSounds("sfx", "");
+                        }}
+                      >
+                        {t("sounds.mixkitSfx")}
+                      </button>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flex: 1, minWidth: 260 }}>
+                      <input
+                        className="text-input"
+                        value={mixkitQuery}
+                        onChange={(e) => setMixkitQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void loadMixkitSounds(mixkitKind, mixkitQuery);
+                        }}
+                        placeholder={
+                          mixkitKind === "music"
+                            ? "Search Mixkit BGM (e.g. piano, chill, cinematic, hip hop, acoustic, tech)..."
+                            : "Search Mixkit Video SFX (e.g. whoosh, transition, pop, cinematic, applause, tech)..."
+                        }
+                      />
+                      <button
+                        className="btn btn-primary"
+                        onClick={() => void loadMixkitSounds(mixkitKind, mixkitQuery)}
+                      >
+                        <Search size={13} /> {t("common.search")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="tag-bar">
+                    {(mixkitKind === "music"
+                      ? ["chill", "piano", "cinematic", "hip hop", "acoustic", "corporate", "upbeat", "ambient", "jazz", "tech"]
+                      : ["whoosh", "transition", "pop", "cinematic", "applause", "bell", "click", "nature", "comedy", "tech"]
+                    ).map((kw) => (
+                      <button
+                        key={kw}
+                        className={`tag-chip ${mixkitQuery === kw ? "btn-active" : ""}`}
+                        onClick={() => {
+                          setMixkitQuery(kw);
+                          void loadMixkitSounds(mixkitKind, kw);
+                        }}
+                      >
+                        {kw}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {soundTab === "online" && (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    className="text-input"
+                    value={soundQuery}
+                    onChange={(e) => setSoundQuery(e.target.value)}
+                    placeholder="輸入英文關鍵字（如：podcast intro, whoosh, lofi chill, chime）"
+                  />
+                  <button
+                    className="btn btn-primary"
+                    onClick={async () => {
+                      setBusyMsg("正在搜尋 Freesound 免費 CC0 音效...");
+                      try {
+                        const res = await invoke<SoundAsset[]>("search_online_sounds", {
+                          query: soundQuery,
+                        });
+                        setOnlineSounds(res);
+                        setSoundPage(1);
+                        if (res.length === 0) showToast("找不到符合的 CC0 音效，請換關鍵字");
+                      } catch (e) {
+                        showToast(String(e));
+                      } finally {
+                        setBusyMsg(null);
+                      }
+                    }}
+                  >
+                    <Search size={13} /> 搜尋
+                  </button>
+                </div>
+              )}
+
+              {/* Spacious 2-Column Sound Cards Grid */}
+              <div className="library-list">
+                {pageItems.map((asset) => {
+                  const isStarred = favIds.has(asset.id);
+                  return (
+                    <div key={asset.id} className="sound-card">
+                      <button
+                        className={`star-btn ${isStarred ? "starred" : ""}`}
+                        title={isStarred ? "取消收藏" : "加入常用喜愛"}
+                        onClick={() => void toggleFavoriteSound(asset)}
+                      >
+                        <Star size={14} fill={isStarred ? "#F59E0B" : "none"} />
+                      </button>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                          title={asset.name}
+                        >
+                          {asset.name}
+                        </div>
+                        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                          {asset.duration_sec.toFixed(1)}s · {asset.license} · {asset.author}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => void handlePreviewSound(asset)}
+                        >
+                          <Play size={11} /> {t("sounds.preview")}
+                        </button>
+                        <button
+                          className="btn btn-sm btn-primary"
+                          onClick={() => void handleInsertSound(asset)}
+                        >
+                          {t("sounds.insert")}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {activeList.length === 0 && (
+                  <div style={{ gridColumn: "1 / -1", fontSize: 12.5, color: "var(--text-muted)", padding: 20, textAlign: "center" }}>
+                    {soundTab === "favorites"
+                      ? "尚未收藏任何音效。點選任一音效左側的 ★ 星號，即可收藏到這裡方便常用！"
+                      : soundTab === "mixkit"
+                      ? "Click any tag above or search Mixkit for commercial-free Stock Music & Video SFX (zero API key)."
+                      : soundTab === "online"
+                      ? "請先到「偏好設定 → AI 引擎與金鑰」填入免費申請的 Freesound API Key，即可搜尋全球 CC0 音效。"
+                      : "找不到符合條件的音效，請切換分類或清除關鍵字。"}
+                  </div>
+                )}
+              </div>
+
+              {/* Pagination Bar */}
+              <div className="pagination-bar">
+                <span>
+                  {t("sounds.pageInfo", {
+                    total: activeList.length,
+                    page: safePage,
+                    pages: totalPages,
+                  })}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setSoundPage((p) => Math.max(1, p - 1))}
+                  >
+                    {t("sounds.prevPage")}
+                  </button>
+                  <button
+                    className="btn btn-sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setSoundPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    {t("sounds.nextPage")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL: Extensible 2-Column Multi-Provider Voice Studio */}
+      {activeModal === "voices" && renderVoiceStudioModal()}
+
+      {/* MODAL: Clear 3-Mode Script Import */}
+      {activeModal === "import" && (
+        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span>匯入腳本（請選擇要匯入的稿件類型）</span>
+              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+                <X size={14} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button
+                className={`btn btn-sm ${importMode === "both" ? "btn-active" : ""}`}
+                onClick={() => setImportMode("both")}
+              >
+                一般講稿（同步填入字幕＋發音稿）
+              </button>
+              <button
+                className={`btn btn-sm ${importMode === "tts_only" ? "btn-active" : ""}`}
+                onClick={() => setImportMode("tts_only")}
+              >
+                已替換發音稿（只覆寫 TTS 發音稿，保留原字幕）
+              </button>
+              <button
+                className={`btn btn-sm ${importMode === "display_only" ? "btn-active" : ""}`}
+                onClick={() => setImportMode("display_only")}
+              >
+                純字幕稿（只更新原文字幕）
+              </button>
+            </div>
+
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              {importMode === "both"
+                ? "適合貼入原始訪談稿（格式「說話者：台詞」），會建立全新句子並同時填入原文字幕與 TTS 發音稿。"
+                : importMode === "tts_only"
+                ? "適合你已用「台灣發音替換器」處理好的稿子：依行序覆寫現有句子的「TTS 發音稿」，完全保留正確的 SRT 原文字幕！"
+                : "只依行序更新現有句子的「原文字幕（SRT 用）」，不影響已寫好的 TTS 發音稿與標籤。"}
+            </div>
+
+            <textarea
+              className="textarea-input"
+              rows={11}
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder={presets.scriptPlaceholder}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                取消
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={async () => {
+                  try {
+                    const p = await invoke<Project>("import_script_text", {
+                      rawText: importText,
+                      mode: importMode,
+                    });
+                    setProject(p);
+                    setActiveModal(null);
+                    showToast(`腳本匯入完成（共 ${p.lines.length} 句）`);
+                  } catch (e) {
+                    showToast(String(e));
+                  }
+                }}
+              >
+                解析並匯入
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Cost Estimate */}
+      {activeModal === "cost" && costEst && (
+        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span>生成前費用預估確認</span>
+              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="inspector-card" style={{ fontSize: 13 }}>
+              <div>使用模型：<strong>{costEst.model}</strong></div>
+              <div>本次合成句數：<strong>{costEst.line_count} 句</strong>（共 {costEst.total_chars} 字）</div>
+              <div>預估音訊總長：約 <strong>{costEst.est_seconds.toFixed(1)} 秒</strong></div>
+              <div>
+                預估 API 費用：約 <strong>US${costEst.est_usd.toFixed(4)}</strong>（約{" "}
+                <strong>NT${costEst.est_twd.toFixed(2)}</strong>，優先扣 GCP 贈金）
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={confirmBatchGenerate}>
+                確認開始生成並自動交錯排軌
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Tabbed macOS Preferences & About */}
+      {activeModal === "settings" && renderSettingsModal()}
+      {activeModal === "about" && renderAboutModal()}
+
+      {/* MODAL: Export Master */}
+      {activeModal === "export" && (
+        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
+          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span>一鍵母帶匯出（Master Export）</span>
+              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="slider-row">
+              <span>輸出格式</span>
+              <select
+                className="select-input"
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value as "mp3" | "wav")}
+              >
+                <option value="mp3">MP3（192 kbps，適合 Podcast 上架）</option>
+                <option value="wav">WAV（48kHz 16-bit 無損母帶）</option>
+              </select>
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={exportLufs}
+                onChange={(e) => setExportLufs(e.target.checked)}
+              />
+              啟用 Podcast 標準響度正規化（-16 LUFS）
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={exportSrt}
+                onChange={(e) => setExportSrt(e.target.checked)}
+              />
+              同步匯出精準對齊時間軸的 .srt 字幕檔（使用「原文字幕」，不會出現替換字）
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={exportStems}
+                onChange={(e) => setExportStems(e.target.checked)}
+              />
+              同時匯出各軌道分軌檔（Stems）
+            </label>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button className="btn" onClick={() => setActiveModal(null)}>
+                取消
+              </button>
+              <button className="btn btn-primary" onClick={handleExport}>
+                選擇存檔位置並匯出
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {(busyMsg || toast) && (
+        <div className="glass-strong status-toast">
+          {busyMsg ? `⏳ ${busyMsg}` : toast}
+        </div>
+      )}
+    </div>
+  );
+}
