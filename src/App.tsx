@@ -2238,17 +2238,17 @@ function HelioVoxInner({
           <div className="panel-header">
             <div className="panel-title">
               <Sparkles size={15} color="var(--accent)" />
-              劇本列表（共 {project.lines.length} 句）
+              {t("script.title", { count: project.lines.length })}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button className="btn btn-sm" onClick={handleAddLine}>
-                <Plus size={13} /> 新增一句
+                <Plus size={13} /> {t("script.addLine")}
               </button>
               <button className="btn btn-sm btn-primary" onClick={() => openCostModal(true)}>
-                <Sparkles size={13} /> 生成未完成句子
+                <Sparkles size={13} /> {t("script.genMissing")}
               </button>
               <button className="btn btn-sm" onClick={() => openCostModal(false)}>
-                全部重生成
+                {t("script.genAll")}
               </button>
             </div>
           </div>
@@ -2304,7 +2304,7 @@ function HelioVoxInner({
                       style={{ fontSize: 11 }}
                       value={line.scene}
                       onChange={(e) => updateLineField(line.id, { scene: e.target.value })}
-                      placeholder="場次"
+                      placeholder={t("script.scenePlaceholder")}
                     />
                   </div>
 
@@ -2322,17 +2322,18 @@ function HelioVoxInner({
                           true
                         );
                       }}
-                      placeholder="原文字幕（匯出 SRT 用；右側面板可單獨調整 TTS 發音稿與導演語氣）"
+                      placeholder={t("script.subtitlePlaceholder")}
                     />
                     <div className="meta-pills">
                       {line.tts_text !== line.display_text && (
                         <span className="meta-pill accent" title={line.tts_text}>
-                          發音稿／標籤已自訂
+                          {t("script.customTts")}
                         </span>
                       )}
                       {line.style && (
                         <span className="meta-pill" title={line.style}>
-                          語氣：{line.style}
+                          {t("script.stylePrefix")}
+                          {line.style}
                         </span>
                       )}
                     </div>
@@ -2348,7 +2349,7 @@ function HelioVoxInner({
                         }}
                       >
                         <RefreshCw size={12} />
-                        {line.takes.length === 0 ? "生成" : "Re-roll"}
+                        {line.takes.length === 0 ? t("script.generate") : t("script.reroll")}
                       </button>
                       {clip && (
                         <button
@@ -2411,13 +2412,13 @@ function HelioVoxInner({
               className={`seg-btn ${inspectorTab === "director" ? "active" : ""}`}
               onClick={() => setInspectorTab("director")}
             >
-              🎙️ 導演與發音
+              {t("inspector.tabDirector")}
             </button>
             <button
               className={`seg-btn ${inspectorTab === "clip" ? "active" : ""}`}
               onClick={() => setInspectorTab("clip")}
             >
-              🎚️ 片段屬性
+              {t("inspector.tabClip")}
             </button>
           </div>
 
@@ -2520,7 +2521,7 @@ function HelioVoxInner({
 
               {/* Volume */}
               <div className="slider-row">
-                <span>單句音量：<strong>{Math.round(selectedClip.gain * 100)}%</strong></span>
+                <span>{t("clip.volume")}: <strong>{Math.round(selectedClip.gain * 100)}%</strong></span>
                 <input
                   type="range"
                   min={0}
@@ -2540,9 +2541,9 @@ function HelioVoxInner({
               {/* Speed (Pitch-Preserved) */}
               <div className="slider-row">
                 <span>
-                  片段速度（不變聲）：<strong>{(selectedClip.speed ?? 1.0).toFixed(2)}x</strong>（
+                  {t("clip.speed")}: <strong>{(selectedClip.speed ?? 1.0).toFixed(2)}x</strong> (
                   {Math.round(((selectedClip.speed ?? 1.0) - 1) * 100) >= 0 ? "+" : ""}
-                  {Math.round(((selectedClip.speed ?? 1.0) - 1) * 100)}%）
+                  {Math.round(((selectedClip.speed ?? 1.0) - 1) * 100)}%)
                 </span>
                 <input
                   type="range"
@@ -2571,7 +2572,6 @@ function HelioVoxInner({
                   ))}
                   <button
                     className="tag-chip"
-                    title="將此速度套用至整條軌道"
                     onClick={() => {
                       const spd = selectedClip.speed ?? 1.0;
                       const tracks = project.tracks.map((tr) =>
@@ -2581,10 +2581,10 @@ function HelioVoxInner({
                         c.track_id === selectedClip.track_id ? { ...c, speed: 1.0 } : c
                       );
                       void commitProject({ ...project, tracks, clips });
-                      showToast(`已將整軌速度設為 ${spd.toFixed(2)}x`);
+                      showToast(`${spd.toFixed(2)}x`);
                     }}
                   >
-                    套用整軌
+                    {t("clip.applyTrack")}
                   </button>
                 </div>
               </div>
@@ -2593,7 +2593,7 @@ function HelioVoxInner({
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div className="slider-row">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>淡入（秒）</span>
+                    <span>{t("clip.fadeIn")}</span>
                     <input
                       type="number"
                       className="text-input num-inline"
@@ -2627,7 +2627,7 @@ function HelioVoxInner({
                 </div>
                 <div className="slider-row">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>淡出（秒）</span>
+                    <span>{t("clip.fadeOut")}</span>
                     <input
                       type="number"
                       className="text-input num-inline"
@@ -2665,7 +2665,7 @@ function HelioVoxInner({
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div className="slider-row">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>開頭修剪（秒）</span>
+                    <span>{t("clip.trimStart")}</span>
                     <input
                       type="number"
                       className="text-input num-inline"
@@ -2685,7 +2685,7 @@ function HelioVoxInner({
                 </div>
                 <div className="slider-row">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span>結尾修剪（秒）</span>
+                    <span>{t("clip.trimEnd")}</span>
                     <input
                       type="number"
                       className="text-input num-inline"
@@ -2707,13 +2707,13 @@ function HelioVoxInner({
 
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <button className="btn btn-sm" onClick={() => handleResetClipAudio(selectedClip.id)}>
-                  ↺ 重設速度、修剪與音量
+                  {t("clip.reset")}
                 </button>
               </div>
             </div>
           ) : (
             <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              點選下方時間軸任一音訊片段（人聲、BGM 或音效），即可調整音量、不變聲速度、淡入淡出秒數與頭尾修剪。
+              {t("clip.emptyHint")}
             </div>
           )}
         </aside>
@@ -2732,33 +2732,31 @@ function HelioVoxInner({
         <div className="panel-header">
           <div className="panel-title">
             <Layers size={15} color="var(--accent)" />
-            多軌時間軸
+            {t("timeline.title")}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <button
               className="btn btn-sm"
               onClick={() => void handleSplitSelectedClip()}
               disabled={!selectedClipId}
-              title="在紅色播放頭處分割選中片段 (Cmd+B)"
             >
-              <Scissors size={12} /> 切割 (⌘B)
+              <Scissors size={12} /> {t("timeline.split")}
             </button>
             <button
               className="btn btn-sm"
               onClick={handleDeleteSelectedClip}
               disabled={!selectedClipId}
-              title="刪除選中片段 (Delete)"
             >
-              <Trash2 size={12} /> 刪除
+              <Trash2 size={12} /> {t("timeline.delete")}
             </button>
             <button className="btn btn-sm" onClick={() => handleAddTrack("speaker")}>
-              <Plus size={12} /> 說話者軌
+              <Plus size={12} /> {t("timeline.addSpeaker")}
             </button>
             <button className="btn btn-sm" onClick={() => handleAddTrack("bgm")}>
-              <Music size={12} /> BGM 軌
+              <Music size={12} /> {t("timeline.addBgm")}
             </button>
             <button className="btn btn-sm" onClick={() => handleAddTrack("sfx")}>
-              <FolderPlus size={12} /> 音效軌
+              <FolderPlus size={12} /> {t("timeline.addSfx")}
             </button>
             <button
               className={`btn btn-sm ${project.ripple_edit ? "btn-active" : ""}`}
@@ -2766,10 +2764,10 @@ function HelioVoxInner({
                 void commitProject({ ...project, ripple_edit: !project.ripple_edit }, false)
               }
             >
-              連動推移：{project.ripple_edit ? "開" : "關"}
+              {project.ripple_edit ? t("timeline.rippleOn") : t("timeline.rippleOff")}
             </button>
             <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5 }}>
-              <span>間距</span>
+              <span>{t("timeline.gap")}</span>
               <input
                 type="number"
                 step={0.05}
@@ -2787,11 +2785,11 @@ function HelioVoxInner({
                 className="btn btn-sm"
                 onClick={() => void handleRestagger(project.default_gap_sec)}
               >
-                交錯重排
+                {t("timeline.restagger")}
               </button>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }}>
-              <span>縮放</span>
+              <span>{t("timeline.zoom")}</span>
               <input
                 type="range"
                 min={24}
@@ -2877,7 +2875,9 @@ function HelioVoxInner({
                     {voices.map((v) => (
                       <option key={v.id} value={v.google_voice_id}>
                         {v.kind === "replicated" ? "★ " : ""}
-                        {v.display_name}
+                        {locale === "zh-TW" || locale === "zh-CN" || v.kind === "replicated"
+                          ? v.display_name
+                          : v.google_voice_id}
                       </option>
                     ))}
                   </select>
@@ -2891,14 +2891,14 @@ function HelioVoxInner({
                         setActiveModal("sounds");
                       }}
                     >
-                      音效庫
+                      {t("timeline.soundLib")}
                     </button>
                     <button
                       className="btn btn-sm"
                       style={{ padding: "2px 7px", fontSize: 10.5 }}
                       onClick={() => void handleAddLocalAudio(track.id)}
                     >
-                      + 本機檔
+                      {t("timeline.localFile")}
                     </button>
                   </div>
                 )}
@@ -3311,12 +3311,12 @@ function HelioVoxInner({
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                   <div className="tag-bar">
                     {[
-                      { id: "all", label: `全部 (${builtinSounds.length})` },
-                      { id: "broadcast", label: "廣播開場／片尾 (10)" },
-                      { id: "transition", label: "過場轉場 (12)" },
-                      { id: "ui_sfx", label: "綜藝與提示 (16)" },
-                      { id: "bgm", label: "背景音樂 BGM (14)" },
-                      { id: "ambience", label: "環境氛圍 (12)" },
+                      { id: "all", label: t("sounds.catAll", { count: builtinSounds.length }) },
+                      { id: "broadcast", label: t("sounds.catBroadcast") },
+                      { id: "transition", label: t("sounds.catTransition") },
+                      { id: "ui_sfx", label: t("sounds.catUiSfx") },
+                      { id: "bgm", label: t("sounds.catBgm") },
+                      { id: "ambience", label: t("sounds.catAmbience") },
                     ].map((cat) => (
                       <button
                         key={cat.id}
@@ -3338,7 +3338,7 @@ function HelioVoxInner({
                       setBuiltinFilter(e.target.value);
                       setSoundPage(1);
                     }}
-                    placeholder="快速篩選內建音效／BGM..."
+                    placeholder={t("sounds.filterBuiltin")}
                   />
                 </div>
               )}
@@ -3348,12 +3348,12 @@ function HelioVoxInner({
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                     <div className="tag-bar">
                       {[
-                        { id: "anime", label: "綜藝・演出動畫" },
-                        { id: "button", label: "介面・決定按鈕" },
-                        { id: "life", label: "生活・日常音效" },
-                        { id: "environment", label: "自然・環境氛圍" },
-                        { id: "battle", label: "衝擊・戰鬥特效" },
-                        { id: "voice", label: "日系人聲歡呼" },
+                        { id: "anime", label: t("sounds.jpAnime") },
+                        { id: "button", label: t("sounds.jpButton") },
+                        { id: "life", label: t("sounds.jpLife") },
+                        { id: "environment", label: t("sounds.jpEnv") },
+                        { id: "battle", label: t("sounds.jpBattle") },
+                        { id: "voice", label: t("sounds.jpVoice") },
                       ].map((cat) => (
                         <button
                           key={cat.id}
@@ -3376,13 +3376,13 @@ function HelioVoxInner({
                         onKeyDown={(e) => {
                           if (e.key === "Enter") void loadJpSounds(jpCategory, jpQuery);
                         }}
-                        placeholder="輸入日文或關鍵字篩選（如：太鼓、鐘、決定）"
+                        placeholder={t("sounds.filterJp")}
                       />
                       <button
                         className="btn btn-sm btn-primary"
                         onClick={() => void loadJpSounds(jpCategory, jpQuery)}
                       >
-                        <Search size={12} /> 篩選
+                        <Search size={12} /> {t("common.search")}
                       </button>
                     </div>
                   </div>
@@ -3536,12 +3536,12 @@ function HelioVoxInner({
                 {activeList.length === 0 && (
                   <div style={{ gridColumn: "1 / -1", fontSize: 12.5, color: "var(--text-muted)", padding: 20, textAlign: "center" }}>
                     {soundTab === "favorites"
-                      ? "尚未收藏任何音效。點選任一音效左側的 ★ 星號，即可收藏到這裡方便常用！"
+                      ? t("sounds.emptyFav")
                       : soundTab === "mixkit"
                       ? "Click any tag above or search Mixkit for commercial-free Stock Music & Video SFX (zero API key)."
                       : soundTab === "online"
-                      ? "請先到「偏好設定 → AI 引擎與金鑰」填入免費申請的 Freesound API Key，即可搜尋全球 CC0 音效。"
-                      : "找不到符合條件的音效，請切換分類或清除關鍵字。"}
+                      ? t("sounds.emptyFreesound")
+                      : t("sounds.emptyGeneric")}
                   </div>
                 )}
               </div>
@@ -3585,7 +3585,7 @@ function HelioVoxInner({
         <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
           <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <span>匯入腳本（請選擇要匯入的稿件類型）</span>
+              <span>{t("import.title")}</span>
               <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
                 <X size={14} />
               </button>
@@ -3596,28 +3596,28 @@ function HelioVoxInner({
                 className={`btn btn-sm ${importMode === "both" ? "btn-active" : ""}`}
                 onClick={() => setImportMode("both")}
               >
-                一般講稿（同步填入字幕＋發音稿）
+                {t("import.modeBoth")}
               </button>
               <button
                 className={`btn btn-sm ${importMode === "tts_only" ? "btn-active" : ""}`}
                 onClick={() => setImportMode("tts_only")}
               >
-                已替換發音稿（只覆寫 TTS 發音稿，保留原字幕）
+                {t("import.modeTts")}
               </button>
               <button
                 className={`btn btn-sm ${importMode === "display_only" ? "btn-active" : ""}`}
                 onClick={() => setImportMode("display_only")}
               >
-                純字幕稿（只更新原文字幕）
+                {t("import.modeDisplay")}
               </button>
             </div>
 
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
               {importMode === "both"
-                ? "適合貼入原始訪談稿（格式「說話者：台詞」），會建立全新句子並同時填入原文字幕與 TTS 發音稿。"
+                ? t("import.descBoth")
                 : importMode === "tts_only"
-                ? "適合你已用「台灣發音替換器」處理好的稿子：依行序覆寫現有句子的「TTS 發音稿」，完全保留正確的 SRT 原文字幕！"
-                : "只依行序更新現有句子的「原文字幕（SRT 用）」，不影響已寫好的 TTS 發音稿與標籤。"}
+                ? t("import.descTts")
+                : t("import.descDisplay")}
             </div>
 
             <textarea
@@ -3629,7 +3629,7 @@ function HelioVoxInner({
             />
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button className="btn" onClick={() => setActiveModal(null)}>
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 className="btn btn-primary"
@@ -3641,13 +3641,13 @@ function HelioVoxInner({
                     });
                     setProject(p);
                     setActiveModal(null);
-                    showToast(`腳本匯入完成（共 ${p.lines.length} 句）`);
+                    showToast(`Imported ${p.lines.length} lines`);
                   } catch (e) {
                     showToast(String(e));
                   }
                 }}
               >
-                解析並匯入
+                {t("import.confirm")}
               </button>
             </div>
           </div>
@@ -3659,26 +3659,23 @@ function HelioVoxInner({
         <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
           <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <span>生成前費用預估確認</span>
+              <span>{t("cost.title")}</span>
               <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
                 <X size={14} />
               </button>
             </div>
             <div className="inspector-card" style={{ fontSize: 13 }}>
-              <div>使用模型：<strong>{costEst.model}</strong></div>
-              <div>本次合成句數：<strong>{costEst.line_count} 句</strong>（共 {costEst.total_chars} 字）</div>
-              <div>預估音訊總長：約 <strong>{costEst.est_seconds.toFixed(1)} 秒</strong></div>
-              <div>
-                預估 API 費用：約 <strong>US${costEst.est_usd.toFixed(4)}</strong>（約{" "}
-                <strong>NT${costEst.est_twd.toFixed(2)}</strong>，優先扣 GCP 贈金）
-              </div>
+              <div>{t("cost.model")} <strong>{costEst.model}</strong></div>
+              <div>{t("cost.lines", { count: costEst.line_count, chars: costEst.total_chars })}</div>
+              <div>{t("cost.duration", { sec: costEst.est_seconds.toFixed(1) })}</div>
+              <div><strong>{t("cost.estCost", { usd: costEst.est_usd.toFixed(4) })}</strong></div>
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button className="btn" onClick={() => setActiveModal(null)}>
-                取消
+                {t("common.cancel")}
               </button>
               <button className="btn btn-primary" onClick={confirmBatchGenerate}>
-                確認開始生成並自動交錯排軌
+                {t("cost.confirm")}
               </button>
             </div>
           </div>
@@ -3694,20 +3691,20 @@ function HelioVoxInner({
         <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
           <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <span>一鍵母帶匯出（Master Export）</span>
+              <span>{t("export.title")}</span>
               <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
                 <X size={14} />
               </button>
             </div>
             <div className="slider-row">
-              <span>輸出格式</span>
+              <span>{t("export.format")}</span>
               <select
                 className="select-input"
                 value={exportFormat}
                 onChange={(e) => setExportFormat(e.target.value as "mp3" | "wav")}
               >
-                <option value="mp3">MP3（192 kbps，適合 Podcast 上架）</option>
-                <option value="wav">WAV（48kHz 16-bit 無損母帶）</option>
+                <option value="mp3">{t("export.mp3Opt")}</option>
+                <option value="wav">{t("export.wavOpt")}</option>
               </select>
             </div>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -3716,7 +3713,7 @@ function HelioVoxInner({
                 checked={exportLufs}
                 onChange={(e) => setExportLufs(e.target.checked)}
               />
-              啟用 Podcast 標準響度正規化（-16 LUFS）
+              {t("export.lufs")}
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
               <input
@@ -3724,7 +3721,7 @@ function HelioVoxInner({
                 checked={exportSrt}
                 onChange={(e) => setExportSrt(e.target.checked)}
               />
-              同步匯出精準對齊時間軸的 .srt 字幕檔（使用「原文字幕」，不會出現替換字）
+              {t("export.srt")}
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
               <input
@@ -3732,14 +3729,14 @@ function HelioVoxInner({
                 checked={exportStems}
                 onChange={(e) => setExportStems(e.target.checked)}
               />
-              同時匯出各軌道分軌檔（Stems）
+              {t("export.stems")}
             </label>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <button className="btn" onClick={() => setActiveModal(null)}>
-                取消
+                {t("common.cancel")}
               </button>
               <button className="btn btn-primary" onClick={handleExport}>
-                選擇存檔位置並匯出
+                {t("export.confirm")}
               </button>
             </div>
           </div>
@@ -3780,7 +3777,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>📋 複製片段</span>
+                  <span>{t("ctx.copy")}</span>
                   <span className="ctx-kbd">⌘C</span>
                 </button>
                 <button
@@ -3790,7 +3787,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>✂️ 剪下片段</span>
+                  <span>{t("ctx.cut")}</span>
                   <span className="ctx-kbd">⌘X</span>
                 </button>
                 <button
@@ -3800,7 +3797,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>📑 原地複製一份</span>
+                  <span>{t("ctx.duplicate")}</span>
                   <span className="ctx-kbd">⌘D</span>
                 </button>
                 <button
@@ -3811,12 +3808,12 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>📥 貼上片段</span>
+                  <span>{t("ctx.paste")}</span>
                   <span className="ctx-kbd">⌘V</span>
                 </button>
                 <div className="ctx-sep" />
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "3px 10px 0" }}>
-                  ⚡ 快速調速（不變聲，目前 {(ctxClip.speed ?? 1.0).toFixed(2)}x）
+                  {t("ctx.quickSpeed", { speed: (ctxClip.speed ?? 1.0).toFixed(2) })}
                 </div>
                 <div className="ctx-speed-row">
                   {[
@@ -3847,11 +3844,10 @@ function HelioVoxInner({
                       c.id === ctxClip.id ? { ...c, fade_in_sec: 0.3, fade_out_sec: 0.8 } : c
                     );
                     void commitProject({ ...project, clips });
-                    showToast("已套用平滑淡入淡出 (0.3s / 0.8s)");
                     setContextMenu(null);
                   }}
                 >
-                  <span>🔉 一鍵平滑淡入淡出</span>
+                  <span>{t("ctx.smoothFade")}</span>
                 </button>
                 <button
                   className="ctx-item"
@@ -3860,7 +3856,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>↺ 重設速度、修剪與音量</span>
+                  <span>{t("ctx.reset")}</span>
                 </button>
                 <div className="ctx-sep" />
                 <button
@@ -3869,11 +3865,10 @@ function HelioVoxInner({
                     const clips = project.clips.filter((c) => c.id !== ctxClip.id);
                     setSelectedClipId(null);
                     void commitProject({ ...project, clips });
-                    showToast(`已刪除「${ctxClip.label}」`);
                     setContextMenu(null);
                   }}
                 >
-                  <span>🗑️ 刪除此片段</span>
+                  <span>{t("ctx.delete")}</span>
                   <span className="ctx-kbd">⌫</span>
                 </button>
               </>
@@ -3887,7 +3882,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>📥 在此處貼上片段 ({formatTimecode(contextMenu.atSec)})</span>
+                  <span>{t("ctx.pasteHere", { time: formatTimecode(contextMenu.atSec) })}</span>
                   <span className="ctx-kbd">⌘V</span>
                 </button>
                 <button
@@ -3899,7 +3894,7 @@ function HelioVoxInner({
                     setContextMenu(null);
                   }}
                 >
-                  <span>🎵 從音效／BGM 庫插入至此處</span>
+                  <span>{t("ctx.insertSoundHere")}</span>
                   <span className="ctx-kbd">⌘K</span>
                 </button>
                 <button
@@ -3910,7 +3905,7 @@ function HelioVoxInner({
                     void handleAddLocalAudio(contextMenu.trackId);
                   }}
                 >
-                  <span>📁 匯入本機音檔至此處</span>
+                  <span>{t("ctx.importLocalHere")}</span>
                 </button>
               </>
             )}

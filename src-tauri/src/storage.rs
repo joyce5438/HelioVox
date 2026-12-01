@@ -279,10 +279,26 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
     let t1 = format!("track-{}", &uuid::Uuid::new_v4().to_string()[..6]);
     let t2 = format!("track-{}", &uuid::Uuid::new_v4().to_string()[..6]);
     let t3 = format!("track-{}", &uuid::Uuid::new_v4().to_string()[..6]);
+    let locale = load_settings().locale;
+    let is_zh = locale.starts_with("zh");
+    let (host_a, guest_b, bgm_name, scene_1, untitled) = if is_zh {
+        ("主持人 A", "來賓 B", "BGM / 音效", "場次 1", "未命名節目專案")
+    } else if locale == "ja" {
+        ("ホスト A", "ゲスト B", "BGM / 効果音", "シーン 1", "無題プロジェクト")
+    } else if locale == "ko" {
+        ("진행자 A", "게스트 B", "BGM / 효과음", "장면 1", "제목 없는 프로젝트")
+    } else if locale == "es" {
+        ("Presentador A", "Invitado B", "BGM / SFX", "Escena 1", "Proyecto sin título")
+    } else if locale == "fr" {
+        ("Animateur A", "Invité B", "BGM / SFX", "Scène 1", "Projet sans titre")
+    } else {
+        ("Host A", "Guest B", "BGM / SFX", "Scene 1", "Untitled Podcast")
+    };
+
     let p = Project {
         id,
         name: if name.trim().is_empty() {
-            "未命名節目專案".to_string()
+            untitled.to_string()
         } else {
             name.trim().to_string()
         },
@@ -292,7 +308,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
         tracks: vec![
             Track {
                 id: t1.clone(),
-                name: "主持人 A".to_string(),
+                name: host_a.to_string(),
                 kind: "speaker".to_string(),
                 voice_id: Some("Puck".to_string()),
                 color: "#F59E0B".to_string(),
@@ -303,7 +319,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
             },
             Track {
                 id: t2,
-                name: "來賓 B".to_string(),
+                name: guest_b.to_string(),
                 kind: "speaker".to_string(),
                 voice_id: Some("Kore".to_string()),
                 color: "#EC4899".to_string(),
@@ -314,7 +330,7 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
             },
             Track {
                 id: t3,
-                name: "BGM / 音效".to_string(),
+                name: bgm_name.to_string(),
                 kind: "bgm".to_string(),
                 voice_id: None,
                 color: "#0EA5E9".to_string(),
@@ -327,8 +343,8 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
         lines: vec![ScriptLine {
             id: format!("line-{}", &uuid::Uuid::new_v4().to_string()[..6]),
             track_id: t1,
-            speaker_name: "主持人 A".to_string(),
-            scene: "場次 1".to_string(),
+            speaker_name: host_a.to_string(),
+            scene: scene_1.to_string(),
             display_text: String::new(),
             tts_text: String::new(),
             style: String::new(),

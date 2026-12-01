@@ -55,7 +55,7 @@ export const LOCALE_PRESETS: Record<LocaleCode, LocalePresets> = {
   en: {
     auditionSample: "Welcome to HelioVox! This is a natural studio podcast voice audition.",
     scriptPlaceholder: "Alex: Welcome back to the show!\nSam: Great to be here — what are we diving into today?",
-    tagGroupLabels: ["Laughter", "Pauses & Breath", "Reactions", "Throat & Volume"],
+    tagGroupLabels: ["Laughter", "Breath", "Reactions", "Voice"],
     universalStyles: [
       { label: "Warm Podcast Host", value: "Warm, relaxed, smiling conversational podcast host tone" },
       { label: "News Anchor", value: "Clear, composed, crisp broadcast news anchor delivery" },
@@ -117,7 +117,7 @@ Rules:
   es: {
     auditionSample: "¡Bienvenido a HelioVox! Esta es una prueba de voz natural para pódcast.",
     scriptPlaceholder: "Carlos: ¡Bienvenidos de nuevo al programa!\nLucía: ¡Hola a todos! ¿De qué tema vamos a hablar hoy?",
-    tagGroupLabels: ["Risas", "Pausas y respiración", "Reacciones", "Voz y volumen"],
+    tagGroupLabels: ["Risas", "Pausas", "Reacciones", "Voz"],
     universalStyles: [
       { label: "Presentador cálido", value: "Tono cálido, relajado y amigable de presentador de pódcast" },
       { label: "Locutor de noticias", value: "Voz clara, firme y profesional de informativo" },
@@ -136,7 +136,7 @@ Reglas: mantén \`display_text\` limpio para subtítulos SRT; inserta las 25 eti
   fr: {
     auditionSample: "Bienvenue sur HelioVox ! Voici un essai vocal naturel pour votre podcast.",
     scriptPlaceholder: "Lucas : Bienvenue dans l'émission !\nCamille : Ravi d'être là ! De quoi parle-t-on aujourd'hui ?",
-    tagGroupLabels: ["Rires", "Pauses & souffle", "Réactions", "Voix & volume"],
+    tagGroupLabels: ["Rires", "Pauses", "Réactions", "Voix"],
     universalStyles: [
       { label: "Animateur chaleureux", value: "Ton chaleureux, détendu et souriant d'animateur de podcast" },
       { label: "Journaliste radio", value: "Voix claire, posée et dynamique de présentateur d'actualités" },
