@@ -182,6 +182,11 @@ function HelioVoxInner({
   const [undoStack, setUndoStack] = useState<Project[]>([]);
   const [redoStack, setRedoStack] = useState<Project[]>([]);
 
+  // 2-Tab Right Inspector + Invisible Edge-Drag Panel Sizes
+  const [inspectorTab, setInspectorTab] = useState<"director" | "clip">("director");
+  const [inspectorWidth, setInspectorWidth] = useState<number>(370);
+  const [timelineHeight, setTimelineHeight] = useState<number>(305);
+
   // Clip Clipboard & Custom Liquid Glass Context Menu (replaces WebKit default Reload)
   const [clipboardClip, setClipboardClip] = useState<TimelineClip | null>(null);
   const [contextMenu, setContextMenu] = useState<
@@ -189,6 +194,7 @@ function HelioVoxInner({
     | {
         x: number;
         y: number;
+        openUp: boolean;
         kind: "clip" | "lane";
         clipId?: string;
         trackId: string;
@@ -1036,6 +1042,73 @@ function HelioVoxInner({
     void commitProject({ ...project, lines, clips });
   };
 
+  const startEdgeResize = (axis: "timeline" | "inspector", e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origW = inspectorWidth;
+    const origH = timelineHeight;
+    const onMove = (ev: MouseEvent) => {
+      if (axis === "timeline") {
+        const nextH = Math.max(190, Math.min(window.innerHeight * 0.64, origH + (startY - ev.clientY)));
+        setTimelineHeight(Math.round(nextH));
+      } else {
+        const nextW = Math.max(280, Math.min(580, origW + (startX - ev.clientX)));
+        setInspectorWidth(Math.round(nextW));
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  const startFadeDrag = (
+    e: React.MouseEvent,
+    clip: TimelineClip,
+    side: "in" | "out"
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!project) return;
+    setSelectedClipId(clip.id);
+    setInspectorTab("clip");
+    const startX = e.clientX;
+    const effDur = getClipEffDur(clip);
+    const origIn = clip.fade_in_sec;
+    const origOut = clip.fade_out_sec;
+    let latestProject = project;
+
+    const onMove = (ev: MouseEvent) => {
+      const dxSec = (ev.clientX - startX) / pxPerSec;
+      const clips = project.clips.map((c) => {
+        if (c.id !== clip.id) return c;
+        if (side === "in") {
+          const maxIn = Math.max(0, effDur - c.fade_out_sec - 0.05);
+          const nextIn = Math.round(Math.min(maxIn, Math.max(0, origIn + dxSec)) * 20) / 20;
+          return { ...c, fade_in_sec: nextIn };
+        } else {
+          const maxOut = Math.max(0, effDur - c.fade_in_sec - 0.05);
+          const nextOut = Math.round(Math.min(maxOut, Math.max(0, origOut - dxSec)) * 20) / 20;
+          return { ...c, fade_out_sec: nextOut };
+        }
+      });
+      latestProject = { ...project, clips };
+      setProject(latestProject);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      void commitProject(latestProject);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   const startClipDrag = (
     e: React.MouseEvent,
     clip: TimelineClip,
@@ -1044,6 +1117,7 @@ function HelioVoxInner({
     e.stopPropagation();
     if (!project) return;
     setSelectedClipId(clip.id);
+    setInspectorTab("clip");
     if (clip.line_id) setSelectedLineId(clip.line_id);
 
     const startX = e.clientX;
@@ -1504,7 +1578,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.2.0 (macOS Native · Apple Silicon / Universal)
+            Version 1.3.0 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -1852,7 +1926,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.2.0</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.0</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -1928,7 +2002,7 @@ function HelioVoxInner({
             <div className="sunflower-badge">
               <Sun size={18} strokeWidth={2.5} />
             </div>
-            <span className="brand-title">HelioVox 1.2</span>
+            <span className="brand-title">HelioVox 1.3</span>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("app.tagline")}</span>
           </div>
           <div className="top-actions">
@@ -2155,8 +2229,11 @@ function HelioVoxInner({
         </div>
       </header>
 
-      {/* Upper Workspace: Script List + Director & Audio Inspector */}
-      <section className="workspace-upper">
+      {/* Upper Workspace: Script List + 2-Tab Director & Clip Inspector (Invisible Edge-Drag Resizable) */}
+      <section
+        className="workspace-upper"
+        style={{ gridTemplateColumns: `minmax(0, 1fr) ${inspectorWidth}px` }}
+      >
         <div className="glass script-panel">
           <div className="panel-header">
             <div className="panel-title">
@@ -2188,6 +2265,7 @@ function HelioVoxInner({
                   className={`script-row ${isSelected ? "selected" : ""}`}
                   onClick={() => {
                     setSelectedLineId(line.id);
+                    setInspectorTab("director");
                     if (clip) {
                       setSelectedClipId(clip.id);
                       setPlayheadSec(clip.start_sec);
@@ -2321,106 +2399,145 @@ function HelioVoxInner({
           </div>
         </div>
 
-        {/* Right Inspector: Official Gemini Inline Vocal Tags vs Turn-Level Style + Clip Audio */}
+        {/* Right Inspector: 2-Tab Segmented Inspector (Director & TTS | Clip Audio Properties) */}
         <aside className="glass inspector-panel">
-          <div className="panel-title">
-            <Sparkles size={15} color="var(--accent)" />
-            {t("inspector.title")}
+          <div
+            className="edge-resize-left"
+            title="拖拉邊框調整右側面板寬度"
+            onMouseDown={(e) => startEdgeResize("inspector", e)}
+          />
+          <div className="segmented-control">
+            <button
+              className={`seg-btn ${inspectorTab === "director" ? "active" : ""}`}
+              onClick={() => setInspectorTab("director")}
+            >
+              🎙️ 導演與發音
+            </button>
+            <button
+              className={`seg-btn ${inspectorTab === "clip" ? "active" : ""}`}
+              onClick={() => setInspectorTab("clip")}
+            >
+              🎚️ 片段屬性
+            </button>
           </div>
 
-          {selectedLine ? (
-            <div className="inspector-card">
-              <div className="field-label">
-                <span>{t("inspector.ttsHeader")}</span>
-                <button
-                  className="tag-chip"
-                  onClick={() =>
-                    updateLineField(selectedLine.id, { tts_text: selectedLine.display_text })
-                  }
-                >
-                  {t("inspector.copyDisplay")}
-                </button>
-              </div>
-              <textarea
-                className="textarea-input"
-                rows={4}
-                value={selectedLine.tts_text}
-                onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
-                placeholder={t("inspector.ttsHeader")}
-              />
-              {/* Official Gemini 3.8 Flash TTS Tag Categories (Clear Segmented Hierarchy) */}
-              <div className="segmented-control">
-                {OFFICIAL_TAG_GROUPS.map((g, idx) => (
+          {inspectorTab === "director" ? (
+            selectedLine ? (
+              <div className="inspector-card">
+                <div className="field-label">
+                  <span>{t("inspector.ttsHeader")}</span>
                   <button
-                    key={g.group}
-                    className={`seg-btn ${tagGroupIdx === idx ? "active" : ""}`}
-                    onClick={() => setTagGroupIdx(idx)}
-                  >
-                    {presets.tagGroupLabels[idx] || g.group}
-                  </button>
-                ))}
-              </div>
-              <div className="tag-bar">
-                {OFFICIAL_TAG_GROUPS[tagGroupIdx].tags.map((item) => (
-                  <button
-                    key={item.tag}
                     className="tag-chip"
-                    title={item.tag}
                     onClick={() =>
-                      updateLineField(selectedLine.id, {
-                        tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
-                      })
+                      updateLineField(selectedLine.id, { tts_text: selectedLine.display_text })
                     }
                   >
-                    {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                    {t("inspector.copyDisplay")}
                   </button>
-                ))}
-              </div>
+                </div>
+                <textarea
+                  className="textarea-input"
+                  rows={4}
+                  value={selectedLine.tts_text}
+                  onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
+                  placeholder={t("inspector.ttsHeader")}
+                />
+                {/* Official Gemini 3.8 Flash TTS Tag Categories (Clear Segmented Hierarchy) */}
+                <div className="segmented-control">
+                  {OFFICIAL_TAG_GROUPS.map((g, idx) => (
+                    <button
+                      key={g.group}
+                      className={`seg-btn ${tagGroupIdx === idx ? "active" : ""}`}
+                      onClick={() => setTagGroupIdx(idx)}
+                    >
+                      {presets.tagGroupLabels[idx] || g.group}
+                    </button>
+                  ))}
+                </div>
+                <div className="tag-bar">
+                  {OFFICIAL_TAG_GROUPS[tagGroupIdx].tags.map((item) => (
+                    <button
+                      key={item.tag}
+                      className="tag-chip"
+                      title={item.tag}
+                      onClick={() =>
+                        updateLineField(selectedLine.id, {
+                          tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
+                        })
+                      }
+                    >
+                      {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                    </button>
+                  ))}
+                </div>
 
-              <div className="field-label" style={{ marginTop: 6 }}>
-                <span>{t("inspector.styleHeader")}</span>
+                <div className="field-label" style={{ marginTop: 6 }}>
+                  <span>{t("inspector.styleHeader")}</span>
+                </div>
+                <textarea
+                  className="textarea-input"
+                  rows={2}
+                  value={selectedLine.style}
+                  onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
+                  placeholder={t("inspector.stylePlaceholder")}
+                />
+                <div className="tag-bar">
+                  {presets.universalStyles.map((p) => (
+                    <button
+                      key={p.label}
+                      className="tag-chip"
+                      title={p.value}
+                      onClick={() => updateLineField(selectedLine.id, { style: p.value })}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <textarea
-                className="textarea-input"
-                rows={2}
-                value={selectedLine.style}
-                onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
-                placeholder={t("inspector.stylePlaceholder")}
-              />
-              <div className="tag-bar">
-                {presets.universalStyles.map((p) => (
-                  <button
-                    key={p.label}
-                    className="tag-chip"
-                    title={p.value}
-                    onClick={() => updateLineField(selectedLine.id, { style: p.value })}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+            ) : (
+              <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                {t("inspector.emptyHint")}
               </div>
-            </div>
-          ) : (
-            <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              {t("inspector.emptyHint")}
-            </div>
-          )}
-
-          {selectedClip && (
-            <div className="inspector-card">
+            )
+          ) : selectedClip ? (
+            <div className="inspector-card" style={{ gap: 12 }}>
               <div
                 style={{
                   fontWeight: 700,
                   fontSize: 12.5,
                   display: "flex",
                   justifyContent: "space-between",
+                  gap: 8,
                 }}
               >
-                <span>片段音訊：{selectedClip.label}</span>
-                <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {selectedClip.label}
+                </span>
+                <span style={{ color: "var(--text-muted)", fontWeight: 600, flexShrink: 0 }}>
                   {selectedClip.start_sec.toFixed(2)}s · {getClipEffDur(selectedClip).toFixed(2)}s
                 </span>
               </div>
+
+              {/* Volume */}
+              <div className="slider-row">
+                <span>單句音量：<strong>{Math.round(selectedClip.gain * 100)}%</strong></span>
+                <input
+                  type="range"
+                  min={0}
+                  max={2}
+                  step={0.05}
+                  value={selectedClip.gain}
+                  onChange={(e) => {
+                    const gain = parseFloat(e.target.value);
+                    const clips = project.clips.map((c) =>
+                      c.id === selectedClip.id ? { ...c, gain } : c
+                    );
+                    void commitProject({ ...project, clips }, false);
+                  }}
+                />
+              </div>
+
+              {/* Speed (Pitch-Preserved) */}
               <div className="slider-row">
                 <span>
                   片段速度（不變聲）：<strong>{(selectedClip.speed ?? 1.0).toFixed(2)}x</strong>（
@@ -2471,30 +2588,32 @@ function HelioVoxInner({
                   </button>
                 </div>
               </div>
-              <div className="slider-row">
-                <span>單句音量：{Math.round(selectedClip.gain * 100)}%</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={2}
-                  step={0.05}
-                  value={selectedClip.gain}
-                  onChange={(e) => {
-                    const gain = parseFloat(e.target.value);
-                    const clips = project.clips.map((c) =>
-                      c.id === selectedClip.id ? { ...c, gain } : c
-                    );
-                    void commitProject({ ...project, clips }, false);
-                  }}
-                />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+
+              {/* Fade In & Fade Out with Slider + Direct Numeric Seconds Input */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div className="slider-row">
-                  <span>淡入 {selectedClip.fade_in_sec.toFixed(2)}s</span>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>淡入（秒）</span>
+                    <input
+                      type="number"
+                      className="text-input num-inline"
+                      min={0}
+                      max={Math.max(0.5, Number(getClipEffDur(selectedClip).toFixed(2)))}
+                      step={0.05}
+                      value={Number(selectedClip.fade_in_sec.toFixed(2))}
+                      onChange={(e) => {
+                        const v = Math.max(0, Math.min(getClipEffDur(selectedClip), parseFloat(e.target.value) || 0));
+                        const clips = project.clips.map((c) =>
+                          c.id === selectedClip.id ? { ...c, fade_in_sec: v } : c
+                        );
+                        void commitProject({ ...project, clips }, false);
+                      }}
+                    />
+                  </div>
                   <input
                     type="range"
                     min={0}
-                    max={3}
+                    max={Math.min(8, getClipEffDur(selectedClip))}
                     step={0.05}
                     value={selectedClip.fade_in_sec}
                     onChange={(e) => {
@@ -2507,11 +2626,28 @@ function HelioVoxInner({
                   />
                 </div>
                 <div className="slider-row">
-                  <span>淡出 {selectedClip.fade_out_sec.toFixed(2)}s</span>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>淡出（秒）</span>
+                    <input
+                      type="number"
+                      className="text-input num-inline"
+                      min={0}
+                      max={Math.max(0.5, Number(getClipEffDur(selectedClip).toFixed(2)))}
+                      step={0.05}
+                      value={Number(selectedClip.fade_out_sec.toFixed(2))}
+                      onChange={(e) => {
+                        const v = Math.max(0, Math.min(getClipEffDur(selectedClip), parseFloat(e.target.value) || 0));
+                        const clips = project.clips.map((c) =>
+                          c.id === selectedClip.id ? { ...c, fade_out_sec: v } : c
+                        );
+                        void commitProject({ ...project, clips }, false);
+                      }}
+                    />
+                  </div>
                   <input
                     type="range"
                     min={0}
-                    max={4}
+                    max={Math.min(8, getClipEffDur(selectedClip))}
                     step={0.05}
                     value={selectedClip.fade_out_sec}
                     onChange={(e) => {
@@ -2524,13 +2660,75 @@ function HelioVoxInner({
                   />
                 </div>
               </div>
+
+              {/* Precise Head / Tail Trim Inputs */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div className="slider-row">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>開頭修剪（秒）</span>
+                    <input
+                      type="number"
+                      className="text-input num-inline"
+                      min={0}
+                      max={Math.max(0, Number((selectedClip.source_duration_sec - selectedClip.trim_end_sec - 0.1).toFixed(2)))}
+                      step={0.05}
+                      value={Number(selectedClip.trim_start_sec.toFixed(2))}
+                      onChange={(e) => {
+                        const v = Math.max(0, parseFloat(e.target.value) || 0);
+                        const clips = project.clips.map((c) =>
+                          c.id === selectedClip.id ? { ...c, trim_start_sec: v } : c
+                        );
+                        void commitProject({ ...project, clips }, false);
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="slider-row">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>結尾修剪（秒）</span>
+                    <input
+                      type="number"
+                      className="text-input num-inline"
+                      min={0}
+                      max={Math.max(0, Number((selectedClip.source_duration_sec - selectedClip.trim_start_sec - 0.1).toFixed(2)))}
+                      step={0.05}
+                      value={Number(selectedClip.trim_end_sec.toFixed(2))}
+                      onChange={(e) => {
+                        const v = Math.max(0, parseFloat(e.target.value) || 0);
+                        const clips = project.clips.map((c) =>
+                          c.id === selectedClip.id ? { ...c, trim_end_sec: v } : c
+                        );
+                        void commitProject({ ...project, clips }, false);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button className="btn btn-sm" onClick={() => handleResetClipAudio(selectedClip.id)}>
+                  ↺ 重設速度、修剪與音量
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              點選下方時間軸任一音訊片段（人聲、BGM 或音效），即可調整音量、不變聲速度、淡入淡出秒數與頭尾修剪。
             </div>
           )}
         </aside>
       </section>
 
-      {/* Lower Panel: Multi-Track Staggered Timeline + Pro Editing Toolbar */}
-      <section className="glass timeline-panel">
+      {/* Lower Panel: Multi-Track Staggered Timeline (Invisible Top-Border Resize) */}
+      <section
+        className="glass timeline-panel"
+        style={{ height: timelineHeight, flex: "0 0 auto" }}
+      >
+        <div
+          className="edge-resize-top"
+          title="拖拉邊框上下調整時間軸高度"
+          onMouseDown={(e) => startEdgeResize("timeline", e)}
+        />
         <div className="panel-header">
           <div className="panel-title">
             <Layers size={15} color="var(--accent)" />
@@ -2773,8 +2971,9 @@ function HelioVoxInner({
                       const rect = e.currentTarget.getBoundingClientRect();
                       const atSec = Math.max(0, (e.clientX - rect.left) / pxPerSec);
                       setContextMenu({
-                        x: Math.min(e.clientX, window.innerWidth - 265),
-                        y: Math.min(e.clientY, window.innerHeight - 240),
+                        x: Math.max(12, Math.min(e.clientX, window.innerWidth - 265)),
+                        y: e.clientY,
+                        openUp: e.clientY > window.innerHeight * 0.52,
                         kind: "lane",
                         trackId: track.id,
                         atSec,
@@ -2787,6 +2986,8 @@ function HelioVoxInner({
                       const left = clip.start_sec * pxPerSec;
                       const width = Math.max(26, effDur * pxPerSec);
                       const isSel = selectedClipId === clip.id;
+                      const fadeInPx = Math.min(width * 0.48, Math.max(0, clip.fade_in_sec * pxPerSec));
+                      const fadeOutPx = Math.min(width * 0.48, Math.max(0, clip.fade_out_sec * pxPerSec));
 
                       return (
                         <div
@@ -2805,22 +3006,63 @@ function HelioVoxInner({
                             e.preventDefault();
                             e.stopPropagation();
                             setSelectedClipId(clip.id);
+                            setInspectorTab("clip");
                             if (clip.line_id) setSelectedLineId(clip.line_id);
                             const laneEl = e.currentTarget.parentElement;
                             const atSec = laneEl
                               ? Math.max(0, (e.clientX - laneEl.getBoundingClientRect().left) / pxPerSec)
                               : clip.start_sec;
                             setContextMenu({
-                              x: Math.min(e.clientX, window.innerWidth - 270),
-                              y: Math.min(e.clientY, window.innerHeight - 360),
+                              x: Math.max(12, Math.min(e.clientX, window.innerWidth - 270)),
+                              y: e.clientY,
+                              openUp: e.clientY > window.innerHeight * 0.52,
                               kind: "clip",
                               clipId: clip.id,
                               trackId: track.id,
                               atSec,
                             });
                           }}
-                          title={`${clip.label} (${effSpeed.toFixed(2)}x)\n${clip.display_text}`}
+                          title={`${clip.label} (${effSpeed.toFixed(2)}x · 淡入 ${clip.fade_in_sec.toFixed(2)}s · 淡出 ${clip.fade_out_sec.toFixed(2)}s)\n${clip.display_text}`}
                         >
+                          {/* Translucent Fade-In Ramp Overlay */}
+                          {fadeInPx > 2 && (
+                            <svg
+                              className="fade-overlay left"
+                              width={fadeInPx}
+                              height="100%"
+                              viewBox="0 0 100 100"
+                              preserveAspectRatio="none"
+                            >
+                              <polygon points="0,0 100,0 0,100" fill="rgba(15,23,42,0.28)" />
+                              <line x1="0" y1="100" x2="100" y2="0" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+                            </svg>
+                          )}
+                          {/* Translucent Fade-Out Ramp Overlay */}
+                          {fadeOutPx > 2 && (
+                            <svg
+                              className="fade-overlay right"
+                              width={fadeOutPx}
+                              height="100%"
+                              viewBox="0 0 100 100"
+                              preserveAspectRatio="none"
+                            >
+                              <polygon points="0,0 100,0 100,100" fill="rgba(15,23,42,0.28)" />
+                              <line x1="0" y1="0" x2="100" y2="100" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+                            </svg>
+                          )}
+                          {/* Draggable Top-Left / Top-Right Fade Handles */}
+                          <div
+                            className={`fade-handle ${clip.fade_in_sec > 0.05 ? "active" : ""}`}
+                            style={{ left: Math.max(4, fadeInPx - 5) }}
+                            title={`拖拉調整淡入秒數（目前 ${clip.fade_in_sec.toFixed(2)}s）`}
+                            onMouseDown={(e) => startFadeDrag(e, clip, "in")}
+                          />
+                          <div
+                            className={`fade-handle ${clip.fade_out_sec > 0.05 ? "active" : ""}`}
+                            style={{ right: Math.max(4, fadeOutPx - 5) }}
+                            title={`拖拉調整淡出秒數（目前 ${clip.fade_out_sec.toFixed(2)}s）`}
+                            onMouseDown={(e) => startFadeDrag(e, clip, "out")}
+                          />
                           <div
                             className="trim-handle left"
                             onMouseDown={(e) => startClipDrag(e, clip, "trim-left")}
@@ -3504,51 +3746,33 @@ function HelioVoxInner({
         </div>
       )}
 
-      {/* Custom Pro Liquid Glass Context Menu (replaces WebKit default Reload) */}
+      {/* Smart Upward-Flipping Liquid Glass Context Menu (Slim & Never Clipped) */}
       {contextMenu && (() => {
         const ctxClip = contextMenu.clipId
           ? project.clips.find((c) => c.id === contextMenu.clipId) || null
           : null;
+        const menuPos: React.CSSProperties = contextMenu.openUp
+          ? {
+              left: contextMenu.x,
+              bottom: Math.max(12, window.innerHeight - contextMenu.y + 4),
+              maxHeight: "calc(100vh - 24px)",
+              overflowY: "auto",
+            }
+          : {
+              left: contextMenu.x,
+              top: Math.max(12, contextMenu.y),
+              maxHeight: "calc(100vh - 24px)",
+              overflowY: "auto",
+            };
         return (
           <div
             className="ctx-menu"
-            style={{ left: contextMenu.x, top: contextMenu.y }}
+            style={menuPos}
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
           >
             {contextMenu.kind === "clip" && ctxClip ? (
               <>
-                <button
-                  className="ctx-item"
-                  onClick={() => {
-                    handlePreviewSingleClip(ctxClip);
-                    setContextMenu(null);
-                  }}
-                >
-                  <span>▶ 試聽此片段</span>
-                  <span className="ctx-kbd">Space</span>
-                </button>
-                <button
-                  className="ctx-item"
-                  onClick={async () => {
-                    setContextMenu(null);
-                    setPlayheadSec(contextMenu.atSec);
-                    try {
-                      const updated = await invoke<Project>("split_clip", {
-                        clipId: ctxClip.id,
-                        splitAtSec: contextMenu.atSec,
-                      });
-                      setProject(updated);
-                      showToast(`已於 ${formatTimecode(contextMenu.atSec)} 分割片段`);
-                    } catch (e) {
-                      showToast(String(e));
-                    }
-                  }}
-                >
-                  <span>✂️ 在此處切割片段</span>
-                  <span className="ctx-kbd">⌘B</span>
-                </button>
-                <div className="ctx-sep" />
                 <button
                   className="ctx-item"
                   onClick={() => {
