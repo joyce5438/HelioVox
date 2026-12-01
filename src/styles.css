@@ -1375,3 +1375,74 @@ body,
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Track Vertical Drag-to-Reorder */
+.track-header-row {
+  cursor: grab;
+  position: relative;
+}
+.track-header-row:active {
+  cursor: grabbing;
+}
+.track-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: grab;
+  flex-shrink: 0;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+.track-header-row:hover .track-drag-handle {
+  opacity: 0.95;
+  color: var(--text-primary);
+}
+.track-header-row.track-dragging {
+  opacity: 0.45;
+  background: var(--accent-soft);
+}
+.track-header-row.track-drop-before::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -1px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  z-index: 12;
+  pointer-events: none;
+}
+.track-header-row.track-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  z-index: 12;
+  pointer-events: none;
+}
+
+/* AI Generate Track Chip & Lyria Generator Panel */
+.btn-ai-chip {
+  background: var(--accent-soft);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.btn-ai-chip:hover {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: var(--accent);
+}
+.ai-music-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--glass-subtle);
+  border: 1px solid var(--glass-stroke);
+}

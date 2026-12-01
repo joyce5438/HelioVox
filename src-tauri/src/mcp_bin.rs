@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 
@@ -383,7 +385,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "heliovox_sounds_insert",
-            "description": "Download (if online) and insert a SoundAsset (from builtin/archive/freesound search) onto track_id at start_sec.",
+            "description": "Download (if online) and insert a SoundAsset (from builtin/jp/mixkit/freesound/ai_music) onto track_id at start_sec.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -392,6 +394,52 @@ fn tool_definitions() -> Value {
                     "start_sec": { "type": "number" }
                 },
                 "required": ["asset", "track_id", "start_sec"]
+            }
+        },
+        // --- AI Generated Music (Google Lyria) ---
+        {
+            "name": "heliovox_ai_music_list",
+            "description": "List all locally saved AI-generated BGM tracks created with Google Lyria in HelioVox.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "heliovox_ai_music_generate",
+            "description": "Generate custom BGM music using Google Lyria (lyria-3-clip-preview for 30s clips or lyria-3.5 for full-length songs) with the user's GEMINI_API_KEY. Saves locally and optionally inserts directly onto track_id at start_sec.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "prompt": { "type": "string", "description": "Style/mood/BPM description, e.g. 'Lo-Fi cafe piano 90 BPM warm chill'" },
+                    "model": { "type": "string", "enum": ["lyria-3-clip-preview", "lyria-3.5"] },
+                    "title": { "type": "string", "description": "Optional custom display name for the saved track" },
+                    "instrumental": { "type": "boolean", "description": "Default true (no vocals)" },
+                    "duration_sec": { "type": "number", "description": "Optional target duration in seconds (2-300); trims cleanly with fade-out if shorter than generated audio" },
+                    "track_id": { "type": "string", "description": "Optional timeline track ID to immediately insert the generated music onto" },
+                    "start_sec": { "type": "number", "description": "Start time in seconds when track_id is provided (default 0)" }
+                },
+                "required": ["prompt"]
+            }
+        },
+        {
+            "name": "heliovox_ai_music_rename",
+            "description": "Rename a locally saved AI-generated music track by its id.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" },
+                    "new_name": { "type": "string" }
+                },
+                "required": ["id", "new_name"]
+            }
+        },
+        {
+            "name": "heliovox_ai_music_delete",
+            "description": "Delete a locally saved AI-generated music track (and its local MP3 file) by its id.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string" }
+                },
+                "required": ["id"]
             }
         },
         // --- Export & Updates ---
@@ -479,6 +527,10 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
         "heliovox_sounds_search_mixkit" => send_req(client, "POST", "/api/sounds/search_mixkit", Some(args)).await,
         "heliovox_sounds_search_freesound" => send_req(client, "POST", "/api/sounds/search_freesound", Some(args)).await,
         "heliovox_sounds_insert" => send_req(client, "POST", "/api/sounds/insert", Some(args)).await,
+        "heliovox_ai_music_list" => send_req(client, "GET", "/api/ai_music/list", None).await,
+        "heliovox_ai_music_generate" => send_req(client, "POST", "/api/ai_music/generate", Some(args)).await,
+        "heliovox_ai_music_rename" => send_req(client, "POST", "/api/ai_music/rename", Some(args)).await,
+        "heliovox_ai_music_delete" => send_req(client, "POST", "/api/ai_music/delete", Some(args)).await,
         "heliovox_export_master" => {
             let body = json!({
                 "output_path": args.get("output_path").and_then(|v| v.as_str()).unwrap_or("/tmp/heliovox_master.mp3"),
@@ -522,8 +574,8 @@ async fn main() {
                         "resources": { "subscribe": false, "listChanged": false },
                         "prompts": { "listChanged": false }
                     },
-                    "serverInfo": { "name": "heliovox-mcp", "version": "1.3.2" },
-                    "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, and 36 full-parity tools."
+                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.0" },
+                    "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, Lyria AI music generation, and 40 full-parity tools."
                 }
             })),
             "notifications/initialized" => None,

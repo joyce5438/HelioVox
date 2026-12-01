@@ -7,7 +7,7 @@
 ### ネイティブ macOS マルチトラック AI 音声・ポッドキャスト制作スタジオ
 **Google Gemini 3.8 Flash TTS 対応 · 全36ツールリアルタイム MCP 連携 · Apple Liquid Glass UI**
 
-[![Version](https://img.shields.io/badge/release-v1.3.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.4.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-商用利用禁止%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)

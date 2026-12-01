@@ -674,3 +674,111 @@ pub async fn download_sound_to_cache(asset_id: &str, url: &str) -> Result<String
     std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
     Ok(dest.to_string_lossy().to_string())
 }
+
+// =========================================================================
+// Persistent Local AI Generated Music Library (Lyria)
+// =========================================================================
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct AiMusicRecord {
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+    pub model: String,
+    pub duration_sec: f64,
+    pub file_path: String,
+    pub created_at: String,
+}
+
+impl AiMusicRecord {
+    pub fn to_sound_asset(&self) -> SoundAsset {
+        SoundAsset {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            category: "ai_music".to_string(),
+            duration_sec: self.duration_sec,
+            license: if self.model == "lyria-3.5" {
+                "Lyria 3.5".to_string()
+            } else {
+                "Lyria 3 Clip".to_string()
+            },
+            author: self.prompt.clone(),
+            local_path: Some(self.file_path.clone()),
+            preview_url: None,
+        }
+    }
+}
+
+pub fn ai_music_dir() -> PathBuf {
+    let dir = app_support_dir().join("ai_music");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn ai_music_index_path() -> PathBuf {
+    ai_music_dir().join("index.json")
+}
+
+fn load_ai_music_records() -> Vec<AiMusicRecord> {
+    let path = ai_music_index_path();
+    let Ok(txt) = std::fs::read_to_string(&path) else {
+        return Vec::new();
+    };
+    let records: Vec<AiMusicRecord> = serde_json::from_str(&txt).unwrap_or_default();
+    records
+        .into_iter()
+        .filter(|r| std::path::Path::new(&r.file_path).exists())
+        .collect()
+}
+
+fn write_ai_music_records(records: &[AiMusicRecord]) -> Result<(), String> {
+    let path = ai_music_index_path();
+    let txt = serde_json::to_string_pretty(records).map_err(|e| e.to_string())?;
+    std::fs::write(path, txt).map_err(|e| e.to_string())
+}
+
+pub fn list_ai_music() -> Vec<SoundAsset> {
+    load_ai_music_records()
+        .into_iter()
+        .map(|r| r.to_sound_asset())
+        .collect()
+}
+
+pub fn save_ai_music_record(rec: AiMusicRecord) -> Result<SoundAsset, String> {
+    let mut records = load_ai_music_records();
+    let asset = rec.to_sound_asset();
+    records.insert(0, rec);
+    write_ai_music_records(&records)?;
+    Ok(asset)
+}
+
+pub fn rename_ai_music(id: &str, new_name: &str) -> Result<SoundAsset, String> {
+    let trimmed = new_name.trim();
+    if trimmed.is_empty() {
+        return Err("名稱不可為空".to_string());
+    }
+    let mut records = load_ai_music_records();
+    let mut updated: Option<SoundAsset> = None;
+    for r in &mut records {
+        if r.id == id {
+            r.name = trimmed.to_string();
+            updated = Some(r.to_sound_asset());
+            break;
+        }
+    }
+    let asset = updated.ok_or_else(|| format!("找不到 AI 配樂項目: {id}"))?;
+    write_ai_music_records(&records)?;
+    Ok(asset)
+}
+
+pub fn delete_ai_music(id: &str) -> Result<(), String> {
+    let mut records = load_ai_music_records();
+    if let Some(pos) = records.iter().position(|r| r.id == id) {
+        let removed = records.remove(pos);
+        let _ = std::fs::remove_file(&removed.file_path);
+        write_ai_music_records(&records)?;
+        Ok(())
+    } else {
+        Err(format!("找不到 AI 配樂項目: {id}"))
+    }
+}

@@ -137,7 +137,13 @@ pub async fn synthesize_line_wav(
 fn find_audio_b64(v: &Value) -> Option<&str> {
     if let Some(arr) = v.get("outputs").and_then(|o| o.as_array()) {
         for item in arr {
-            if item.get("type").and_then(|t| t.as_str()) == Some("audio") {
+            let is_audio = item.get("type").and_then(|t| t.as_str()) == Some("audio")
+                || item
+                    .get("mime_type")
+                    .and_then(|m| m.as_str())
+                    .map(|m| m.starts_with("audio/"))
+                    .unwrap_or(false);
+            if is_audio {
                 if let Some(d) = item.get("data").and_then(|d| d.as_str()) {
                     return Some(d);
                 }
@@ -152,7 +158,13 @@ fn find_audio_b64(v: &Value) -> Option<&str> {
             ] {
                 if let Some(content) = content_opt {
                     for item in content {
-                        if item.get("type").and_then(|t| t.as_str()) == Some("audio") {
+                        let is_audio = item.get("type").and_then(|t| t.as_str()) == Some("audio")
+                            || item
+                                .get("mime_type")
+                                .and_then(|m| m.as_str())
+                                .map(|m| m.starts_with("audio/"))
+                                .unwrap_or(false);
+                        if is_audio {
                             if let Some(d) = item.get("data").and_then(|d| d.as_str()) {
                                 return Some(d);
                             }
@@ -163,6 +175,169 @@ fn find_audio_b64(v: &Value) -> Option<&str> {
         }
     }
     None
+}
+
+fn probe_media_duration_sec(path: &str) -> Option<f64> {
+    let ffprobe = if Path::new("/opt/homebrew/bin/ffprobe").exists() {
+        "/opt/homebrew/bin/ffprobe"
+    } else if Path::new("/usr/local/bin/ffprobe").exists() {
+        "/usr/local/bin/ffprobe"
+    } else {
+        "ffprobe"
+    };
+    let out = Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            path,
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|d| d.is_finite() && *d > 0.0)
+}
+
+pub async fn generate_lyria_music(
+    api_key: &str,
+    model: &str,
+    prompt: &str,
+    instrumental: bool,
+    target_duration_sec: Option<f64>,
+    out_mp3_path: &str,
+) -> Result<f64, String> {
+    let clean_key = decode_keychain_secret(api_key);
+    if clean_key.is_empty() {
+        return Err("請先於「偏好設定 → AI 引擎與金鑰」設定 GEMINI_API_KEY".to_string());
+    }
+    let trimmed_prompt = prompt.trim();
+    if trimmed_prompt.is_empty() {
+        return Err("請輸入想生成的配樂風格描述（例如：Lo-Fi 咖啡廳鋼琴 90 BPM 無人聲）".to_string());
+    }
+
+    let model_id = match model.trim() {
+        "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
+        _ => "lyria-3-clip-preview",
+    };
+
+    let mut final_prompt = trimmed_prompt.to_string();
+    let lower = trimmed_prompt.to_lowercase();
+    if instrumental
+        && !lower.contains("instrumental")
+        && !lower.contains("no vocal")
+        && !trimmed_prompt.contains("無人聲")
+        && !trimmed_prompt.contains("純音樂")
+    {
+        final_prompt.push_str(". Instrumental only, no vocals.");
+    }
+    if let Some(sec) = target_duration_sec {
+        if sec >= 3.0 && model_id == "lyria-3.5" {
+            final_prompt.push_str(&format!(
+                " Target duration: approximately {} seconds.",
+                sec.round() as u32
+            ));
+        }
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(180))
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let payload = json!({
+        "model": model_id,
+        "input": final_prompt
+    });
+
+    let resp = client
+        .post("https://generativelanguage.googleapis.com/v1beta/interactions")
+        .header("x-goog-api-key", &clean_key)
+        .header("Content-Type", "application/json")
+        .header("Api-Revision", "2026-05-20")
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("Lyria API 連線失敗: {e}"))?;
+
+    let status = resp.status();
+    let body_text = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("Lyria API 錯誤 ({status}): {body_text}"));
+    }
+
+    let v: Value =
+        serde_json::from_str(&body_text).map_err(|e| format!("Lyria 回應解析失敗: {e}"))?;
+    let b64_audio = find_audio_b64(&v).ok_or_else(|| {
+        format!(
+            "Lyria 回應中未包含音訊資料: {}",
+            &body_text[..body_text.len().min(400)]
+        )
+    })?;
+
+    let raw_bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64_audio)
+        .map_err(|e| format!("Lyria 音訊解碼失敗: {e}"))?;
+
+    if let Some(parent) = Path::new(out_mp3_path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    let raw_tmp = format!("{out_mp3_path}.raw.mp3");
+    std::fs::write(&raw_tmp, &raw_bytes).map_err(|e| format!("寫入暫存音訊失敗: {e}"))?;
+
+    let raw_dur = probe_media_duration_sec(&raw_tmp).unwrap_or(30.0);
+    let mut final_dur = raw_dur;
+
+    if let Some(target) = target_duration_sec {
+        let clamped = target.clamp(2.0, 300.0);
+        if raw_dur > clamped + 0.4 {
+            let fade_d = (clamped * 0.14).clamp(0.4, 1.5);
+            let fade_st = (clamped - fade_d).max(0.0);
+            let af = format!("afade=t=out:st={fade_st:.3}:d={fade_d:.3}");
+            let out = Command::new(crate::audio::ffmpeg_bin())
+                .args([
+                    "-y",
+                    "-i",
+                    &raw_tmp,
+                    "-t",
+                    &format!("{clamped:.3}"),
+                    "-af",
+                    &af,
+                    "-c:a",
+                    "libmp3lame",
+                    "-b:a",
+                    "192k",
+                    out_mp3_path,
+                ])
+                .output();
+            if let Ok(res) = out {
+                if res.status.success() {
+                    let _ = std::fs::remove_file(&raw_tmp);
+                    final_dur = probe_media_duration_sec(out_mp3_path).unwrap_or(clamped);
+                    return Ok(final_dur);
+                }
+            }
+        }
+    }
+
+    std::fs::rename(&raw_tmp, out_mp3_path)
+        .or_else(|_| {
+            std::fs::copy(&raw_tmp, out_mp3_path)?;
+            let _ = std::fs::remove_file(&raw_tmp);
+            Ok::<(), std::io::Error>(())
+        })
+        .map_err(|e| format!("儲存 AI 配樂檔案失敗: {e}"))?;
+
+    Ok(final_dur)
 }
 
 fn write_pcm16_wav(path: &str, pcm: &[u8], sample_rate: u32) -> Result<(), String> {

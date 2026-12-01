@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
+  Check,
   Copy,
   Download,
   ExternalLink,
@@ -11,11 +12,13 @@ import {
   FolderOpen,
   FolderPlus,
   Globe,
+  GripVertical,
   Layers,
   Mic,
   Moon,
   Music,
   Pause,
+  Pencil,
   Play,
   Plus,
   Redo2,
@@ -274,8 +277,8 @@ function HelioVoxInner({
   const [costEst, setCostEst] = useState<CostEstimate | null>(null);
   const [costOnlyMissing, setCostOnlyMissing] = useState<boolean>(true);
 
-  // Sound Library state (5 tabs: favorites | builtin (64) | jplab (Japan no-key) | mixkit (Video BGM/SFX no-key) | freesound)
-  const [soundTab, setSoundTab] = useState<"favorites" | "builtin" | "jplab" | "mixkit" | "online">("builtin");
+  // Sound Library state (6 tabs: favorites | ai (Lyria) | builtin (64) | jplab (Japan no-key) | mixkit (Video BGM/SFX no-key) | freesound)
+  const [soundTab, setSoundTab] = useState<"favorites" | "ai" | "builtin" | "jplab" | "mixkit" | "online">("builtin");
   const [builtinSounds, setBuiltinSounds] = useState<SoundAsset[]>([]);
   const [builtinCategory, setBuiltinCategory] = useState<string>("all");
   const [builtinFilter, setBuiltinFilter] = useState<string>("");
@@ -286,10 +289,23 @@ function HelioVoxInner({
   const [mixkitQuery, setMixkitQuery] = useState<string>("");
   const [mixkitSounds, setMixkitSounds] = useState<SoundAsset[]>([]);
   const [onlineSounds, setOnlineSounds] = useState<SoundAsset[]>([]);
+  const [aiMusicList, setAiMusicList] = useState<SoundAsset[]>([]);
+  const [aiPrompt, setAiPrompt] = useState<string>("");
+  const [aiModel, setAiModel] = useState<"lyria-3-clip-preview" | "lyria-3.5">("lyria-3-clip-preview");
+  const [aiDurationSec, setAiDurationSec] = useState<string>("30");
+  const [aiInstrumental, setAiInstrumental] = useState<boolean>(true);
+  const [aiGenerating, setAiGenerating] = useState<boolean>(false);
+  const [renamingAiId, setRenamingAiId] = useState<string | null>(null);
+  const [renamingAiText, setRenamingAiText] = useState<string>("");
   const [soundQuery, setSoundQuery] = useState<string>("whoosh");
   const [soundPage, setSoundPage] = useState<number>(1);
   const [soundTargetTrackId, setSoundTargetTrackId] = useState<string>("");
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Track vertical drag-to-reorder state
+  const [draggingTrackId, setDraggingTrackId] = useState<string | null>(null);
+  const [dragOverTrackId, setDragOverTrackId] = useState<string | null>(null);
+  const [dragOverPosition, setDragOverPosition] = useState<"before" | "after">("before");
 
   // Voice replication form
   const [newVoiceName, setNewVoiceName] = useState("");
@@ -1289,6 +1305,165 @@ function HelioVoxInner({
     }
   };
 
+  const loadAiMusic = useCallback(async () => {
+    try {
+      const list = await invoke<SoundAsset[]>("list_ai_music");
+      setAiMusicList(list);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAiMusic();
+  }, [loadAiMusic]);
+
+  useEffect(() => {
+    if (activeModal === "sounds") {
+      void loadAiMusic();
+    }
+  }, [activeModal, loadAiMusic]);
+
+  const handleGenerateAiMusic = async () => {
+    const prompt = aiPrompt.trim();
+    if (!prompt) {
+      showToast(t("sounds.aiPromptRequired"));
+      return;
+    }
+    const parsedDur = parseFloat(aiDurationSec);
+    const targetDur = Number.isFinite(parsedDur) && parsedDur >= 2 ? Math.min(300, parsedDur) : null;
+    setAiGenerating(true);
+    setBusyMsg(t("sounds.aiGeneratingMsg"));
+    try {
+      const created = await invoke<SoundAsset>("generate_ai_music", {
+        prompt,
+        model: aiModel,
+        title: null,
+        instrumental: aiInstrumental,
+        durationSec: targetDur,
+      });
+      await loadAiMusic();
+      setSoundPage(1);
+      showToast(t("sounds.aiGeneratedOk", { name: created.name, sec: created.duration_sec.toFixed(1) }));
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setAiGenerating(false);
+      setBusyMsg(null);
+    }
+  };
+
+  const handleRenameAiMusic = async (id: string) => {
+    const nextName = renamingAiText.trim();
+    if (!nextName) {
+      setRenamingAiId(null);
+      return;
+    }
+    try {
+      const updated = await invoke<SoundAsset>("rename_ai_music", { id, newName: nextName });
+      setAiMusicList((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      // Also keep favorite entry name synced if starred
+      const favs = settings.favorite_sounds || [];
+      if (favs.some((f) => f.id === id)) {
+        const nextSettings = {
+          ...settings,
+          favorite_sounds: favs.map((f) => (f.id === id ? { ...f, name: updated.name } : f)),
+        };
+        setSettings(nextSettings);
+        void invoke("update_settings", { settings: nextSettings });
+      }
+      setRenamingAiId(null);
+      showToast(t("sounds.aiRenamedOk"));
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
+
+  const handleDeleteAiMusic = async (asset: SoundAsset) => {
+    try {
+      await invoke("delete_ai_music", { id: asset.id });
+      setAiMusicList((prev) => prev.filter((a) => a.id !== asset.id));
+      // Remove from favorites if starred
+      const favs = settings.favorite_sounds || [];
+      if (favs.some((f) => f.id === asset.id)) {
+        const nextSettings = {
+          ...settings,
+          favorite_sounds: favs.filter((f) => f.id !== asset.id),
+        };
+        setSettings(nextSettings);
+        void invoke("update_settings", { settings: nextSettings });
+      }
+      showToast(t("sounds.aiDeletedOk", { name: asset.name }));
+    } catch (e) {
+      showToast(String(e));
+    }
+  };
+
+  const startTrackReorderDrag = (e: React.MouseEvent, sourceTrackId: string) => {
+    if (!project || project.tracks.length < 2) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "BUTTON" || tag === "OPTION") return;
+    if ((e.target as HTMLElement)?.closest("button, input, select")) return;
+
+    e.preventDefault();
+    setDraggingTrackId(sourceTrackId);
+    let currentTargetId: string | null = sourceTrackId;
+    let currentPos: "before" | "after" = "before";
+
+    const onMove = (ev: MouseEvent) => {
+      const container = trackHeadersRef.current;
+      if (!container) return;
+      const rows = Array.from(container.querySelectorAll<HTMLElement>("[data-track-id]"));
+      let bestId: string | null = null;
+      let bestPos: "before" | "after" = "before";
+      for (const row of rows) {
+        const rect = row.getBoundingClientRect();
+        if (ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+          bestId = row.dataset.trackId || null;
+          bestPos = ev.clientY < rect.top + rect.height / 2 ? "before" : "after";
+          break;
+        }
+      }
+      if (!bestId && rows.length > 0) {
+        const firstRect = rows[0].getBoundingClientRect();
+        const lastRect = rows[rows.length - 1].getBoundingClientRect();
+        if (ev.clientY < firstRect.top) {
+          bestId = rows[0].dataset.trackId || null;
+          bestPos = "before";
+        } else if (ev.clientY > lastRect.bottom) {
+          bestId = rows[rows.length - 1].dataset.trackId || null;
+          bestPos = "after";
+        }
+      }
+      currentTargetId = bestId;
+      currentPos = bestPos;
+      setDragOverTrackId(bestId);
+      setDragOverPosition(bestPos);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      setDraggingTrackId(null);
+      setDragOverTrackId(null);
+
+      if (!currentTargetId || currentTargetId === sourceTrackId) return;
+      const fromIdx = project.tracks.findIndex((t) => t.id === sourceTrackId);
+      const toIdx = project.tracks.findIndex((t) => t.id === currentTargetId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+      const reordered = [...project.tracks];
+      const [moved] = reordered.splice(fromIdx, 1);
+      let insertIdx = reordered.findIndex((t) => t.id === currentTargetId);
+      if (currentPos === "after") insertIdx += 1;
+      reordered.splice(insertIdx, 0, moved);
+      void commitProject({ ...project, tracks: reordered });
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   const selectedLine = useMemo(
     () => project?.lines.find((l) => l.id === selectedLineId) || null,
     [project, selectedLineId]
@@ -1607,7 +1782,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.3.2 (macOS Native · Apple Silicon / Universal)
+            Version 1.4.0 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -1955,7 +2130,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.2</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.0</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -2035,7 +2210,7 @@ function HelioVoxInner({
             <div className="sunflower-badge">
               <Sun size={18} strokeWidth={2.5} />
             </div>
-            <span className="brand-title">HelioVox 1.3</span>
+            <span className="brand-title">HelioVox 1.4</span>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("app.tagline")}</span>
           </div>
           <div className="top-actions">
@@ -2907,10 +3082,29 @@ function HelioVoxInner({
             }}
           >
             <div className="ruler-corner">TRACKS / VOICE</div>
-            {project.tracks.map((track) => (
-              <div key={track.id} className="track-header-row">
+            {project.tracks.map((track) => {
+              const isDragging = draggingTrackId === track.id;
+              const isDropBefore =
+                draggingTrackId && dragOverTrackId === track.id && dragOverTrackId !== draggingTrackId && dragOverPosition === "before";
+              const isDropAfter =
+                draggingTrackId && dragOverTrackId === track.id && dragOverTrackId !== draggingTrackId && dragOverPosition === "after";
+              return (
+              <div
+                key={track.id}
+                data-track-id={track.id}
+                className={`track-header-row ${isDragging ? "track-dragging" : ""} ${
+                  isDropBefore ? "track-drop-before" : ""
+                } ${isDropAfter ? "track-drop-after" : ""}`}
+                onMouseDown={(e) => startTrackReorderDrag(e, track.id)}
+              >
                 <div className="track-header-top">
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, flex: 1 }}>
+                    <span
+                      className="track-drag-handle"
+                      title={t("timeline.dragTrackHint")}
+                    >
+                      <GripVertical size={12} />
+                    </span>
                     <span className="color-dot" style={{ background: track.color }} />
                     <input
                       className="track-name-input"
@@ -2984,10 +3178,10 @@ function HelioVoxInner({
                     ))}
                   </select>
                 ) : (
-                  <div style={{ display: "flex", gap: 4 }}>
+                  <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
                     <button
                       className="btn btn-sm"
-                      style={{ padding: "2px 7px", fontSize: 10.5 }}
+                      style={{ padding: "2px 6px", fontSize: 10 }}
                       onClick={() => {
                         setSoundTargetTrackId(track.id);
                         setActiveModal("sounds");
@@ -2997,10 +3191,23 @@ function HelioVoxInner({
                     </button>
                     <button
                       className="btn btn-sm"
-                      style={{ padding: "2px 7px", fontSize: 10.5 }}
+                      style={{ padding: "2px 6px", fontSize: 10 }}
                       onClick={() => void handleAddLocalAudio(track.id)}
                     >
                       {t("timeline.localFile")}
+                    </button>
+                    <button
+                      className="btn btn-sm btn-ai-chip"
+                      style={{ padding: "2px 6px", fontSize: 10 }}
+                      title={t("sounds.tabAi")}
+                      onClick={() => {
+                        setSoundTargetTrackId(track.id);
+                        setSoundTab("ai");
+                        setSoundPage(1);
+                        setActiveModal("sounds");
+                      }}
+                    >
+                      <Sparkles size={10} /> {t("timeline.aiGen")}
                     </button>
                   </div>
                 )}
@@ -3040,7 +3247,8 @@ function HelioVoxInner({
                   </select>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div
@@ -3333,6 +3541,8 @@ function HelioVoxInner({
         const activeList =
           soundTab === "favorites"
             ? favList
+            : soundTab === "ai"
+            ? aiMusicList
             : soundTab === "builtin"
             ? filteredBuiltin
             : soundTab === "jplab"
@@ -3373,7 +3583,7 @@ function HelioVoxInner({
                 </div>
               </div>
 
-              {/* 5 Clean Human-Readable Source Tabs */}
+              {/* 6 Clean Human-Readable Source Tabs */}
               <div className="segmented-control">
                 <button
                   className={`seg-btn ${soundTab === "favorites" ? "active" : ""}`}
@@ -3384,6 +3594,17 @@ function HelioVoxInner({
                 >
                   <Star size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
                   {t("sounds.tabFavorites")} ({favList.length})
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "ai" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("ai");
+                    setSoundPage(1);
+                    void loadAiMusic();
+                  }}
+                >
+                  <Sparkles size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                  {t("sounds.tabAi")} ({aiMusicList.length})
                 </button>
                 <button
                   className={`seg-btn ${soundTab === "builtin" ? "active" : ""}`}
@@ -3430,6 +3651,90 @@ function HelioVoxInner({
               </div>
 
               {/* Sub-controls per tab */}
+              {soundTab === "ai" && (
+                <div className="ai-music-panel">
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <input
+                      className="text-input"
+                      style={{ flex: 1, minWidth: 260 }}
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !aiGenerating) void handleGenerateAiMusic();
+                      }}
+                      placeholder={t("sounds.aiPromptPlaceholder")}
+                    />
+                    <select
+                      className="select-input"
+                      style={{ width: 215, fontSize: 12 }}
+                      value={aiModel}
+                      onChange={(e) => {
+                        const m = e.target.value as "lyria-3-clip-preview" | "lyria-3.5";
+                        setAiModel(m);
+                        if (m === "lyria-3-clip-preview" && Number(aiDurationSec) > 30) {
+                          setAiDurationSec("30");
+                        } else if (m === "lyria-3.5" && Number(aiDurationSec) === 30) {
+                          setAiDurationSec("60");
+                        }
+                      }}
+                    >
+                      <option value="lyria-3-clip-preview">{t("sounds.aiModelClip")}</option>
+                      <option value="lyria-3.5">{t("sounds.aiModelFull")}</option>
+                    </select>
+                    <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-secondary)" }}>
+                      <span>{t("sounds.aiDurationLabel")}</span>
+                      <input
+                        type="number"
+                        min={3}
+                        max={aiModel === "lyria-3-clip-preview" ? 30 : 240}
+                        step={1}
+                        className="text-input"
+                        style={{ width: 64, padding: "5px 8px", textAlign: "center" }}
+                        value={aiDurationSec}
+                        onChange={(e) => setAiDurationSec(e.target.value)}
+                      />
+                      <span>s</span>
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={aiInstrumental}
+                        onChange={(e) => setAiInstrumental(e.target.checked)}
+                      />
+                      <span>{t("sounds.aiInstrumental")}</span>
+                    </label>
+                    <button
+                      className="btn btn-primary"
+                      disabled={aiGenerating}
+                      onClick={() => void handleGenerateAiMusic()}
+                    >
+                      <Sparkles size={13} /> {aiGenerating ? t("sounds.aiGeneratingBtn") : t("sounds.aiGenerateBtn")}
+                    </button>
+                  </div>
+                  <div className="tag-bar">
+                    {[
+                      "Lo-Fi 咖啡廳鋼琴 90 BPM 溫暖放鬆",
+                      "現代新聞廣播開場 輕快自信 112 BPM",
+                      "深夜爵士電鋼琴 柔和低音 82 BPM",
+                      "科技評論脈動合成器 俐落現代 108 BPM",
+                      "溫馨故事原聲吉他 輕柔撥弦 96 BPM",
+                      "懸疑紀實低頻氛圍 緊張沉穩 76 BPM",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        className="tag-chip"
+                        onClick={() => setAiPrompt(preset)}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                    {t("sounds.aiHint")}
+                  </div>
+                </div>
+              )}
+
               {soundTab === "builtin" && (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                   <div className="tag-bar">
@@ -3614,6 +3919,8 @@ function HelioVoxInner({
               <div className="library-list">
                 {pageItems.map((asset) => {
                   const isStarred = favIds.has(asset.id);
+                  const isAiItem = asset.category === "ai_music" || asset.id.startsWith("ai-");
+                  const isRenaming = renamingAiId === asset.id;
                   return (
                     <div key={asset.id} className="sound-card">
                       <button
@@ -3624,22 +3931,74 @@ function HelioVoxInner({
                         <Star size={14} fill={isStarred ? "#F59E0B" : "none"} />
                       </button>
                       <div style={{ minWidth: 0, flex: 1 }}>
+                        {isRenaming ? (
+                          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <input
+                              className="text-input"
+                              style={{ padding: "3px 7px", fontSize: 12, flex: 1 }}
+                              autoFocus
+                              value={renamingAiText}
+                              onChange={(e) => setRenamingAiText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void handleRenameAiMusic(asset.id);
+                                if (e.key === "Escape") setRenamingAiId(null);
+                              }}
+                            />
+                            <button
+                              className="btn btn-sm btn-primary"
+                              style={{ padding: "3px 6px" }}
+                              onClick={() => void handleRenameAiMusic(asset.id)}
+                            >
+                              <Check size={11} />
+                            </button>
+                            <button
+                              className="btn btn-sm"
+                              style={{ padding: "3px 6px" }}
+                              onClick={() => setRenamingAiId(null)}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                            title={asset.name}
+                          >
+                            {asset.name}
+                          </div>
+                        )}
                         <div
                           style={{
-                            fontWeight: 700,
+                            fontSize: 11,
+                            color: "var(--text-muted)",
                             whiteSpace: "nowrap",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                           }}
-                          title={asset.name}
+                          title={asset.author}
                         >
-                          {asset.name}
-                        </div>
-                        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                           {asset.duration_sec.toFixed(1)}s · {asset.license} · {asset.author}
                         </div>
                       </div>
-                      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+                        {isAiItem && !isRenaming && (
+                          <button
+                            className="btn btn-sm"
+                            style={{ padding: "4px 6px" }}
+                            title={t("sounds.aiRenameBtn")}
+                            onClick={() => {
+                              setRenamingAiId(asset.id);
+                              setRenamingAiText(asset.name);
+                            }}
+                          >
+                            <Pencil size={11} />
+                          </button>
+                        )}
                         <button
                           className="btn btn-sm"
                           onClick={() => void handlePreviewSound(asset)}
@@ -3652,6 +4011,16 @@ function HelioVoxInner({
                         >
                           {t("sounds.insert")}
                         </button>
+                        {isAiItem && (
+                          <button
+                            className="btn btn-sm"
+                            style={{ padding: "4px 6px" }}
+                            title={t("sounds.aiDeleteBtn")}
+                            onClick={() => void handleDeleteAiMusic(asset)}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -3660,6 +4029,8 @@ function HelioVoxInner({
                   <div style={{ gridColumn: "1 / -1", fontSize: 12.5, color: "var(--text-muted)", padding: 20, textAlign: "center" }}>
                     {soundTab === "favorites"
                       ? t("sounds.emptyFav")
+                      : soundTab === "ai"
+                      ? t("sounds.emptyAi")
                       : soundTab === "mixkit"
                       ? "Click any tag above or search Mixkit for commercial-free Stock Music & Video SFX (zero API key)."
                       : soundTab === "online"

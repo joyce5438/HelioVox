@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
-const APP_VERSION: &str = "1.3.2";
+const APP_VERSION: &str = "1.4.0";
 
 #[derive(Clone)]
 struct SharedState {
@@ -448,6 +448,97 @@ async fn insert_sound_asset(
     add_local_audio_clip(state, track_id, local_source, start_sec, Some(asset.name))
 }
 
+async fn run_ai_music_generation(
+    api_key: &str,
+    model: &str,
+    prompt: &str,
+    title: Option<&str>,
+    instrumental: bool,
+    duration_sec: Option<f64>,
+) -> Result<SoundAsset, String> {
+    let model_id = match model.trim() {
+        "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
+        _ => "lyria-3-clip-preview",
+    };
+    let id = format!("ai-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+    let out_path = soundlib::ai_music_dir().join(format!("{id}.mp3"));
+    let out_str = out_path.to_string_lossy().to_string();
+
+    let dur = gemini::generate_lyria_music(
+        api_key,
+        model_id,
+        prompt,
+        instrumental,
+        duration_sec,
+        &out_str,
+    )
+    .await?;
+
+    let display_name = match title.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => t.to_string(),
+        None => {
+            let clean: String = prompt.trim().chars().take(36).collect();
+            if prompt.trim().chars().count() > 36 {
+                format!("{clean}…")
+            } else {
+                clean
+            }
+        }
+    };
+
+    let created_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().to_string())
+        .unwrap_or_default();
+
+    let rec = soundlib::AiMusicRecord {
+        id,
+        name: display_name,
+        prompt: prompt.trim().to_string(),
+        model: model_id.to_string(),
+        duration_sec: dur,
+        file_path: out_str,
+        created_at,
+    };
+    soundlib::save_ai_music_record(rec)
+}
+
+#[tauri::command]
+fn list_ai_music() -> Vec<SoundAsset> {
+    soundlib::list_ai_music()
+}
+
+#[tauri::command]
+async fn generate_ai_music(
+    state: State<'_, SharedState>,
+    prompt: String,
+    model: Option<String>,
+    title: Option<String>,
+    instrumental: Option<bool>,
+    duration_sec: Option<f64>,
+) -> Result<SoundAsset, String> {
+    let api_key = state.settings.lock().unwrap().api_key.clone();
+    run_ai_music_generation(
+        &api_key,
+        model.as_deref().unwrap_or("lyria-3-clip-preview"),
+        &prompt,
+        title.as_deref(),
+        instrumental.unwrap_or(true),
+        duration_sec,
+    )
+    .await
+}
+
+#[tauri::command]
+fn rename_ai_music(id: String, new_name: String) -> Result<SoundAsset, String> {
+    soundlib::rename_ai_music(&id, &new_name)
+}
+
+#[tauri::command]
+fn delete_ai_music(id: String) -> Result<(), String> {
+    soundlib::delete_ai_music(&id)
+}
+
 #[tauri::command]
 fn export_master(state: State<'_, SharedState>, req: ExportRequest) -> Result<ExportResult, String> {
     let p = state.project.lock().unwrap();
@@ -832,6 +923,28 @@ struct McpSoundInsertReq {
     asset: SoundAsset,
     track_id: String,
     start_sec: f64,
+}
+
+#[derive(Deserialize)]
+struct McpAiMusicGenerateReq {
+    prompt: String,
+    model: Option<String>,
+    title: Option<String>,
+    instrumental: Option<bool>,
+    duration_sec: Option<f64>,
+    track_id: Option<String>,
+    start_sec: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct McpAiMusicRenameReq {
+    id: String,
+    new_name: String,
+}
+
+#[derive(Deserialize)]
+struct McpAiMusicDeleteReq {
+    id: String,
 }
 
 fn capabilities_payload() -> Value {
@@ -1634,6 +1747,98 @@ async fn start_mcp_http_bridge(shared: SharedState) {
                 (StatusCode::OK, Json(json!({"ok": true, "clip": clip})))
             }),
         )
+        // --- AI Generated Music (Lyria) ---
+        .route(
+            "/api/ai_music/list",
+            get(|AxumState(st): AxumState<SharedState>, headers: HeaderMap| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                (StatusCode::OK, Json(json!({"ok": true, "assets": soundlib::list_ai_music()})))
+            }),
+        )
+        .route(
+            "/api/ai_music/generate",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpAiMusicGenerateReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let api_key = st.settings.lock().unwrap().api_key.clone();
+                let asset = match run_ai_music_generation(
+                    &api_key,
+                    req.model.as_deref().unwrap_or("lyria-3-clip-preview"),
+                    &req.prompt,
+                    req.title.as_deref(),
+                    req.instrumental.unwrap_or(true),
+                    req.duration_sec,
+                )
+                .await
+                {
+                    Ok(a) => a,
+                    Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                };
+
+                let mut inserted_clip: Option<TimelineClip> = None;
+                if let Some(tid) = req.track_id.filter(|s| !s.trim().is_empty()) {
+                    if let Some(lp) = asset.local_path.as_ref() {
+                        let pdir = st.project.lock().unwrap().project_dir.clone();
+                        let clip_id = format!("clip-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+                        let dest_wav = PathBuf::from(&pdir).join("audio").join(format!("{clip_id}.wav"));
+                        let _ = std::fs::create_dir_all(dest_wav.parent().unwrap());
+                        if let Ok((dur, peaks)) = audio::probe_and_prepare_audio(lp, dest_wav.to_str().unwrap()) {
+                            let mut p = st.project.lock().unwrap();
+                            let clip = TimelineClip {
+                                id: clip_id,
+                                track_id: tid,
+                                line_id: None,
+                                label: asset.name.clone(),
+                                display_text: String::new(),
+                                file_path: dest_wav.to_string_lossy().to_string(),
+                                start_sec: req.start_sec.unwrap_or(0.0).max(0.0),
+                                source_duration_sec: dur,
+                                trim_start_sec: 0.0,
+                                trim_end_sec: 0.0,
+                                gain: 0.45,
+                                speed: 1.0,
+                                fade_in_sec: 0.5,
+                                fade_out_sec: 1.0,
+                                peaks,
+                            };
+                            p.clips.push(clip.clone());
+                            let _ = storage::save_project(&p);
+                            drop(p);
+                            st.emit_project();
+                            inserted_clip = Some(clip);
+                        }
+                    }
+                }
+                (StatusCode::OK, Json(json!({"ok": true, "asset": asset, "clip": inserted_clip})))
+            }),
+        )
+        .route(
+            "/api/ai_music/rename",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpAiMusicRenameReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                match soundlib::rename_ai_music(&req.id, &req.new_name) {
+                    Ok(asset) => (StatusCode::OK, Json(json!({"ok": true, "asset": asset}))),
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
+            }),
+        )
+        .route(
+            "/api/ai_music/delete",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpAiMusicDeleteReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                match soundlib::delete_ai_music(&req.id) {
+                    Ok(()) => (StatusCode::OK, Json(json!({"ok": true}))),
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
+            }),
+        )
         // --- Export & Updates ---
         .route(
             "/api/export",
@@ -1839,6 +2044,10 @@ fn main() {
             search_mixkit_sounds,
             search_online_sounds,
             insert_sound_asset,
+            list_ai_music,
+            generate_ai_music,
+            rename_ai_music,
+            delete_ai_music,
             export_master,
         ])
         .run(tauri::generate_context!())
