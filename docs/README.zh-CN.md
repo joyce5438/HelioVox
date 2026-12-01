@@ -5,12 +5,12 @@
 # HelioVox
 
 ### 原生 macOS 多轨 AI 语音、配乐与播客广播制作工作室
-**7.6 MB 安装包 · 14 MB 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8 TTS & Lyria AI 配乐 · 43 项实时 MCP 工具**
+**7.6 MB 安装包 · 14 MB 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8 TTS & Lyria AI 配乐 · 50 项实时 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20声线%20%C2%B7%20AI%20配乐-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-41%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-50%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授权-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md)
@@ -23,32 +23,90 @@
 
 ---
 
-## 核心特色
+## 为什么选择 HelioVox？
 
-- **🎙️ Gemini 3.8 Flash TTS 全功能整合（30 种官方声线 · 24+ 国语言）**：所有声线原生支持多语种自动识别发音，内置云端声线克隆、字幕／发音稿双栏分离、全部 **25 种官方人声动作标签**与生成前费用预估。
-- **✨ 内置 Google Lyria AI 配乐生成与本地曲库**：复用同一把 `GEMINI_API_KEY` 调用 **Lyria 3 Clip**（30s · $0.04）或 **Lyria 3.5**（完整曲目 · $0.08），支持**自定义目标秒数（3–240 秒自动平滑淡出裁切）**，自动保存本地列表，支持试听／停止切换、★ 收藏、重命名与删除，BGM／音效轨头一键直达 `✨ AI 生成`。
-- **🎚️ 专业 DAW 级多轨时间轴与 2D 音量包络线**：片段支持**左右拖动淡入淡出＋上下拖动调整音量（0%–150%）**、**原音高不变声变速（0.5x–2.0x）**、无边框自由拖拽分割面板、**轨道自由上下拖拽排序**、自动切换双分页属性检查器、**60–120fps GPU 播放头**与置顶高精度时间尺，一键导出 **-16 LUFS** 母带、`.srt` 字幕与分轨 Stems。
-- **🎵 庞大免 API Key 免费音效与影视配乐库**：64 款内置免版税广播音效／BGM、🇯🇵 日本 效果音实验室（200+ 免 Key）、🎬 Envato Mixkit 影视配乐与转场音效（免 Key）及 Freesound CC0。
-- **🤖 43 项全功能实时 MCP 服务器（`heliovox-mcp`）**：覆盖人声、Lyria AI 配乐、音效库、多轨剪辑与导出，Claude / Antigravity / Cursor / Codex 均可实时协作。
-- **🌍 原生 7 国语言界面**：English、繁體中文、简体中文、日本語、한국어、Español、Français。
+制作演播室级 AI 播客、配音解说与视频旁白，不该在零散的 API 脚本、杂乱的 WAV 文件夹和错位字幕之间反复折腾。
+
+**HelioVox** 是一款极速轻量的 **原生 macOS（Rust + Tauri v2）** 多轨广播工作站，深度集成 **Google Gemini 3.8 Flash TTS**、**Google Lyria AI 音乐生成** 与 **Model Context Protocol（MCP）** —— 在精致的 **Apple Liquid Glass + Y2K 广播控台** 界面中直观剪辑，同时让 Claude、Antigravity、Cursor、Codex 等 AI 代理在同一条时间轴上实时协同制作。
 
 ---
 
-## 快速安装（macOS）
+## 核心功能
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下载 **`HelioVox_1.4.3_aarch64.dmg`**（或 **`HelioVox-1.4.3-macOS-arm64.zip`**）。
-2. 将 **HelioVox.app** 拖入「应用程序」文件夹启动。
-3. 打开 **偏好设置（`Cmd+,`）→ AI 引擎与密钥** 填入 `GEMINI_API_KEY` 即可使用。
+### 🌐 一键剧本多语翻译 ＋ 多语语音克隆（同一份剧本，24+ 国语言发声）
+- **一键转换为其他语言**：在**编辑区**或**项目大厅**点击 **`🌐 多语版`**，即可共用同一把 `GEMINI_API_KEY` 通过 **Gemini 3.8 Flash** 将整份剧本翻译成 **24+ 种 Gemini TTS 原生支持语言**（英、中、日、韩、西、法、德、泰、越等）。
+- **原班克隆声线跨语发声**：自动另存为全新项目（绝不覆盖原档），完整保留所有角色声线（**含你的克隆声线**）与 BGM／音效轨，保留 `<chuckle>`、`<short pause>` 等情绪标签，并可一键批量生成整集外语配音与精准对齐的 `.srt` 字幕。
+
+### 🎙️ Gemini 3.8 Flash TTS 语音工作室（30 声线 · 24+ 语言）
+- **全部 30 款官方多语内置声线**（`Zephyr`、`Puck`、`Charon`、`Kore`、`Fenrir`、`Aoede` 等）—— 每款声线原生支持 **24+ 种语言**，自动检测语种且**绝不误翻译原文**。
+- **云端声线克隆**：上传 20–25 秒人声样本与 5 秒授权录音，即可在可扩展的 **多引擎声线中心** 创建专属克隆声线。
+- **双文本分离架构（字幕 vs. 配音）**：`display_text` 保持干净用于 `.srt` 字幕导出，`tts_text` 专注发音微调并一键插入 **全部 25 种官方 Gemini 情绪标签**（`<chuckle>`、`<laugh>`、`<short pause>`、`<breath>`、`<sigh>`、`<gasp>`、`<whisper>` 等）及整句 **导演语气** 指令。
+- **逐句生成与批量生成 ＋ 费用预估保护**：支持随时单句生成与重抽（完整保留 **Take 1 / Take 2 / Take 3** 历史版本），也支持一键批量生成「缺少音频」或「全部重跑」，合成前实时预估 USD/TWD 费用。
+
+### ✨ 内置 Google Lyria AI 音乐生成器与本地曲库
+- 共用同一把 `GEMINI_API_KEY`，通过 **Lyria 3 Clip**（30 秒 · \$0.04）或 **Lyria 3.5**（完整曲目 · \$0.08）生成 **44.1 kHz 立体声专属 BGM、片头与氛围垫乐**。
+- **自定义目标时长（3–240 秒）**：输入精确秒数，较短片段自动以 FFmpeg 平滑淡出裁切。
+- **持久化本地 AI 曲库**：自动本地保存，支持单通道**试听／停止**、**一键插入时间轴**、**★ 收藏**、**就地重命名**与删除，BGM／音效轨头自带 **`✨ AI 生成`** 快捷按钮。
+
+### 🎚️ 专业 DAW 多轨时间轴、智能剪辑与母带导出
+- **✨ 智能剪辑套件**：
+  - **单片段自动去句首尾空白**：精准裁剪每个独立语音片段自身的句首句尾空白，绝不破坏片段之间自然的对话间隔。
+  - **一键智能压低 BGM（Auto-Ducking）**：自动检测人声段落并平滑压低背景音乐音量。
+  - **自动交错重排与联动推移（Ripple Edit）**：按自定义间距一键重排多说话者对话轨。
+- **2D 可视化音量包络与淡入淡出控点**：水平拖动调节淡入／淡出斜坡、垂直拖动或拖动音量线实时调节 0%–150% 音量并显示 HUD。
+- **保音高变速（`0.5x–2.0x`）**：单个片段或整条轨道均可加速／减速不变调。
+- **弹性工作区与母带导出（`Cmd+E`）**：无边框拖拽调面板、轨道拖拽排序、**60–120fps GPU 播放头**、**100 步撤销／重做**、分割（`Cmd+B`），一键 **-16 LUFS** 广播级 MP3／WAV 导出（附精准 `.srt` 字幕与可选分轨 Stems）。
+
+### 🎵 海量免密钥免费音效与视频配乐库
+- **★ 常用收藏**：永久收藏来自任意来源（含 AI 配乐）的常用音效。
+- **64 组内置免版税广播音效与 BGM**：100% 离线 CC0。
+- **🇯🇵 日本 効果音ラボ（SoundEffect-Lab）**：6 大分类 200+ 款商用免费日系音效 —— **免 API Key**。
+- **🎬 Envato Mixkit 视频配乐与音效**、**🎧 Unminus 精选免费配乐**、**🌐 Openverse CC0 官方音频 API** —— **全部免 API Key**，另支持选填 Freesound。
+
+### 🤖 内置 50 项实时 MCP 工具，100% AI 可操作
+- 内置原生 Rust **`heliovox-mcp`** 二进制（`HelioVox.app/Contents/MacOS/heliovox-mcp`）。
+- **50 项全功能 MCP 工具 ＋ 2 项资源 ＋ 2 组提示词模板**：项目、轨道、片段、声线、免费音效、**Lyria AI 配乐**、**自动去空白**、**智能压低 BGM**、**实时播放控制**与导出均可由 **Claude Desktop、Antigravity、Cursor、Windsurf 或 Codex** 实时驱动。
+- **✦ Live AI Co-Pilot 实时光晕追踪**：外部 AI 通过 MCP 编辑时间轴时，顶部滑出毛玻璃 `✦ AI Co-Pilot` 提示，同时被编辑的片段或台词卡片闪烁 1.4 秒金色流光边框。
+
+### 🌍 原生 7 国语言界面
+支持 **English（默认）**、**繁體中文**、**简体中文**、**日本語**、**한국어**、**Español**、**Français** 无缝切换。
 
 ---
 
-## 授权声明 — 严禁商业使用（Non-Commercial Only）
+## 快速开始（macOS）
 
-本项目采用 **HelioVox Non-Commercial Source-Available License (NC-1.0)**：仅限个人学习与非商业用途，严禁任何形式的商业使用、转售或收费托管。详见 [LICENSE](../LICENSE)。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下载 **`HelioVox_1.5.1_aarch64.dmg`**（或 **`HelioVox-1.5.1-macOS-arm64.zip`**）。
+2. 将 **HelioVox.app** 拖入 `/Applications` 并启动。
+3. 打开 **偏好设置（`Cmd+,`）→ AI 引擎与密钥** 填入 `GEMINI_API_KEY`。
+4. 可选：在 **偏好设置 → MCP 与 AI 代理** 一键复制 `mcp_config.json` 接入 Claude／Cursor／Antigravity！
+
+---
+
+## 从源码构建
+
+```bash
+git clone https://github.com/joyce5438/HelioVox.git
+cd HelioVox
+npm install
+cargo build --release --manifest-path src-tauri/Cargo.toml --bin heliovox-mcp
+npx tauri build --bundles app,dmg
+```
+
+---
+
+## 授权协议 — 禁止商用（Non-Commercial Only）
+
+本项目采用 **HelioVox Non-Commercial Source-Available License (NC-1.0)**：
+- ✅ 免费供**个人、教育与非商业研究**使用。
+- ❌ 未经作者事先书面许可，**严禁商业使用、转售、付费 SaaS 托管或商业再分发**。详见 [LICENSE](../LICENSE)。
+
+---
 
 <div align="center">
 
-### 作者 Author
-由 **Austin** 设计与开发 · [**https://x.com/austinsayhi**](https://x.com/austinsayhi)
+### 作者
+
+Created with ☀️ by **Austin**  
+关注 X（Twitter）：[**https://x.com/austinsayhi**](https://x.com/austinsayhi)
 
 </div>

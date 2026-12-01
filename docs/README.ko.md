@@ -5,12 +5,12 @@
 # HelioVox
 
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
-**7.6 MB DMG · 14 MB 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS & Lyria AI 음악 · 43개 실시간 MCP 도구**
+**7.6 MB DMG · 14 MB 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS & Lyria AI 음악 · 50개 실시간 MCP 도구**
 
-[![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-41%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md)
@@ -25,25 +25,44 @@
 
 ## 주요 기능
 
-- **🎙️ Gemini 3.8 Flash TTS（공식 보이스 30종 · 24개 이상 언어）**：모든 보이스가 다국어 자동 인식을 지원하며, 클라우드 보이스 클로닝, 자막/발음 대본 분리, **25종 공식 음성 태그**, 생성 전 비용 예측을 제공합니다.
-- **✨ Google Lyria AI 배경음악 생성 및 로컬 라이브러리**：동일한 `GEMINI_API_KEY`로 **Lyria 3 Clip**(30초 · $0.04) 및 **Lyria 3.5**(풀 트랙 · $0.08) 맞춤 BGM을 생성하며, **목표 초 입력(3–240초 자동 페이드아웃 트리밍)**, 로컬 저장, 재생/정지 전환, ★ 즐겨찾기, 이름 변경·삭제를 지원합니다.
-- **🎚️ 프로 DAW급 멀티트랙 타임라인 & 2D 볼륨 엔벨로프**：클립 핸들을 **좌우 드래그(페이드 인/아웃) + 상하 드래그(볼륨 0%–150%)**로 직관 제어하고, **피치 유지 배속(0.5x–2.0x)**, 경계선 없는 패널 리사이징, **트랙 상하 드래그 재정렬**, 자동 전환 2탭 인스펙터, **60–120fps GPU 플레이헤드**, **-16 LUFS** 마스터링 및 `.srt` 자막 내보내기를 지원합니다.
-- **🎵 API 키 불필요 무료 효과음·BGM 라이브러리**：내장 64종, 🇯🇵 일본 효과음연구소(200+ 무료·키 불필요), 🎬 Envato Mixkit 음악/효과음(키 불필요), Freesound CC0 지원.
-- **🤖 43개 실시간 MCP 도구 내장（`heliovox-mcp`）**：Claude / Antigravity / Cursor / Codex에서 Lyria AI 음악 생성을 포함한 모든 기능을 실시간으로 제어할 수 있습니다.
-- **🌍 7개 언어 네이티브 UI**：English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français.
+### 🌐 원클릭 다국어 대본 번역 ＋ 다국어 보이스 클로닝 (하나의 대본 → 24+ 언어 발성)
+- **원클릭 다국어 프로젝트 변환**: 스튜디오 또는 프로젝트 허브에서 **`🌐 다국어 변환`** 클릭 한 번으로 기존 `GEMINI_API_KEY`와 **Gemini 3.8 Flash**를 통해 전체 대본을 **24+ Gemini TTS 언어**로 자연스럽게 번역합니다.
+- **동일한 복제 보이스로 다국어 더빙**: 원본을 덮어쓰지 않고 새 프로젝트로 복제하며, 기존 화자 보이스(**복제 보이스 포함**)·BGM/효과음 트랙·`<chuckle>` 등 감정 태그를 모두 유지하고 원클릭 일괄 더빙＋`.srt` 자막까지 생성합니다.
 
-## 빠른 시작（macOS）
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.4.3_aarch64.dmg`**(또는 `.zip`) 다운로드 후 실행.
-2. **환경설정(`Cmd+,`) → AI 엔진 및 키**에 `GEMINI_API_KEY`를 입력하면 바로 시작할 수 있습니다.
+### 🎙️ Gemini 3.8 Flash TTS 스튜디오 (30 보이스 · 24+ 언어)
+- **공식 30종 다국어 보이스** 및 **클라우드 보이스 클로닝** 지원.
+- **듀얼 텍스트 구조(SRT vs. TTS)**: 자막용 `display_text`와 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등)용 `tts_text`를 분리 편집.
+- **한 줄 생성 & 일괄 생성 ＋ 사전 비용 예측**: 개별 대사 리롤(Take 1/2/3 기록)과 전체/누락 일괄 생성을 모두 지원합니다.
+
+### ✨ 내장 Google Lyria AI 음악 생성기 & 로컬 라이브러리
+- 동일한 `GEMINI_API_KEY`로 **Lyria 3 Clip**(\$0.04) / **Lyria 3.5**(\$0.08) 44.1 kHz 스테레오 BGM 생성, 3–240초 맞춤 길이, 즐겨찾기 및 로컬 관리 지원.
+
+### 🎚️ 프로 DAW 멀티트랙 타임라인, 스마트 편집 & 마스터링
+- **✨ 스마트 편집**: 클립별 **앞뒤 무음 자동 트리밍**(클립 간 자연 간격 유지), **원클릭 스마트 BGM 오토 더킹**, 자동 교차 재배치 및 리플 편집.
+- **2D 볼륨 엔벨로프 & 페이드 핸들**, **음높이 유지 배속(`0.5x–2.0x`)**, **60–120fps GPU 플레이헤드**, **100단계 Undo/Redo**, **-16 LUFS** MP3/WAV＋`.srt`＋Stems 내보내기.
+
+### 🎵 API 키 없는 무료 효과음 & BGM 라이브러리
+- **내장 64종 CC0**, **🇯🇵 일본 효과음 연구소(200+)**, **🎬 Envato Mixkit**, **🎧 Unminus**, **🌐 Openverse CC0** 무료 제공.
+
+### 🤖 50개 실시간 MCP 도구 & 라이브 AI Co-Pilot
+- `HelioVox.app`에 네이티브 Rust **`heliovox-mcp`** 내장. Claude·Antigravity·Cursor·Codex에서 50개 도구를 실시간 제어하며, 편집 시 상단 **`✦ AI Co-Pilot`** 알림과 1.4초 골드 글로우가 표시됩니다.
 
 ---
 
-## 라이선스 — 비상업적 용도 전용（Non-Commercial Only）
-**HelioVox Non-Commercial Source-Available License (NC-1.0)**：개인·교육·비영리 연구 전용이며 모든 상업적 이용 및 재판매를 금지합니다([LICENSE](../LICENSE)).
+## 빠른 시작 (macOS)
+
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.1_aarch64.dmg`** (또는 **`HelioVox-1.5.1-macOS-arm64.zip`**) 다운로드.
+2. **HelioVox.app**을 `/Applications`로 드래그 후 실행.
+3. **환경설정 (`Cmd+,`) → AI 엔진 & 키**에 `GEMINI_API_KEY` 입력.
+
+---
+
+## 라이선스 — 비상업적 용도 한정 (Non-Commercial Only)
+
+**HelioVox Non-Commercial Source-Available License (NC-1.0)**에 따라 개인·교육·비상업 연구용으로 무료 제공되며 상업적 이용 및 재판매는 금지됩니다([LICENSE](../LICENSE)).
 
 <div align="center">
 
-### Author
-Created by **Austin** · [**https://x.com/austinsayhi**](https://x.com/austinsayhi)
+Created with ☀️ by **Austin** · X: [**https://x.com/austinsayhi**](https://x.com/austinsayhi)
 
 </div>
