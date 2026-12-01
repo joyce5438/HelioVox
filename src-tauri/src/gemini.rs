@@ -62,6 +62,31 @@ pub async fn test_api_key(api_key: &str) -> Result<String, String> {
     }
 }
 
+fn detect_tts_language(text: &str) -> &'static str {
+    let mut has_han = false;
+    let mut has_kana = false;
+    let mut has_hangul = false;
+    for ch in text.chars() {
+        let u = ch as u32;
+        if (0x3040..=0x30FF).contains(&u) {
+            has_kana = true;
+        } else if (0xAC00..=0xD7AF).contains(&u) || (0x1100..=0x11FF).contains(&u) {
+            has_hangul = true;
+        } else if (0x4E00..=0x9FFF).contains(&u) || (0x3400..=0x4DBF).contains(&u) {
+            has_han = true;
+        }
+    }
+    if has_kana {
+        "ja-JP"
+    } else if has_hangul {
+        "ko-KR"
+    } else if has_han {
+        "zh-TW"
+    } else {
+        "en-US"
+    }
+}
+
 pub async fn synthesize_line_wav(
     api_key: &str,
     model: &str,
@@ -71,10 +96,17 @@ pub async fn synthesize_line_wav(
     out_wav_path: &str,
 ) -> Result<(), String> {
     let client = reqwest::Client::new();
+    let lang = detect_tts_language(tts_text);
     let style_clean = if style.trim().is_empty() {
-        "natural Taiwanese Mandarin podcast tone, warm and conversational, no mainland er-hua".to_string()
-    } else {
+        if lang == "zh-TW" {
+            "natural Taiwanese Mandarin podcast tone, warm and conversational, no mainland er-hua".to_string()
+        } else {
+            "natural warm conversational podcast tone".to_string()
+        }
+    } else if lang == "zh-TW" {
         format!("{}, natural Taiwanese Mandarin podcast tone", style.trim())
+    } else {
+        style.trim().to_string()
     };
 
     let payload = json!({
@@ -94,7 +126,7 @@ pub async fn synthesize_line_wav(
         "generation_config": {
             "speech_config": [{
                 "voice": voice_id,
-                "language": "zh-TW"
+                "language": lang
             }]
         }
     });

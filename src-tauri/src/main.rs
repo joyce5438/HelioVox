@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
-const APP_VERSION: &str = "1.4.2";
+const APP_VERSION: &str = "1.4.3";
 
 #[derive(Clone)]
 struct SharedState {
@@ -416,6 +416,16 @@ async fn browse_jp_sounds(category: String, query: String) -> Result<Vec<SoundAs
 #[tauri::command]
 async fn search_mixkit_sounds(kind: String, query: String) -> Result<Vec<SoundAsset>, String> {
     soundlib::search_mixkit_sounds(&kind, &query).await
+}
+
+#[tauri::command]
+async fn search_unminus_sounds(query: String) -> Result<Vec<SoundAsset>, String> {
+    soundlib::search_unminus(&query).await
+}
+
+#[tauri::command]
+async fn search_openverse_sounds(query: String, category: String) -> Result<Vec<SoundAsset>, String> {
+    soundlib::search_openverse(&query, &category).await
 }
 
 #[tauri::command]
@@ -916,6 +926,12 @@ struct McpVoiceAuditionReq {
 #[derive(Deserialize)]
 struct McpSoundSearchReq {
     query: String,
+}
+
+#[derive(Deserialize)]
+struct McpOpenverseSearchReq {
+    query: Option<String>,
+    category: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1678,6 +1694,32 @@ async fn start_mcp_http_bridge(shared: SharedState) {
             }),
         )
         .route(
+            "/api/sounds/search_unminus",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpSoundSearchReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                match soundlib::search_unminus(&req.query).await {
+                    Ok(list) => (StatusCode::OK, Json(json!(list))),
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
+            }),
+        )
+        .route(
+            "/api/sounds/search_openverse",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpOpenverseSearchReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let q = req.query.unwrap_or_default();
+                let cat = req.category.unwrap_or_else(|| "all".to_string());
+                match soundlib::search_openverse(&q, &cat).await {
+                    Ok(list) => (StatusCode::OK, Json(json!(list))),
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
+            }),
+        )
+        .route(
             "/api/sounds/search_freesound",
             post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpSoundSearchReq>| async move {
                 if let Err(e) = check_mcp_access(&st, &headers) {
@@ -2042,6 +2084,8 @@ fn main() {
             prepare_sound_preview,
             browse_jp_sounds,
             search_mixkit_sounds,
+            search_unminus_sounds,
+            search_openverse_sounds,
             search_online_sounds,
             insert_sound_asset,
             list_ai_music,

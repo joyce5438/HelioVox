@@ -579,6 +579,211 @@ pub async fn search_mixkit_sounds(kind: &str, query: &str) -> Result<Vec<SoundAs
     Ok(out)
 }
 
+/// Search curated free high-quality BGM on Unminus (zero API key, free commercial/non-commercial use).
+pub async fn search_unminus(query: &str) -> Result<Vec<SoundAsset>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let q = query.trim();
+    let is_home = q.is_empty();
+    let mut req_builder = if is_home {
+        client.get("https://www.unminus.com/")
+    } else {
+        client.get("https://www.unminus.com/search").query(&[("query", q)])
+    };
+    req_builder = req_builder.header(
+        "User-Agent",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    );
+
+    let resp = req_builder
+        .send()
+        .await
+        .map_err(|e| format!("Unminus 連線失敗: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Unminus 回應錯誤 (HTTP {})", resp.status()));
+    }
+    let html = resp.text().await.unwrap_or_default();
+
+    fn extract_meta(block: &str, marker: &str) -> String {
+        let Some(pos) = block.find(marker) else {
+            return String::new();
+        };
+        let rest = &block[pos + marker.len()..];
+        let Some(gt) = rest.find('>') else {
+            return String::new();
+        };
+        let after = &rest[gt + 1..];
+        let Some(end) = after.find('<') else {
+            return String::new();
+        };
+        after[..end]
+            .replace("&amp;", "&")
+            .replace("&#39;", "'")
+            .replace("&quot;", "\"")
+            .trim()
+            .to_string()
+    }
+
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let q_lower = q.to_lowercase();
+
+    for part in html.split("true-media-player-track").skip(1) {
+        let slice = &part[..part.len().min(1200)];
+        let audio_url = extract_meta(slice, "tmplayer-meta=\"audio-url\"");
+        if !audio_url.starts_with("http") || !seen.insert(audio_url.clone()) {
+            continue;
+        }
+        let title = extract_meta(slice, "tmplayer-meta=\"title\"");
+        let artist = extract_meta(slice, "tmplayer-meta=\"artist\"");
+        let genre = extract_meta(slice, "tmplayer-meta=\"genre\"");
+        let display_name = if title.is_empty() {
+            "Unminus Track".to_string()
+        } else if genre.is_empty() {
+            title.clone()
+        } else {
+            format!("{title} ({genre})")
+        };
+
+        if !q_lower.is_empty() {
+            let hay = format!("{display_name} {artist} {genre}").to_lowercase();
+            // Keep all search-endpoint hits, or filter homepage fallback cleanly
+            if is_home && !hay.contains(&q_lower) {
+                continue;
+            }
+        }
+
+        let hash: u64 = audio_url
+            .bytes()
+            .fold(0xcbf29ce484222325_u64, |acc, b| acc.wrapping_mul(0x100000001b3) ^ (b as u64));
+
+        out.push(SoundAsset {
+            id: format!("unm-{hash:x}"),
+            name: display_name,
+            category: "bgm".to_string(),
+            duration_sec: 120.0,
+            license: "Unminus Free (No Attribution)".to_string(),
+            author: if artist.is_empty() { "Unminus".to_string() } else { artist },
+            local_path: None,
+            preview_url: Some(audio_url),
+        });
+        if out.len() >= 48 {
+            break;
+        }
+    }
+
+    // If Unminus /search returned 0 (some tags only appear on homepage), fallback to filtering homepage
+    if out.is_empty() && !q.is_empty() {
+        let home = client
+            .get("https://www.unminus.com/")
+            .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")
+            .send()
+            .await
+            .ok();
+        if let Some(hr) = home {
+            if let Ok(hhtml) = hr.text().await {
+                for part in hhtml.split("true-media-player-track").skip(1) {
+                    let slice = &part[..part.len().min(1200)];
+                    let audio_url = extract_meta(slice, "tmplayer-meta=\"audio-url\"");
+                    if !audio_url.starts_with("http") || !seen.insert(audio_url.clone()) {
+                        continue;
+                    }
+                    let title = extract_meta(slice, "tmplayer-meta=\"title\"");
+                    let artist = extract_meta(slice, "tmplayer-meta=\"artist\"");
+                    let genre = extract_meta(slice, "tmplayer-meta=\"genre\"");
+                    let hay = format!("{title} {artist} {genre}").to_lowercase();
+                    if !hay.contains(&q_lower) {
+                        continue;
+                    }
+                    let hash: u64 = audio_url
+                        .bytes()
+                        .fold(0xcbf29ce484222325_u64, |acc, b| acc.wrapping_mul(0x100000001b3) ^ (b as u64));
+                    out.push(SoundAsset {
+                        id: format!("unm-{hash:x}"),
+                        name: if genre.is_empty() { title } else { format!("{title} ({genre})") },
+                        category: "bgm".to_string(),
+                        duration_sec: 120.0,
+                        license: "Unminus Free (No Attribution)".to_string(),
+                        author: if artist.is_empty() { "Unminus".to_string() } else { artist },
+                        local_path: None,
+                        preview_url: Some(audio_url),
+                    });
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Search Openverse official public Audio API (WordPress — CC0 / Public Domain, zero API key).
+pub async fn search_openverse(query: &str, category: &str) -> Result<Vec<SoundAsset>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let q = if query.trim().is_empty() {
+        if category == "music" { "ambient piano" } else { "whoosh" }
+    } else {
+        query.trim()
+    };
+
+    let mut params: Vec<(&str, &str)> = vec![
+        ("q", q),
+        ("license", "cc0,pdm"),
+        ("page_size", "20"),
+    ];
+    if category == "music" {
+        params.push(("category", "music"));
+    } else if category == "sfx" {
+        params.push(("category", "sound_effect"));
+    }
+
+    let resp = client
+        .get("https://api.openverse.org/v1/audio/")
+        .header("User-Agent", "HelioVox/1.4.3 (https://github.com/joyce5438/HelioVox)")
+        .query(&params)
+        .send()
+        .await
+        .map_err(|e| format!("Openverse API 連線失敗: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Openverse API 錯誤 (HTTP {})", resp.status()));
+    }
+
+    let json: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    if let Some(results) = json.get("results").and_then(|v| v.as_array()) {
+        for r in results {
+            let Some(audio_url) = r.get("url").and_then(|v| v.as_str()).filter(|u| u.starts_with("http")) else {
+                continue;
+            };
+            let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("ov");
+            let short_id = &id[..id.len().min(10)];
+            let title = r.get("title").and_then(|v| v.as_str()).unwrap_or("Openverse Audio").trim().to_string();
+            let dur_ms = r.get("duration").and_then(|v| v.as_f64()).unwrap_or(5000.0);
+            let dur_sec = (dur_ms / 1000.0).clamp(0.2, 600.0);
+            let lic = r.get("license").and_then(|v| v.as_str()).unwrap_or("cc0").to_uppercase();
+            let creator = r.get("creator").and_then(|v| v.as_str()).unwrap_or("Openverse").to_string();
+            out.push(SoundAsset {
+                id: format!("ov-{short_id}"),
+                name: title,
+                category: if dur_sec > 15.0 { "bgm".to_string() } else { "sfx".to_string() },
+                duration_sec: dur_sec,
+                license: format!("{lic} (Openverse)"),
+                author: creator,
+                local_path: None,
+                preview_url: Some(audio_url.to_string()),
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// Optional Freesound CC0 search (when user supplies a free Freesound API Key).
 pub async fn search_freesound(api_key: &str, query: &str) -> Result<Vec<SoundAsset>, String> {
     if api_key.trim().is_empty() {

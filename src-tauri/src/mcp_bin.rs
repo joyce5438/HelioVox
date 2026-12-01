@@ -375,6 +375,26 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "heliovox_sounds_search_unminus",
+            "description": "Browse or search Unminus curated high-quality free BGM tracks (zero API key, no attribution required).",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "query": { "type": "string", "description": "Optional mood/genre keyword (leave empty for curated list)" } }
+            }
+        },
+        {
+            "name": "heliovox_sounds_search_openverse",
+            "description": "Search the official Openverse Audio API (WordPress — CC0 / Public Domain audio, zero API key).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "English search keyword, e.g. piano, rain, whoosh, jazz" },
+                    "category": { "type": "string", "enum": ["all", "music", "sfx"] }
+                },
+                "required": ["query"]
+            }
+        },
+        {
             "name": "heliovox_sounds_search_freesound",
             "description": "Search Freesound CC0 sounds (requires Freesound API Key configured in HelioVox Preferences).",
             "inputSchema": {
@@ -525,6 +545,8 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
         "heliovox_sounds_builtin" => send_req(client, "GET", "/api/sounds/builtin", None).await,
         "heliovox_sounds_browse_jp" => send_req(client, "POST", "/api/sounds/browse_jp", Some(args)).await,
         "heliovox_sounds_search_mixkit" => send_req(client, "POST", "/api/sounds/search_mixkit", Some(args)).await,
+        "heliovox_sounds_search_unminus" => send_req(client, "POST", "/api/sounds/search_unminus", Some(args)).await,
+        "heliovox_sounds_search_openverse" => send_req(client, "POST", "/api/sounds/search_openverse", Some(args)).await,
         "heliovox_sounds_search_freesound" => send_req(client, "POST", "/api/sounds/search_freesound", Some(args)).await,
         "heliovox_sounds_insert" => send_req(client, "POST", "/api/sounds/insert", Some(args)).await,
         "heliovox_ai_music_list" => send_req(client, "GET", "/api/ai_music/list", None).await,
@@ -574,7 +596,7 @@ async fn main() {
                         "resources": { "subscribe": false, "listChanged": false },
                         "prompts": { "listChanged": false }
                     },
-                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.2" },
+                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.3" },
                     "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, Lyria AI music generation, and 40 full-parity tools."
                 }
             })),

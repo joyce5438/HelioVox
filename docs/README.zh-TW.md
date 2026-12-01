@@ -5,9 +5,9 @@
 # HelioVox
 
 ### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
-**支援 Google Gemini 3.8 Flash TTS & Lyria AI 配樂 · 41 項全功能即時 MCP 協作 · Apple Liquid Glass 介面**
+**支援 Google Gemini 3.8 Flash TTS & Lyria AI 配樂 · 43 項全功能即時 MCP 協作 · Apple Liquid Glass 介面**
 
-[![Version](https://img.shields.io/badge/release-v1.4.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20聲線%20%C2%B7%20AI%20配樂-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-41%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -41,14 +41,14 @@
   - **全客製化工作區**：無邊框自由拖拉分割面板、**軌道自由上下拖曳排序**、點台詞／片段自動切換右側雙分頁檢視器、**60–120fps GPU 絲滑播放頭**與高精度置頂時間尺。
   - **一鍵母帶匯出（`Cmd+E`）**：自動輸出 **-16 LUFS** 廣播級 MP3/WAV、精準對齊 `.srt` 字幕與分軌 Stems，支援 100 步復原／重做與即時自動儲存。
 - **🎵 龐大免 API Key 免費音效與影視配樂庫**：支援 **★ 常用喜愛** 永久收藏、**64 款內建免版稅廣播音效／BGM**、**🇯🇵 日本 効果音ラボ（200+ 真實錄音免 Key）**、**🎬 Envato Mixkit 影視配樂與剪輯轉場音效（免 Key）** 與 Freesound CC0。
-- **🤖 41 項全功能即時 MCP 伺服器（`heliovox-mcp`）**：涵蓋專案、軌道、片段、聲線、免費音效搜尋、**Lyria AI 配樂生成**與母帶匯出，所有操作皆可由 AI 即時操控並同步畫面。
+- **🤖 43 項全功能即時 MCP 伺服器（`heliovox-mcp`）**：涵蓋專案、軌道、片段、聲線、免費音效搜尋、**Lyria AI 配樂生成**與母帶匯出，所有操作皆可由 AI 即時操控並同步畫面。
 - **🌍 原生 7 國介面語系**：支援 English（預設）、繁體中文、简体中文、日本語、한국어、Español、Français，連試唸例句、導演語氣範本與 AI 連接提示語皆隨語系自動適配。
 
 ---
 
 ## 快速安裝（macOS）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.4.2_aarch64.dmg`**（或 **`HelioVox-1.4.2-macOS-arm64.zip`**）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.4.3_aarch64.dmg`**（或 **`HelioVox-1.4.3-macOS-arm64.zip`**）。
 2. 將 **HelioVox.app** 拖入「應用程式」資料夾開啟。
 3. 開啟 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`，即可開始製作！
 

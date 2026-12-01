@@ -5,9 +5,9 @@
 # HelioVox
 
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
-**Powered by Google Gemini 3.8 Flash TTS & Lyria AI Music · 41-Tool Live MCP Server · Apple Liquid Glass UI**
+**Powered by Google Gemini 3.8 Flash TTS & Lyria AI Music · 43-Tool Live MCP Server · Apple Liquid Glass UI**
 
-[![Version](https://img.shields.io/badge/release-v1.4.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-41%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
@@ -57,7 +57,7 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **🎬 Envato Mixkit Stock Music & Video SFX**: Pro video-editing BGM tracks & transition SFX — **zero API key**.
 - **Freesound CC0**: Optional free API key expansion.
 
-### 🤖 100% AI-Operable via Built-in MCP Server (41 Live Tools)
+### 🤖 100% AI-Operable via Built-in MCP Server (43 Live Tools)
 - Ships with a native Rust **`heliovox-mcp`** binary bundled inside `HelioVox.app` (`Contents/MacOS/heliovox-mcp`).
 - **41 Full-Parity MCP Tools + 2 Resources + 2 Prompts**: Every project, track, clip, voice, free SFX search, **Lyria AI music generation**, preference, and export action can be driven by **Claude Desktop, Antigravity, Cursor, Windsurf, or Codex** with **real-time UI sync**.
 - Built-in **MCP Connection Center** in Preferences (`Cmd+,`): toggle server on/off, configure optional Bearer Token security, and one-click copy client JSON or a localized universal AI prompt.
@@ -69,7 +69,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox_1.4.2_aarch64.dmg`** (or **`HelioVox-1.4.2-macOS-arm64.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox_1.4.3_aarch64.dmg`** (or **`HelioVox-1.4.3-macOS-arm64.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

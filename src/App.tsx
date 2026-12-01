@@ -277,8 +277,8 @@ function HelioVoxInner({
   const [costEst, setCostEst] = useState<CostEstimate | null>(null);
   const [costOnlyMissing, setCostOnlyMissing] = useState<boolean>(true);
 
-  // Sound Library state (6 tabs: favorites | ai (Lyria) | builtin (64) | jplab (Japan no-key) | mixkit (Video BGM/SFX no-key) | freesound)
-  const [soundTab, setSoundTab] = useState<"favorites" | "ai" | "builtin" | "jplab" | "mixkit" | "online">("builtin");
+  // Sound Library state (8 tabs: favorites | ai | builtin | jplab | mixkit | unminus | openverse | online)
+  const [soundTab, setSoundTab] = useState<"favorites" | "ai" | "builtin" | "jplab" | "mixkit" | "unminus" | "openverse" | "online">("builtin");
   const [builtinSounds, setBuiltinSounds] = useState<SoundAsset[]>([]);
   const [builtinCategory, setBuiltinCategory] = useState<string>("all");
   const [builtinFilter, setBuiltinFilter] = useState<string>("");
@@ -288,6 +288,11 @@ function HelioVoxInner({
   const [mixkitKind, setMixkitKind] = useState<"music" | "sfx">("music");
   const [mixkitQuery, setMixkitQuery] = useState<string>("");
   const [mixkitSounds, setMixkitSounds] = useState<SoundAsset[]>([]);
+  const [unminusQuery, setUnminusQuery] = useState<string>("");
+  const [unminusSounds, setUnminusSounds] = useState<SoundAsset[]>([]);
+  const [openverseCategory, setOpenverseCategory] = useState<"all" | "music" | "sfx">("all");
+  const [openverseQuery, setOpenverseQuery] = useState<string>("piano");
+  const [openverseSounds, setOpenverseSounds] = useState<SoundAsset[]>([]);
   const [onlineSounds, setOnlineSounds] = useState<SoundAsset[]>([]);
   const [aiMusicList, setAiMusicList] = useState<SoundAsset[]>([]);
   const [aiPrompt, setAiPrompt] = useState<string>("");
@@ -1017,6 +1022,34 @@ function HelioVoxInner({
       setJpSounds(res);
       setSoundPage(1);
       if (res.length === 0) showToast("此分類找不到符合關鍵字的音效");
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const loadUnminusSounds = async (q: string) => {
+    setBusyMsg("Loading Unminus curated free BGM...");
+    try {
+      const res = await invoke<SoundAsset[]>("search_unminus_sounds", { query: q });
+      setUnminusSounds(res);
+      setSoundPage(1);
+      if (res.length === 0) showToast("No matching Unminus tracks found");
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const loadOpenverseSounds = async (q: string, cat: "all" | "music" | "sfx") => {
+    setBusyMsg("Searching Openverse official CC0/PDM audio API...");
+    try {
+      const res = await invoke<SoundAsset[]>("search_openverse_sounds", { query: q, category: cat });
+      setOpenverseSounds(res);
+      setSoundPage(1);
+      if (res.length === 0) showToast("No matching Openverse CC0 audio found");
     } catch (e) {
       showToast(String(e));
     } finally {
@@ -1853,7 +1886,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.4.2 (macOS Native · Apple Silicon / Universal)
+            Version 1.4.3 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -2201,7 +2234,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.2</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.3</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -3632,6 +3665,10 @@ function HelioVoxInner({
             ? jpSounds
             : soundTab === "mixkit"
             ? mixkitSounds
+            : soundTab === "unminus"
+            ? unminusSounds
+            : soundTab === "openverse"
+            ? openverseSounds
             : onlineSounds;
 
         const pageSize = 20;
@@ -3666,8 +3703,8 @@ function HelioVoxInner({
                 </div>
               </div>
 
-              {/* 6 Clean Human-Readable Source Tabs */}
-              <div className="segmented-control">
+              {/* 8 Clean Compact Source Tabs */}
+              <div className="segmented-control sound-source-tabs">
                 <button
                   className={`seg-btn ${soundTab === "favorites" ? "active" : ""}`}
                   onClick={() => {
@@ -3675,7 +3712,7 @@ function HelioVoxInner({
                     setSoundPage(1);
                   }}
                 >
-                  <Star size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                  <Star size={11} style={{ verticalAlign: "-1px", marginRight: 3 }} />
                   {t("sounds.tabFavorites")} ({favList.length})
                 </button>
                 <button
@@ -3686,7 +3723,7 @@ function HelioVoxInner({
                     void loadAiMusic();
                   }}
                 >
-                  <Sparkles size={11} style={{ verticalAlign: "-1px", marginRight: 4 }} />
+                  <Sparkles size={11} style={{ verticalAlign: "-1px", marginRight: 3 }} />
                   {t("sounds.tabAi")} ({aiMusicList.length})
                 </button>
                 <button
@@ -3721,6 +3758,30 @@ function HelioVoxInner({
                   }}
                 >
                   🎬 {t("sounds.tabMixkit")}
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "unminus" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("unminus");
+                    setSoundPage(1);
+                    if (unminusSounds.length === 0) {
+                      void loadUnminusSounds(unminusQuery);
+                    }
+                  }}
+                >
+                  🎧 {t("sounds.tabUnminus")}
+                </button>
+                <button
+                  className={`seg-btn ${soundTab === "openverse" ? "active" : ""}`}
+                  onClick={() => {
+                    setSoundTab("openverse");
+                    setSoundPage(1);
+                    if (openverseSounds.length === 0) {
+                      void loadOpenverseSounds(openverseQuery, openverseCategory);
+                    }
+                  }}
+                >
+                  🌐 {t("sounds.tabOpenverse")}
                 </button>
                 <button
                   className={`seg-btn ${soundTab === "online" ? "active" : ""}`}
@@ -3958,6 +4019,98 @@ function HelioVoxInner({
                         onClick={() => {
                           setMixkitQuery(kw);
                           void loadMixkitSounds(mixkitKind, kw);
+                        }}
+                      >
+                        {kw}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {soundTab === "unminus" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      className="text-input"
+                      value={unminusQuery}
+                      onChange={(e) => setUnminusQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void loadUnminusSounds(unminusQuery);
+                      }}
+                      placeholder={t("sounds.filterUnminus")}
+                    />
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => void loadUnminusSounds(unminusQuery)}
+                    >
+                      <Search size={13} /> {t("common.search")}
+                    </button>
+                  </div>
+                  <div className="tag-bar">
+                    {["", "electronic", "chill", "ambient", "piano", "cinematic", "lofi", "pop", "beats"].map((kw) => (
+                      <button
+                        key={kw || "all"}
+                        className={`tag-chip ${unminusQuery === kw ? "btn-active" : ""}`}
+                        onClick={() => {
+                          setUnminusQuery(kw);
+                          void loadUnminusSounds(kw);
+                        }}
+                      >
+                        {kw || t("sounds.unminusCurated")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {soundTab === "openverse" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <div className="segmented-control" style={{ maxWidth: 320 }}>
+                      {(["all", "music", "sfx"] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          className={`seg-btn ${openverseCategory === cat ? "active" : ""}`}
+                          onClick={() => {
+                            setOpenverseCategory(cat);
+                            void loadOpenverseSounds(openverseQuery, cat);
+                          }}
+                        >
+                          {cat === "all"
+                            ? t("sounds.ovAll")
+                            : cat === "music"
+                            ? t("sounds.ovMusic")
+                            : t("sounds.ovSfx")}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flex: 1, minWidth: 260 }}>
+                      <input
+                        className="text-input"
+                        value={openverseQuery}
+                        onChange={(e) => setOpenverseQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void loadOpenverseSounds(openverseQuery, openverseCategory);
+                        }}
+                        placeholder={t("sounds.filterOpenverse")}
+                      />
+                      <button
+                        className="btn btn-primary"
+                        onClick={() => void loadOpenverseSounds(openverseQuery, openverseCategory)}
+                      >
+                        <Search size={13} /> {t("common.search")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="tag-bar">
+                    {["piano", "ambient", "jazz", "whoosh", "rain", "cafe", "chime", "synth", "guitar", "applause"].map((kw) => (
+                      <button
+                        key={kw}
+                        className={`tag-chip ${openverseQuery === kw ? "btn-active" : ""}`}
+                        onClick={() => {
+                          setOpenverseQuery(kw);
+                          void loadOpenverseSounds(kw, openverseCategory);
                         }}
                       >
                         {kw}

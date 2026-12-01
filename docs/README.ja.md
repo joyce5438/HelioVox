@@ -5,9 +5,9 @@
 # HelioVox
 
 ### ネイティブ macOS マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
-**Google Gemini 3.8 Flash TTS & Lyria AI 音楽生成 · 41 ツール MCP サーバー · Apple Liquid Glass UI**
+**Google Gemini 3.8 Flash TTS & Lyria AI 音楽生成 · 43 ツール MCP サーバー · Apple Liquid Glass UI**
 
-[![Version](https://img.shields.io/badge/release-v1.4.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.4.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-41%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -29,11 +29,11 @@
 - **✨ Google Lyria AI BGM 生成 & ローカル音楽ライブラリ**：同じ `GEMINI_API_KEY` で **Lyria 3 Clip**（30秒・$0.04）および **Lyria 3.5**（フル楽曲・$0.08）からオリジナル BGM を生成。**目標秒数指定（3〜240秒、自動フェードアウト調整）**、ローカル保存、再生／停止切替、★ お気に入り、リネーム、削除に対応。
 - **🎚️ 本格 DAW 級タイムライン & 2D 音量エンベロープ**：クリップ上で**左右ドラッグ＝フェードイン／アウト、上下ドラッグ＝音量（0%–150%）**を直感操作。**ピッチ維持スピード調整（0.5x–2.0x）**、ボーダーレスなパネル幅調整、**トラック上下ドラッグ並べ替え**、自動切替 2 タブインスペクター、**60–120fps GPU 再生ヘッド**、**-16 LUFS** マスタリング＆`.srt` 字幕一括書き出しに対応。
 - **🎵 API キー不要の無料効果音・BGM ライブラリ**：内蔵 64 種、🇯🇵 **効果音ラボ（200+ 商用無料・キー不要）**、🎬 **Envato Mixkit（BGM & 効果音・キー不要）**、Freesound CC0 に対応。
-- **🤖 41 ツール内蔵 MCP サーバー（`heliovox-mcp`）**：Claude / Antigravity / Cursor / Codex から Lyria 音楽生成を含む全機能をリアルタイム操作可能。
+- **🤖 43 ツール内蔵 MCP サーバー（`heliovox-mcp`）**：Claude / Antigravity / Cursor / Codex から Lyria 音楽生成を含む全機能をリアルタイム操作可能。
 - **🌍 7 言語ネイティブ UI**：English / 繁體中文 / 简体中文 / 日本語 / 한국어 / Español / Français。
 
 ## クイックスタート（macOS）
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.4.2_aarch64.dmg`**（または `.zip`）をダウンロードして起動。
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.4.3_aarch64.dmg`**（または `.zip`）をダウンロードして起動。
 2. **環境設定（`Cmd+,`）→ AI エンジンとキー** に `GEMINI_API_KEY` を入力するだけですぐに使えます。
 
 ---
