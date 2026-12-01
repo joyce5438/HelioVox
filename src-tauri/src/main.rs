@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
-pub(crate) const APP_VERSION: &str = "1.4.3";
+pub(crate) const APP_VERSION: &str = "1.5.0";
 
 #[derive(Clone)]
 pub(crate) struct SharedState {
@@ -42,6 +42,24 @@ impl SharedState {
             if let Ok(s) = self.settings.lock() {
                 let _ = app.emit("settings-updated", s.clone());
             }
+        }
+    }
+
+    pub(crate) fn emit_playback(&self, action: &str, sec: Option<f64>) {
+        if let Some(app) = self.app_handle.lock().unwrap().as_ref() {
+            let _ = app.emit(
+                "playback-control",
+                serde_json::json!({ "action": action, "sec": sec }),
+            );
+        }
+    }
+
+    pub(crate) fn emit_ai_activity(&self, label: &str, target_id: Option<&str>) {
+        if let Some(app) = self.app_handle.lock().unwrap().as_ref() {
+            let _ = app.emit(
+                "ai-activity",
+                serde_json::json!({ "label": label, "target_id": target_id }),
+            );
         }
     }
 }
@@ -545,6 +563,59 @@ fn delete_ai_music(id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn trim_clip_silence(
+    state: State<'_, SharedState>,
+    clip_id: Option<String>,
+    threshold_db: Option<f64>,
+    pad_sec: Option<f64>,
+) -> Result<Project, String> {
+    let thresh = threshold_db.unwrap_or(-38.0);
+    let pad = pad_sec.unwrap_or(0.05);
+    let mut p = state.project.lock().unwrap();
+    let speaker_ids: std::collections::HashSet<String> = p
+        .tracks
+        .iter()
+        .filter(|t| t.kind == "speaker")
+        .map(|t| t.id.clone())
+        .collect();
+    for c in &mut p.clips {
+        let should_trim = match &clip_id {
+            Some(cid) => c.id == *cid,
+            None => speaker_ids.contains(&c.track_id),
+        };
+        if !should_trim {
+            continue;
+        }
+        if let Ok((ts, te)) = audio::detect_clip_silence_trim(&c.file_path, thresh, pad) {
+            c.trim_start_sec = ts;
+            c.trim_end_sec = te;
+        }
+    }
+    storage::save_project(&p)?;
+    Ok(p.clone())
+}
+
+#[tauri::command]
+fn auto_duck_bgm(
+    state: State<'_, SharedState>,
+    duck_gain: Option<f64>,
+    normal_gain: Option<f64>,
+    fade_sec: Option<f64>,
+    merge_gap_sec: Option<f64>,
+) -> Result<Project, String> {
+    let mut p = state.project.lock().unwrap();
+    audio::apply_auto_ducking(
+        &mut p,
+        duck_gain.unwrap_or(0.22),
+        normal_gain.unwrap_or(0.65),
+        fade_sec.unwrap_or(0.35),
+        merge_gap_sec.unwrap_or(0.9),
+    );
+    storage::save_project(&p)?;
+    Ok(p.clone())
+}
+
+#[tauri::command]
 fn export_master(state: State<'_, SharedState>, req: ExportRequest) -> Result<ExportResult, String> {
     let p = state.project.lock().unwrap();
     audio::export_project(&p, &req)
@@ -896,6 +967,8 @@ fn main() {
             generate_ai_music,
             rename_ai_music,
             delete_ai_music,
+            trim_clip_silence,
+            auto_duck_bgm,
             export_master,
         ])
         .run(tauri::generate_context!())

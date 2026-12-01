@@ -257,18 +257,37 @@ pub fn list_projects() -> Vec<ProjectSummary> {
             let pfile = entry.path().join("project.json");
             if let Ok(txt) = std::fs::read_to_string(&pfile) {
                 if let Ok(p) = serde_json::from_str::<Project>(&txt) {
+                    let updated_at = std::fs::metadata(&pfile)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0);
+                    let duration_sec = p
+                        .clips
+                        .iter()
+                        .map(|c| {
+                            let spd = if c.speed > 0.05 { c.speed } else { 1.0 };
+                            let eff = ((c.source_duration_sec - c.trim_start_sec - c.trim_end_sec)
+                                .max(0.0))
+                                / spd;
+                            c.start_sec + eff
+                        })
+                        .fold(0.0_f64, f64::max);
                     out.push(ProjectSummary {
                         id: p.id,
                         name: p.name,
                         project_dir: p.project_dir,
                         line_count: p.lines.len(),
                         clip_count: p.clips.len(),
+                        updated_at,
+                        duration_sec,
                     });
                 }
             }
         }
     }
-    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.name.cmp(&b.name)));
     out
 }
 

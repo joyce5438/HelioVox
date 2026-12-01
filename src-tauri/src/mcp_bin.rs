@@ -1,4 +1,4 @@
-#![recursion_limit = "256"]
+#![recursion_limit = "512"]
 
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
@@ -462,6 +462,93 @@ fn tool_definitions() -> Value {
                 "required": ["id"]
             }
         },
+        // --- Pro DAW Editing, Playback & Favorites (v1.5.0) ---
+        {
+            "name": "heliovox_timeline_auto_duck",
+            "description": "Automatically duck BGM clips during speaker dialogue (splitting BGM smoothly with fade ramps so music dips under voices and rises in intros/outros/pauses).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "duck_gain": { "type": "number", "description": "BGM gain during speech (0.05-1.0, default 0.22)" },
+                    "normal_gain": { "type": "number", "description": "BGM gain during non-speech (0.1-1.5, default 0.65)" },
+                    "fade_sec": { "type": "number", "description": "Smooth transition ramp in seconds (default 0.35)" },
+                    "merge_gap_sec": { "type": "number", "description": "Merge speech gaps shorter than this so BGM stays smoothly ducked (default 0.9)" }
+                }
+            }
+        },
+        {
+            "name": "heliovox_clip_trim_silence",
+            "description": "Trim leading and trailing silence INSIDE individual clip audio files (never modifies inter-clip gaps or clip start_sec). Pass clip_id for one clip, or omit clip_id to trim all speaker clips.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "clip_id": { "type": "string", "description": "Optional specific clip ID; omit to trim all speaker clips individually" },
+                    "threshold_db": { "type": "number", "description": "Silence threshold in dBFS (default -38)" },
+                    "pad_sec": { "type": "number", "description": "Natural breathing pad kept around speech edges (default 0.05s)" }
+                }
+            }
+        },
+        {
+            "name": "heliovox_playback_control",
+            "description": "Control live audio playback and playhead position inside the running HelioVox Studio window.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["play", "pause", "stop", "seek"] },
+                    "sec": { "type": "number", "description": "Optional playhead time in seconds to seek to before playing/pausing" }
+                },
+                "required": ["action"]
+            }
+        },
+        {
+            "name": "heliovox_track_reorder",
+            "description": "Reorder timeline tracks vertically by supplying full track_ids array or moving track_id to to_index.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "track_ids": { "type": "array", "items": { "type": "string" } },
+                    "track_id": { "type": "string" },
+                    "to_index": { "type": "integer" }
+                }
+            }
+        },
+        {
+            "name": "heliovox_line_reorder",
+            "description": "Reorder script lines by supplying full line_ids array or moving line_id to to_index.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "line_ids": { "type": "array", "items": { "type": "string" } },
+                    "line_id": { "type": "string" },
+                    "to_index": { "type": "integer" }
+                }
+            }
+        },
+        {
+            "name": "heliovox_clip_duplicate",
+            "description": "Duplicate an existing timeline clip (e.g. reuse a transition SFX or BGM bed at another timestamp or track).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "clip_id": { "type": "string" },
+                    "target_track_id": { "type": "string" },
+                    "start_sec": { "type": "number" }
+                },
+                "required": ["clip_id"]
+            }
+        },
+        {
+            "name": "heliovox_sounds_favorites",
+            "description": "List, add, or remove sounds in the user's starred Favorites sound library.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["list", "add", "remove"] },
+                    "asset": { "type": "object", "description": "Required when action='add'" },
+                    "asset_id": { "type": "string", "description": "Required when action='remove'" }
+                }
+            }
+        },
         // --- Export & Updates ---
         {
             "name": "heliovox_export_master",
@@ -553,6 +640,13 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
         "heliovox_ai_music_generate" => send_req(client, "POST", "/api/ai_music/generate", Some(args)).await,
         "heliovox_ai_music_rename" => send_req(client, "POST", "/api/ai_music/rename", Some(args)).await,
         "heliovox_ai_music_delete" => send_req(client, "POST", "/api/ai_music/delete", Some(args)).await,
+        "heliovox_timeline_auto_duck" => send_req(client, "POST", "/api/timeline/auto_duck", Some(args)).await,
+        "heliovox_clip_trim_silence" => send_req(client, "POST", "/api/clip/trim_silence", Some(args)).await,
+        "heliovox_playback_control" => send_req(client, "POST", "/api/playback/control", Some(args)).await,
+        "heliovox_track_reorder" => send_req(client, "POST", "/api/track/reorder", Some(args)).await,
+        "heliovox_line_reorder" => send_req(client, "POST", "/api/line/reorder", Some(args)).await,
+        "heliovox_clip_duplicate" => send_req(client, "POST", "/api/clip/duplicate", Some(args)).await,
+        "heliovox_sounds_favorites" => send_req(client, "POST", "/api/sounds/favorites", Some(args)).await,
         "heliovox_export_master" => {
             let body = json!({
                 "output_path": args.get("output_path").and_then(|v| v.as_str()).unwrap_or("/tmp/heliovox_master.mp3"),
@@ -596,7 +690,7 @@ async fn main() {
                         "resources": { "subscribe": false, "listChanged": false },
                         "prompts": { "listChanged": false }
                     },
-                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.3" },
+                    "serverInfo": { "name": "heliovox-mcp", "version": "1.5.0" },
                     "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, Lyria AI music generation, and 40 full-parity tools."
                 }
             })),

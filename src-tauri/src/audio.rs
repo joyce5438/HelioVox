@@ -92,6 +92,262 @@ pub fn probe_and_prepare_audio(input: &str, dest_wav: &str) -> Result<(f64, Vec<
     analyze_wav(dest_wav, 64)
 }
 
+/// Detect leading and trailing silence inside a SINGLE audio clip's WAV file.
+/// Never touches inter-clip gaps or start_sec — only returns (trim_start_sec, trim_end_sec)
+/// for that individual clip, keeping a natural pad around speech edges.
+pub fn detect_clip_silence_trim(
+    wav_path: &str,
+    threshold_db: f64,
+    pad_sec: f64,
+) -> Result<(f64, f64), String> {
+    let mut reader = hound::WavReader::open(wav_path).map_err(|e| format!("wav open error: {e}"))?;
+    let spec = reader.spec();
+    let sample_rate = spec.sample_rate as usize;
+    let channels = (spec.channels as usize).max(1);
+    if sample_rate == 0 {
+        return Ok((0.0, 0.0));
+    }
+
+    let mono: Vec<f32> = match spec.sample_format {
+        hound::SampleFormat::Int => {
+            let max_val = (1_i64 << (spec.bits_per_sample - 1)) as f32;
+            let raw: Vec<f32> = reader
+                .samples::<i32>()
+                .filter_map(Result::ok)
+                .map(|s| s as f32 / max_val)
+                .collect();
+            if channels == 1 {
+                raw
+            } else {
+                raw.chunks(channels)
+                    .map(|ch| ch.iter().map(|v| v.abs()).fold(0.0_f32, f32::max))
+                    .collect()
+            }
+        }
+        hound::SampleFormat::Float => {
+            let raw: Vec<f32> = reader.samples::<f32>().filter_map(Result::ok).collect();
+            if channels == 1 {
+                raw
+            } else {
+                raw.chunks(channels)
+                    .map(|ch| ch.iter().map(|v| v.abs()).fold(0.0_f32, f32::max))
+                    .collect()
+            }
+        }
+    };
+
+    let total_frames = mono.len();
+    let duration = total_frames as f64 / sample_rate as f64;
+    if duration < 0.25 {
+        return Ok((0.0, 0.0));
+    }
+
+    // 10ms RMS analysis windows
+    let win = (sample_rate / 100).max(1);
+    let thresh_lin = 10.0_f64.powf(threshold_db.clamp(-65.0, -15.0) / 20.0) as f32;
+    let num_windows = (total_frames + win - 1) / win;
+
+    let mut first_active: Option<usize> = None;
+    let mut last_active: Option<usize> = None;
+    for w in 0..num_windows {
+        let s = w * win;
+        let e = ((w + 1) * win).min(total_frames);
+        let sum_sq: f32 = mono[s..e].iter().map(|&x| x * x).sum();
+        let rms = (sum_sq / (e - s).max(1) as f32).sqrt();
+        if rms >= thresh_lin {
+            if first_active.is_none() {
+                first_active = Some(w);
+            }
+            last_active = Some(w);
+        }
+    }
+
+    let (Some(fa), Some(la)) = (first_active, last_active) else {
+        return Ok((0.0, 0.0));
+    };
+
+    let pad = pad_sec.clamp(0.01, 0.35);
+    let speech_start = fa as f64 * 0.01;
+    let speech_end = ((la + 1) as f64 * 0.01).min(duration);
+
+    let mut trim_start = (speech_start - pad).max(0.0);
+    let mut trim_end = (duration - speech_end - pad).max(0.0);
+
+    // Ensure at least 0.2s remains
+    if duration - trim_start - trim_end < 0.2 {
+        trim_start = 0.0;
+        trim_end = 0.0;
+    }
+
+    Ok((
+        (trim_start * 100.0).round() / 100.0,
+        (trim_end * 100.0).round() / 100.0,
+    ))
+}
+
+/// Smart Auto-Ducking: splits BGM clips around merged speaker dialogue intervals so BGM
+/// smoothly dips to `duck_gain` during speech and rises back to `normal_gain` in intros/outros/breaks.
+pub fn apply_auto_ducking(
+    project: &mut Project,
+    duck_gain: f64,
+    normal_gain: f64,
+    fade_sec: f64,
+    merge_gap_sec: f64,
+) -> usize {
+    let speaker_track_ids: std::collections::HashSet<&str> = project
+        .tracks
+        .iter()
+        .filter(|t| t.kind == "speaker" && !t.muted)
+        .map(|t| t.id.as_str())
+        .collect();
+    let bgm_track_ids: std::collections::HashSet<String> = project
+        .tracks
+        .iter()
+        .filter(|t| t.kind == "bgm")
+        .map(|t| t.id.clone())
+        .collect();
+    let track_speed: HashMap<&str, f64> = project
+        .tracks
+        .iter()
+        .map(|t| (t.id.as_str(), t.speed.clamp(0.5, 2.0)))
+        .collect();
+
+    // 1. Collect all speaker clip timeline intervals
+    let mut speech: Vec<(f64, f64)> = Vec::new();
+    for c in &project.clips {
+        if !speaker_track_ids.contains(c.track_id.as_str()) {
+            continue;
+        }
+        let spd = (c.speed.clamp(0.5, 2.0) * track_speed.get(c.track_id.as_str()).copied().unwrap_or(1.0))
+            .clamp(0.5, 2.0);
+        let raw_dur = (c.source_duration_sec - c.trim_start_sec - c.trim_end_sec).max(0.05);
+        let dur = raw_dur / spd;
+        speech.push((c.start_sec.max(0.0), c.start_sec.max(0.0) + dur));
+    }
+    if speech.is_empty() || bgm_track_ids.is_empty() {
+        return 0;
+    }
+    speech.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+
+    // 2. Merge nearby speech intervals (so BGM doesn't pump between rapid back-and-forth lines)
+    let gap = merge_gap_sec.clamp(0.1, 5.0);
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for (s, e) in speech {
+        if let Some(last) = merged.last_mut() {
+            if s <= last.1 + gap {
+                last.1 = last.1.max(e);
+                continue;
+            }
+        }
+        merged.push((s, e));
+    }
+
+    let duck = duck_gain.clamp(0.05, 1.0);
+    let norm = normal_gain.clamp(0.1, 1.5);
+    let xfade = fade_sec.clamp(0.1, 1.5);
+
+    let mut new_clips: Vec<TimelineClip> = Vec::with_capacity(project.clips.len() + 8);
+    let mut ducked_segments = 0_usize;
+
+    for c in &project.clips {
+        if !bgm_track_ids.contains(&c.track_id) {
+            new_clips.push(c.clone());
+            continue;
+        }
+        let spd = (c.speed.clamp(0.5, 2.0) * track_speed.get(c.track_id.as_str()).copied().unwrap_or(1.0))
+            .clamp(0.5, 2.0);
+        let raw_dur = (c.source_duration_sec - c.trim_start_sec - c.trim_end_sec).max(0.05);
+        let clip_start = c.start_sec.max(0.0);
+        let clip_end = clip_start + raw_dur / spd;
+
+        // Gather split points strictly inside [clip_start + 0.25, clip_end - 0.25]
+        let mut pts: Vec<f64> = vec![clip_start, clip_end];
+        for &(ms, me) in &merged {
+            if ms > clip_start + 0.25 && ms < clip_end - 0.25 {
+                pts.push(ms);
+            }
+            if me > clip_start + 0.25 && me < clip_end - 0.25 {
+                pts.push(me);
+            }
+        }
+        pts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        pts.dedup_by(|a, b| (*a - *b).abs() < 0.15);
+
+        if pts.len() == 2 {
+            // Entire BGM clip is either inside speech or outside speech
+            let mid = (clip_start + clip_end) * 0.5;
+            let in_speech = merged.iter().any(|&(ms, me)| mid >= ms && mid <= me);
+            let mut updated = c.clone();
+            updated.gain = if in_speech { duck } else { norm };
+            if in_speech {
+                ducked_segments += 1;
+            }
+            new_clips.push(updated);
+            continue;
+        }
+
+        // Split into smooth crossfaded sub-clips
+        for idx in 0..(pts.len() - 1) {
+            let seg_s = pts[idx];
+            let seg_e = pts[idx + 1];
+            let seg_dur = seg_e - seg_s;
+            if seg_dur < 0.12 {
+                continue;
+            }
+            let mid = (seg_s + seg_e) * 0.5;
+            let in_speech = merged.iter().any(|&(ms, me)| mid >= ms && mid <= me);
+            let offset_src = (seg_s - clip_start) * spd;
+            let seg_src_dur = seg_dur * spd;
+            let new_trim_start = (c.trim_start_sec + offset_src).clamp(0.0, c.source_duration_sec - 0.05);
+            let new_trim_end = (c.source_duration_sec - new_trim_start - seg_src_dur).max(0.0);
+
+            // Slice peaks proportionally
+            let p_len = c.peaks.len().max(8);
+            let p0 = ((new_trim_start / c.source_duration_sec.max(0.1)) * p_len as f64).floor() as usize;
+            let p1 = (((c.source_duration_sec - new_trim_end) / c.source_duration_sec.max(0.1)) * p_len as f64).ceil() as usize;
+            let sub_peaks = if p1 > p0 && p1 <= c.peaks.len() {
+                c.peaks[p0..p1].to_vec()
+            } else {
+                c.peaks.clone()
+            };
+
+            let is_first = idx == 0;
+            let is_last = idx + 2 == pts.len();
+            let fi = if is_first { c.fade_in_sec } else { xfade.min(seg_dur * 0.4) };
+            let fo = if is_last { c.fade_out_sec } else { xfade.min(seg_dur * 0.4) };
+
+            let seg_clip = TimelineClip {
+                id: if is_first {
+                    c.id.clone()
+                } else {
+                    format!("clip-duck-{}", &uuid::Uuid::new_v4().to_string()[..8])
+                },
+                track_id: c.track_id.clone(),
+                line_id: None,
+                label: c.label.clone(),
+                display_text: c.display_text.clone(),
+                file_path: c.file_path.clone(),
+                start_sec: (seg_s * 100.0).round() / 100.0,
+                source_duration_sec: c.source_duration_sec,
+                trim_start_sec: (new_trim_start * 100.0).round() / 100.0,
+                trim_end_sec: (new_trim_end * 100.0).round() / 100.0,
+                gain: if in_speech { duck } else { norm },
+                speed: c.speed,
+                fade_in_sec: (fi * 100.0).round() / 100.0,
+                fade_out_sec: (fo * 100.0).round() / 100.0,
+                peaks: sub_peaks,
+            };
+            if in_speech {
+                ducked_segments += 1;
+            }
+            new_clips.push(seg_clip);
+        }
+    }
+
+    project.clips = new_clips;
+    ducked_segments
+}
+
 fn format_srt_time(sec: f64) -> String {
     let ms_total = (sec.max(0.0) * 1000.0).round() as u64;
     let hours = ms_total / 3_600_000;

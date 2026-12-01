@@ -255,6 +255,55 @@ struct McpAiMusicDeleteReq {
     id: String,
 }
 
+#[derive(Deserialize)]
+struct McpAutoDuckReq {
+    duck_gain: Option<f64>,
+    normal_gain: Option<f64>,
+    fade_sec: Option<f64>,
+    merge_gap_sec: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct McpTrimSilenceReq {
+    clip_id: Option<String>,
+    threshold_db: Option<f64>,
+    pad_sec: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct McpPlaybackReq {
+    action: String, // "play" | "pause" | "stop" | "seek"
+    sec: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct McpTrackReorderReq {
+    track_ids: Option<Vec<String>>,
+    track_id: Option<String>,
+    to_index: Option<usize>,
+}
+
+#[derive(Deserialize)]
+struct McpLineReorderReq {
+    line_ids: Option<Vec<String>>,
+    line_id: Option<String>,
+    to_index: Option<usize>,
+}
+
+#[derive(Deserialize)]
+struct McpClipDuplicateReq {
+    clip_id: String,
+    target_track_id: Option<String>,
+    start_sec: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct McpFavoritesReq {
+    action: Option<String>, // "list" | "add" | "remove"
+    asset: Option<SoundAsset>,
+    asset_id: Option<String>,
+}
+
 fn capabilities_payload() -> Value {
     json!({
         "app": "HelioVox",
@@ -1078,6 +1127,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 let _ = storage::save_project(&p);
                 drop(p);
                 st.emit_project();
+                st.emit_ai_activity(&format!("Inserted Sound · {}", clip.label), Some(&clip.id));
                 (StatusCode::OK, Json(json!({"ok": true, "clip": clip})))
             }),
         )
@@ -1142,6 +1192,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                             let _ = storage::save_project(&p);
                             drop(p);
                             st.emit_project();
+                            st.emit_ai_activity(&format!("Generated Lyria BGM · {}", asset.name), Some(&clip.id));
                             inserted_clip = Some(clip);
                         }
                     }
@@ -1171,6 +1222,204 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     Ok(()) => (StatusCode::OK, Json(json!({"ok": true}))),
                     Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
                 }
+            }),
+        )
+        // --- v1.5.0 Pro DAW & Playback Controls ---
+        .route(
+            "/api/timeline/auto_duck",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpAutoDuckReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let mut p = st.project.lock().unwrap();
+                let count = audio::apply_auto_ducking(
+                    &mut p,
+                    req.duck_gain.unwrap_or(0.22),
+                    req.normal_gain.unwrap_or(0.65),
+                    req.fade_sec.unwrap_or(0.35),
+                    req.merge_gap_sec.unwrap_or(0.9),
+                );
+                let _ = storage::save_project(&p);
+                let out = p.clone();
+                drop(p);
+                st.emit_project();
+                st.emit_ai_activity(&format!("Auto-Ducked BGM ({count} segments)"), None);
+                (StatusCode::OK, Json(json!({"ok": true, "ducked_segments": count, "project": out})))
+            }),
+        )
+        .route(
+            "/api/clip/trim_silence",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpTrimSilenceReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let thresh = req.threshold_db.unwrap_or(-38.0);
+                let pad = req.pad_sec.unwrap_or(0.05);
+                let mut p = st.project.lock().unwrap();
+                let speaker_ids: std::collections::HashSet<String> = p
+                    .tracks
+                    .iter()
+                    .filter(|t| t.kind == "speaker")
+                    .map(|t| t.id.clone())
+                    .collect();
+                let mut trimmed = 0_usize;
+                for c in &mut p.clips {
+                    let should_trim = match &req.clip_id {
+                        Some(cid) => c.id == *cid,
+                        None => speaker_ids.contains(&c.track_id),
+                    };
+                    if !should_trim {
+                        continue;
+                    }
+                    if let Ok((ts, te)) = audio::detect_clip_silence_trim(&c.file_path, thresh, pad) {
+                        c.trim_start_sec = ts;
+                        c.trim_end_sec = te;
+                        trimmed += 1;
+                    }
+                }
+                let _ = storage::save_project(&p);
+                let out = p.clone();
+                drop(p);
+                st.emit_project();
+                st.emit_ai_activity(&format!("Trimmed Silence ({trimmed} clips)"), req.clip_id.as_deref());
+                (StatusCode::OK, Json(json!({"ok": true, "trimmed_clips": trimmed, "project": out})))
+            }),
+        )
+        .route(
+            "/api/playback/control",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpPlaybackReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                st.emit_playback(&req.action, req.sec);
+                st.emit_ai_activity(&format!("Playback · {}", req.action), None);
+                (StatusCode::OK, Json(json!({"ok": true, "action": req.action, "sec": req.sec})))
+            }),
+        )
+        .route(
+            "/api/track/reorder",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpTrackReorderReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let mut p = st.project.lock().unwrap();
+                if let Some(ids) = req.track_ids {
+                    let mut reordered = Vec::with_capacity(p.tracks.len());
+                    for id in &ids {
+                        if let Some(tr) = p.tracks.iter().find(|t| &t.id == id) {
+                            reordered.push(tr.clone());
+                        }
+                    }
+                    for tr in &p.tracks {
+                        if !reordered.iter().any(|x| x.id == tr.id) {
+                            reordered.push(tr.clone());
+                        }
+                    }
+                    p.tracks = reordered;
+                } else if let (Some(tid), Some(to_idx)) = (req.track_id, req.to_index) {
+                    if let Some(from) = p.tracks.iter().position(|t| t.id == tid) {
+                        let item = p.tracks.remove(from);
+                        let target = to_idx.min(p.tracks.len());
+                        p.tracks.insert(target, item);
+                    }
+                }
+                let _ = storage::save_project(&p);
+                let out = p.clone();
+                drop(p);
+                st.emit_project();
+                st.emit_ai_activity("Reordered Tracks", None);
+                (StatusCode::OK, Json(json!({"ok": true, "tracks": out.tracks})))
+            }),
+        )
+        .route(
+            "/api/line/reorder",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpLineReorderReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let mut p = st.project.lock().unwrap();
+                if let Some(ids) = req.line_ids {
+                    let mut reordered = Vec::with_capacity(p.lines.len());
+                    for id in &ids {
+                        if let Some(ln) = p.lines.iter().find(|l| &l.id == id) {
+                            reordered.push(ln.clone());
+                        }
+                    }
+                    for ln in &p.lines {
+                        if !reordered.iter().any(|x| x.id == ln.id) {
+                            reordered.push(ln.clone());
+                        }
+                    }
+                    p.lines = reordered;
+                } else if let (Some(lid), Some(to_idx)) = (req.line_id, req.to_index) {
+                    if let Some(from) = p.lines.iter().position(|l| l.id == lid) {
+                        let item = p.lines.remove(from);
+                        let target = to_idx.min(p.lines.len());
+                        p.lines.insert(target, item);
+                    }
+                }
+                let _ = storage::save_project(&p);
+                let out = p.clone();
+                drop(p);
+                st.emit_project();
+                st.emit_ai_activity("Reordered Script Lines", None);
+                (StatusCode::OK, Json(json!({"ok": true, "lines": out.lines})))
+            }),
+        )
+        .route(
+            "/api/clip/duplicate",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpClipDuplicateReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let mut p = st.project.lock().unwrap();
+                let Some(orig) = p.clips.iter().find(|c| c.id == req.clip_id).cloned() else {
+                    return (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": "Clip not found"})));
+                };
+                let eff_dur = ((orig.source_duration_sec - orig.trim_start_sec - orig.trim_end_sec).max(0.05))
+                    / orig.speed.clamp(0.5, 2.0);
+                let mut dup = orig.clone();
+                dup.id = format!("clip-dup-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+                dup.line_id = None;
+                if let Some(tid) = req.target_track_id.filter(|s| !s.trim().is_empty()) {
+                    dup.track_id = tid;
+                }
+                dup.start_sec = req.start_sec.unwrap_or(orig.start_sec + eff_dur + 0.1).max(0.0);
+                p.clips.push(dup.clone());
+                let _ = storage::save_project(&p);
+                drop(p);
+                st.emit_project();
+                st.emit_ai_activity(&format!("Duplicated Clip · {}", dup.label), Some(&dup.id));
+                (StatusCode::OK, Json(json!({"ok": true, "clip": dup})))
+            }),
+        )
+        .route(
+            "/api/sounds/favorites",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpFavoritesReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let action = req.action.as_deref().unwrap_or("list");
+                let mut s = st.settings.lock().unwrap();
+                match action {
+                    "add" => {
+                        if let Some(asset) = req.asset {
+                            if !s.favorite_sounds.iter().any(|x| x.id == asset.id) {
+                                s.favorite_sounds.insert(0, asset);
+                                let _ = storage::save_settings(&s);
+                            }
+                        }
+                    }
+                    "remove" => {
+                        if let Some(id) = req.asset_id {
+                            s.favorite_sounds.retain(|x| x.id != id);
+                            let _ = storage::save_settings(&s);
+                        }
+                    }
+                    _ => {}
+                }
+                let list = s.favorite_sounds.clone();
+                (StatusCode::OK, Json(json!({"ok": true, "favorites": list})))
             }),
         )
         // --- Export & Updates ---

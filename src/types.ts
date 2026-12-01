@@ -27,6 +27,8 @@ export interface ProjectSummary {
   project_dir: string;
   line_count: number;
   clip_count: number;
+  updated_at?: number;
+  duration_sec?: number;
 }
 
 export interface SoundAsset {

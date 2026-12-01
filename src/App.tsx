@@ -4,7 +4,10 @@ import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
+  ArrowUpDown,
   Check,
+  ChevronDown,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -14,9 +17,12 @@ import {
   Globe,
   GripVertical,
   Layers,
+  LayoutGrid,
+  List,
   Mic,
   Moon,
   Music,
+  PanelRight,
   Pause,
   Pencil,
   Play,
@@ -221,10 +227,137 @@ function HelioVoxInner({
   const [undoStack, setUndoStack] = useState<Project[]>([]);
   const [redoStack, setRedoStack] = useState<Project[]>([]);
 
-  // 2-Tab Right Inspector + Invisible Edge-Drag Panel Sizes
+  // 2-Tab Right Inspector + Collapsible State + Invisible Edge-Drag Panel Sizes
   const [inspectorTab, setInspectorTab] = useState<"director" | "clip">("director");
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [inspectorWidth, setInspectorWidth] = useState<number>(370);
   const [timelineHeight, setTimelineHeight] = useState<number>(305);
+
+  // Apple-style popover menus & v1.5.0 signature polish states
+  const [hubViewMode, setHubViewMode] = useState<"grid" | "list">(() => {
+    try {
+      return localStorage.getItem("heliovox_hub_view") === "list" ? "list" : "grid";
+    } catch {
+      return "grid";
+    }
+  });
+  const [hubSortBy, setHubSortBy] = useState<"newest" | "oldest" | "name_asc" | "name_desc">(() => {
+    try {
+      const saved = localStorage.getItem("heliovox_hub_sort");
+      if (saved === "oldest" || saved === "name_asc" || saved === "name_desc") return saved;
+    } catch {
+      // ignore
+    }
+    return "newest";
+  });
+  const [addTrackMenuOpen, setAddTrackMenuOpen] = useState<boolean>(false);
+  const [smartEditMenuOpen, setSmartEditMenuOpen] = useState<boolean>(false);
+  const [aiCoPilotBanner, setAiCoPilotBanner] = useState<string | null>(null);
+  const [aiGlowingId, setAiGlowingId] = useState<string | null>(null);
+  const [activeSpeakingLineId, setActiveSpeakingLineId] = useState<string | null>(null);
+  const activeSpeakingLineRef = useRef<string | null>(null);
+  const isPlayingRef = useRef<boolean>(false);
+  const autoFollowRef = useRef<boolean>(true);
+  const programmaticScrollAtRef = useRef<number>(0);
+  const lastScrollLeftRef = useRef<number>(0);
+  const prevZoomRef = useRef<number | null>(null);
+  const aiBannerTimerRef = useRef<number | null>(null);
+  const aiGlowTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  // Native non-passive wheel + WebKit gesture listeners for silky macOS Trackpad pinch-to-zoom & Option+Wheel zoom
+  useEffect(() => {
+    const el = lanesScrollRef.current;
+    if (!el || viewMode !== "studio" || !project) return;
+
+    let gestureActive = false;
+    let gestureBasePx = pxPerSecRef.current;
+    let gestureAnchorSec = 0;
+    let gestureCursorX = 0;
+
+    const applyZoom = (nextPx: number, anchorSec: number, cursorX: number) => {
+      const clamped = Math.max(24, Math.min(160, Math.round(nextPx * 100) / 100));
+      if (Math.abs(clamped - pxPerSecRef.current) < 0.02) return;
+      pxPerSecRef.current = clamped;
+      setPxPerSec(clamped);
+      const nextScrollLeft = Math.max(0, anchorSec * clamped - cursorX);
+      programmaticScrollAtRef.current = performance.now();
+      requestAnimationFrame(() => {
+        if (lanesScrollRef.current) {
+          lanesScrollRef.current.scrollLeft = nextScrollLeft;
+          lastScrollLeftRef.current = nextScrollLeft;
+        }
+      });
+    };
+
+    const onGestureStart = (ev: Event) => {
+      const e = ev as unknown as { preventDefault: () => void; clientX?: number; scale?: number };
+      e.preventDefault();
+      gestureActive = true;
+      gestureBasePx = pxPerSecRef.current;
+      const rect = el.getBoundingClientRect();
+      gestureCursorX = typeof e.clientX === "number" ? e.clientX - rect.left : rect.width * 0.5;
+      gestureAnchorSec = (el.scrollLeft + gestureCursorX) / gestureBasePx;
+    };
+
+    const onGestureChange = (ev: Event) => {
+      const e = ev as unknown as { preventDefault: () => void; scale?: number };
+      e.preventDefault();
+      if (!gestureActive || typeof e.scale !== "number") return;
+      // 1:1 natural finger tracking with gentle damping (pow 0.75) so zoom feels controlled like Logic Pro
+      const dampedScale = Math.pow(Math.max(0.2, e.scale), 0.75);
+      applyZoom(gestureBasePx * dampedScale, gestureAnchorSec, gestureCursorX);
+    };
+
+    const onGestureEnd = () => {
+      gestureActive = false;
+    };
+
+    const onNativeWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.altKey) {
+        e.preventDefault();
+        if (gestureActive && e.ctrlKey) return; // avoid double-scaling if WebKit emits both gesture & ctrl+wheel
+        const rect = el.getBoundingClientRect();
+        const cursorX = e.clientX - rect.left;
+        const curPx = pxPerSecRef.current;
+        const anchorSec = (el.scrollLeft + cursorX) / curPx;
+        // Proportional exponential curve: gentle for trackpad pinch, smooth for Option+Wheel
+        const sensitivity = e.ctrlKey ? 0.0045 : 0.0025;
+        const clampedDelta = Math.max(-28, Math.min(28, e.deltaY));
+        const factor = Math.exp(-clampedDelta * sensitivity);
+        applyZoom(curPx * factor, anchorSec, cursorX);
+      } else if (
+        isPlayingRef.current &&
+        (Math.abs(e.deltaX) > 1.5 || (e.shiftKey && Math.abs(e.deltaY) > 1.5))
+      ) {
+        autoFollowRef.current = false;
+      }
+    };
+
+    el.addEventListener("gesturestart", onGestureStart, { passive: false } as AddEventListenerOptions);
+    el.addEventListener("gesturechange", onGestureChange, { passive: false } as AddEventListenerOptions);
+    el.addEventListener("gestureend", onGestureEnd);
+    el.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener("gesturestart", onGestureStart);
+      el.removeEventListener("gesturechange", onGestureChange);
+      el.removeEventListener("gestureend", onGestureEnd);
+      el.removeEventListener("wheel", onNativeWheel);
+    };
+  }, [viewMode, project?.id]);
+
+  useEffect(() => {
+    if (!addTrackMenuOpen && !smartEditMenuOpen) return;
+    const close = () => {
+      setAddTrackMenuOpen(false);
+      setSmartEditMenuOpen(false);
+    };
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [addTrackMenuOpen, smartEditMenuOpen]);
 
   // Clip Clipboard & Custom Liquid Glass Context Menu (replaces WebKit default Reload)
   const [clipboardClip, setClipboardClip] = useState<TimelineClip | null>(null);
@@ -530,6 +663,8 @@ function HelioVoxInner({
     }
     audioPoolRef.current = [];
     triggeredClipsRef.current.clear();
+    activeSpeakingLineRef.current = null;
+    setActiveSpeakingLineId(null);
     setPlayheadSec(playheadSecRef.current);
   }, []);
 
@@ -687,6 +822,7 @@ function HelioVoxInner({
     const anySolo = project.tracks.some((t) => t.solo);
     const trackMap = new Map(project.tracks.map((t) => [t.id, t]));
 
+    autoFollowRef.current = true;
     const tick = () => {
       const elapsed = (performance.now() - playStartWallRef.current) / 1000;
       const cur = playStartSecRef.current + elapsed;
@@ -700,13 +836,17 @@ function HelioVoxInner({
       if (timecodeElRef.current) {
         timecodeElRef.current.textContent = formatTimecode(cur);
       }
-      if (lanesScrollRef.current) {
+      if (autoFollowRef.current && lanesScrollRef.current) {
         const sc = lanesScrollRef.current;
-        if (xPx > sc.scrollLeft + sc.clientWidth * 0.85) {
-          sc.scrollLeft = xPx - sc.clientWidth * 0.25;
+        if (xPx > sc.scrollLeft + sc.clientWidth * 0.82) {
+          programmaticScrollAtRef.current = performance.now();
+          const targetLeft = Math.max(0, xPx - sc.clientWidth * 0.22);
+          sc.scrollLeft = targetLeft;
+          lastScrollLeftRef.current = targetLeft;
         }
       }
 
+      let speakingNow: string | null = null;
       for (const clip of project.clips) {
         const track = trackMap.get(clip.track_id);
         if (!track || track.muted || (anySolo && !track.solo)) continue;
@@ -714,6 +854,9 @@ function HelioVoxInner({
         const effDur = getClipEffDur(clip, track);
         const clipEnd = clip.start_sec + effDur;
         if (cur >= clip.start_sec && cur < clipEnd) {
+          if (clip.line_id && track.kind === "speaker") {
+            speakingNow = clip.line_id;
+          }
           if (!triggeredClipsRef.current.has(clip.id)) {
             triggeredClipsRef.current.add(clip.id);
             const audio = new Audio(convertFileSrc(clip.file_path));
@@ -729,6 +872,16 @@ function HelioVoxInner({
               audio.pause();
             }, stopDelayMs);
           }
+        }
+      }
+
+      // Live Teleprompter sync: only re-render when the active spoken line actually changes
+      if (speakingNow !== activeSpeakingLineRef.current) {
+        activeSpeakingLineRef.current = speakingNow;
+        setActiveSpeakingLineId(speakingNow);
+        if (speakingNow) {
+          const el = document.querySelector(`[data-line-id="${speakingNow}"]`);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       }
 
@@ -750,6 +903,94 @@ function HelioVoxInner({
     setSettings(next);
     await invoke("update_settings", { settings: next });
   }, [settings]);
+
+  // Listen to MCP live playback control events (heliovox_playback_control)
+  useEffect(() => {
+    const unlistenPlay = listen<{ action: string; sec?: number | null }>(
+      "playback-control",
+      (evt) => {
+        const { action, sec } = evt.payload || {};
+        if (typeof sec === "number" && Number.isFinite(sec)) {
+          seekPlayhead(Math.max(0, sec));
+        }
+        if (action === "play") {
+          stopPlayback();
+          window.setTimeout(() => startPlayback(), 40);
+        } else if (action === "pause" || action === "stop") {
+          stopPlayback();
+          if (action === "stop" && typeof sec !== "number") {
+            seekPlayhead(0);
+          }
+        }
+      }
+    );
+    return () => {
+      void unlistenPlay.then((f) => f());
+    };
+  }, [seekPlayhead, startPlayback, stopPlayback]);
+
+  // Listen to Live AI Co-Pilot MCP activity events (floating pill + golden shimmer on touched clip/line)
+  useEffect(() => {
+    const unlistenAi = listen<{ label: string; target_id?: string | null }>(
+      "ai-activity",
+      (evt) => {
+        const { label, target_id } = evt.payload || {};
+        if (label) {
+          setAiCoPilotBanner(label);
+          if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+          aiBannerTimerRef.current = window.setTimeout(() => setAiCoPilotBanner(null), 2800);
+        }
+        if (target_id) {
+          setAiGlowingId(target_id);
+          if (aiGlowTimerRef.current) window.clearTimeout(aiGlowTimerRef.current);
+          aiGlowTimerRef.current = window.setTimeout(() => setAiGlowingId(null), 1500);
+        }
+      }
+    );
+    return () => {
+      void unlistenAi.then((f) => f());
+    };
+  }, []);
+
+  const handleTrimSilence = useCallback(
+    async (clipId?: string | null) => {
+      if (!project) return;
+      await flushProjectSave();
+      setUndoStack((prev) => [...prev.slice(-99), project]);
+      setRedoStack([]);
+      try {
+        const updated = await invoke<Project>("trim_clip_silence", {
+          clipId: clipId ?? null,
+          thresholdDb: -38.0,
+          padSec: 0.05,
+        });
+        setProject(updated);
+        showToast(clipId ? t("clip.trimmedOne") : t("clip.trimmedAll"));
+      } catch (e) {
+        showToast(String(e));
+      }
+    },
+    [project, flushProjectSave, showToast, t]
+  );
+
+  const handleAutoDuckBgm = useCallback(async () => {
+    if (!project) return;
+    await flushProjectSave();
+    setUndoStack((prev) => [...prev.slice(-99), project]);
+    setRedoStack([]);
+    try {
+      const updated = await invoke<Project>("auto_duck_bgm", {
+        duckGain: 0.22,
+        normalGain: 0.65,
+        fadeSec: 0.35,
+        mergeGapSec: 0.9,
+      });
+      setProject(updated);
+      showToast(t("timeline.autoDuckDone"));
+    } catch (e) {
+      showToast(String(e));
+    }
+  }, [project, flushProjectSave, showToast, t]);
 
   // Listen to native macOS Menu Bar events!
   useEffect(() => {
@@ -883,6 +1124,44 @@ function HelioVoxInner({
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d" && !inInput && selectedClipId) {
         e.preventDefault();
         handleDuplicateClip();
+      } else if ((e.metaKey || e.ctrlKey) && e.altKey && e.key.toLowerCase() === "i" && viewMode === "studio") {
+        e.preventDefault();
+        setInspectorOpen((v) => !v);
+      } else if (e.key.toLowerCase() === "z" && !e.metaKey && !e.ctrlKey && !e.altKey && !inInput && viewMode === "studio") {
+        e.preventDefault();
+        const sc = lanesScrollRef.current;
+        if (prevZoomRef.current !== null) {
+          setPxPerSec(prevZoomRef.current);
+          prevZoomRef.current = null;
+        } else if (sc && project) {
+          prevZoomRef.current = pxPerSec;
+          const sel = project.clips.find((c) => c.id === selectedClipId);
+          if (sel) {
+            const effDur = getClipEffDur(sel);
+            const targetPx = Math.max(28, Math.min(160, Math.floor((sc.clientWidth * 0.72) / Math.max(0.5, effDur))));
+            setPxPerSec(targetPx);
+            window.setTimeout(() => {
+              if (lanesScrollRef.current) {
+                lanesScrollRef.current.scrollLeft = Math.max(0, sel.start_sec * targetPx - sc.clientWidth * 0.12);
+              }
+            }, 20);
+          } else {
+            const fitPx = Math.max(24, Math.min(160, Math.floor((sc.clientWidth * 0.92) / Math.max(5, totalDurationSec))));
+            setPxPerSec(fitPx);
+            sc.scrollLeft = 0;
+          }
+        }
+      } else if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && !inInput && viewMode === "studio") {
+        e.preventDefault();
+        if (isPlaying) stopPlayback();
+        seekPlayhead(0);
+        if (lanesScrollRef.current) lanesScrollRef.current.scrollLeft = 0;
+      } else if (e.key === "," && !e.metaKey && !e.ctrlKey && !inInput && viewMode === "studio") {
+        e.preventDefault();
+        seekPlayhead(Math.max(0, playheadSecRef.current - 0.5));
+      } else if (e.key === "." && !e.metaKey && !e.ctrlKey && !inInput && viewMode === "studio") {
+        e.preventDefault();
+        seekPlayhead(Math.min(totalDurationSec, playheadSecRef.current + 0.5));
       } else if ((e.key === "Backspace" || e.key === "Delete") && !inInput && selectedClipId) {
         e.preventDefault();
         handleDeleteSelectedClip();
@@ -1929,7 +2208,7 @@ function HelioVoxInner({
   const renderAboutModal = () => (
     <AboutModal
       t={t}
-      version="1.4.3"
+      version="1.5.0"
       checkingUpdate={checkingUpdate}
       updateResult={updateResult}
       onCheckUpdates={() => void handleCheckUpdates()}
@@ -2223,7 +2502,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.3</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.0</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -2309,6 +2588,40 @@ function HelioVoxInner({
     </div>
   );
 
+  const sortedProjectList = useMemo(() => {
+    const arr = [...projectList];
+    arr.sort((a, b) => {
+      if (hubSortBy === "newest") {
+        return (b.updated_at || 0) - (a.updated_at || 0) || a.name.localeCompare(b.name);
+      }
+      if (hubSortBy === "oldest") {
+        return (a.updated_at || 0) - (b.updated_at || 0) || a.name.localeCompare(b.name);
+      }
+      if (hubSortBy === "name_asc") {
+        return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+      }
+      return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+    return arr;
+  }, [projectList, hubSortBy]);
+
+  const formatHubDate = (ms?: number) => {
+    if (!ms || ms <= 0) return "";
+    const d = new Date(ms);
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    if (sameDay) return `${hh}:${mm}`;
+    const mo = String(d.getMonth() + 1).padStart(2, "0");
+    const da = String(d.getDate()).padStart(2, "0");
+    if (d.getFullYear() === now.getFullYear()) return `${mo}/${da} ${hh}:${mm}`;
+    return `${d.getFullYear()}/${mo}/${da}`;
+  };
+
   // PROJECT HUB LAUNCHER VIEW (Default on startup & after Close Project Cmd+W)
   if (viewMode === "hub" || !project) {
     return (
@@ -2318,7 +2631,7 @@ function HelioVoxInner({
             <div className="sunflower-badge">
               <Sun size={18} strokeWidth={2.5} />
             </div>
-            <span className="brand-title">HelioVox 1.4</span>
+            <span className="brand-title">HelioVox 1.5</span>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("app.tagline")}</span>
           </div>
           <div className="top-actions">
@@ -2386,66 +2699,218 @@ function HelioVoxInner({
             </div>
           </div>
 
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-secondary)" }}>
-            {t("hub.recentProjects")} ({projectList.length})
+          <div className="hub-toolbar">
+            <div className="hub-section-title">
+              <span>{t("hub.recentProjects")}</span>
+              <span className="hub-count-badge">{projectList.length}</span>
+            </div>
+
+            <div className="hub-toolbar-controls">
+              <div className="glass hub-sort-pill" title={t("hub.sortNewest")}>
+                <ArrowUpDown size={12} color="var(--text-muted)" />
+                <select
+                  className="hub-sort-select"
+                  value={hubSortBy}
+                  onChange={(e) => {
+                    const v = e.target.value as "newest" | "oldest" | "name_asc" | "name_desc";
+                    setHubSortBy(v);
+                    try {
+                      localStorage.setItem("heliovox_hub_sort", v);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                >
+                  <option value="newest">{t("hub.sortNewest")}</option>
+                  <option value="oldest">{t("hub.sortOldest")}</option>
+                  <option value="name_asc">{t("hub.sortNameAsc")}</option>
+                  <option value="name_desc">{t("hub.sortNameDesc")}</option>
+                </select>
+              </div>
+
+              <div className="segmented-control hub-view-toggle">
+                <button
+                  className={`seg-btn ${hubViewMode === "grid" ? "active" : ""}`}
+                  title={t("hub.viewGrid")}
+                  onClick={() => {
+                    setHubViewMode("grid");
+                    try {
+                      localStorage.setItem("heliovox_hub_view", "grid");
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                >
+                  <LayoutGrid size={13} />
+                </button>
+                <button
+                  className={`seg-btn ${hubViewMode === "list" ? "active" : ""}`}
+                  title={t("hub.viewList")}
+                  onClick={() => {
+                    setHubViewMode("list");
+                    try {
+                      localStorage.setItem("heliovox_hub_view", "list");
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                >
+                  <List size={13} />
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="hub-grid">
-            {projectList.map((ps) => (
-              <div key={ps.id} className="hub-card" style={{ minWidth: 0, overflow: "hidden" }}>
-                <div style={{ minWidth: 0 }}>
+          {sortedProjectList.length === 0 ? (
+            <div className="glass" style={{ padding: 28, color: "var(--text-muted)", borderRadius: 18 }}>
+              {t("hub.empty")}
+            </div>
+          ) : hubViewMode === "grid" ? (
+            <div className="hub-grid">
+              {sortedProjectList.map((ps) => {
+                const dur = ps.duration_sec && ps.duration_sec > 0.1 ? formatTimecode(ps.duration_sec).slice(0, 5) : null;
+                const ts = formatHubDate(ps.updated_at);
+                return (
                   <div
-                    style={{
-                      fontSize: 15.5,
-                      fontWeight: 700,
-                      marginBottom: 6,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                    title={ps.name}
-                  >
-                    {ps.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    {t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}
-                  </div>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={async () => {
+                    key={ps.id}
+                    className="hub-card"
+                    style={{ minWidth: 0, overflow: "hidden" }}
+                    onDoubleClick={async () => {
                       const opened = await invoke<Project>("open_project", {
                         projectDir: ps.project_dir,
                       });
                       enterProject(opened);
                     }}
                   >
-                    <FolderOpen size={13} /> {t("hub.open")}
-                  </button>
-                  <button
-                    className="btn btn-sm"
-                    onClick={async () => {
-                      try {
-                        await invoke("delete_project", { projectDir: ps.project_dir });
-                        await refreshProjects();
-                        showToast(`已刪除「${ps.name}」`);
-                      } catch (e) {
-                        showToast(String(e));
-                      }
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 11, minWidth: 0 }}>
+                      <div className="hub-item-icon">
+                        <Sun size={16} strokeWidth={2.4} />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="hub-card-title" title={ps.name}>
+                          {ps.name}
+                        </div>
+                        <div className="hub-card-meta">
+                          <span>{t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}</span>
+                          {dur && <span className="hub-dur-pill">{dur}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="hub-card-footer">
+                      <span className="hub-time-meta">
+                        {ts && (
+                          <>
+                            <Clock size={11} /> {ts}
+                          </>
+                        )}
+                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <button
+                          className="btn btn-sm btn-icon hub-del-btn"
+                          title={t("hub.delete")}
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await invoke("delete_project", { projectDir: ps.project_dir });
+                              await refreshProjects();
+                              showToast(`已刪除「${ps.name}」`);
+                            } catch (err) {
+                              showToast(String(err));
+                            }
+                          }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={async () => {
+                            const opened = await invoke<Project>("open_project", {
+                              projectDir: ps.project_dir,
+                            });
+                            enterProject(opened);
+                          }}
+                        >
+                          <FolderOpen size={13} /> {t("hub.open")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="glass-strong hub-list">
+              {sortedProjectList.map((ps) => {
+                const dur = ps.duration_sec && ps.duration_sec > 0.1 ? formatTimecode(ps.duration_sec).slice(0, 5) : null;
+                const ts = formatHubDate(ps.updated_at);
+                return (
+                  <div
+                    key={ps.id}
+                    className="hub-list-row"
+                    onDoubleClick={async () => {
+                      const opened = await invoke<Project>("open_project", {
+                        projectDir: ps.project_dir,
+                      });
+                      enterProject(opened);
                     }}
                   >
-                    <Trash2 size={12} /> {t("hub.delete")}
-                  </button>
-                </div>
-              </div>
-            ))}
-            {projectList.length === 0 && (
-              <div className="glass" style={{ padding: 24, color: "var(--text-muted)" }}>
-                {t("hub.empty")}
-              </div>
-            )}
-          </div>
+                    <div className="hub-list-main">
+                      <div className="hub-item-icon sm">
+                        <Sun size={14} strokeWidth={2.4} />
+                      </div>
+                      <span className="hub-list-title" title={ps.name}>
+                        {ps.name}
+                      </span>
+                    </div>
+
+                    <div className="hub-list-meta">
+                      <span>{t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}</span>
+                      {dur && <span className="hub-dur-pill">{dur}</span>}
+                    </div>
+
+                    <div className="hub-time-meta hub-list-time">
+                      {ts && (
+                        <>
+                          <Clock size={11} /> {ts}
+                        </>
+                      )}
+                    </div>
+
+                    <div className="hub-list-actions">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={async () => {
+                          const opened = await invoke<Project>("open_project", {
+                            projectDir: ps.project_dir,
+                          });
+                          enterProject(opened);
+                        }}
+                      >
+                        <FolderOpen size={12} /> {t("hub.open")}
+                      </button>
+                      <button
+                        className="btn btn-sm btn-icon hub-del-btn"
+                        title={t("hub.delete")}
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          try {
+                            await invoke("delete_project", { projectDir: ps.project_dir });
+                            await refreshProjects();
+                            showToast(`已刪除「${ps.name}」`);
+                          } catch (err) {
+                            showToast(String(err));
+                          }
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </main>
 
         {/* Allow opening Voices, Settings & About directly from Project Hub */}
@@ -2567,6 +3032,13 @@ function HelioVoxInner({
           <button className="btn btn-primary" onClick={() => setActiveModal("export")} title="匯出母帶 (Cmd+E)">
             <Download size={14} /> {t("top.export")}
           </button>
+          <button
+            className={`btn btn-icon ${inspectorOpen ? "btn-active" : ""}`}
+            onClick={() => setInspectorOpen((v) => !v)}
+            title="收合／展開右側檢視器 (⌘⌥I)"
+          >
+            <PanelRight size={14} />
+          </button>
           <button className="btn btn-icon" onClick={toggleTheme} title="切換亮暗主題 (Cmd+Shift+L)">
             {settings.theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
           </button>
@@ -2576,10 +3048,14 @@ function HelioVoxInner({
         </div>
       </header>
 
-      {/* Upper Workspace: Script List + 2-Tab Director & Clip Inspector (Invisible Edge-Drag Resizable) */}
+      {/* Upper Workspace: Script List + Collapsible 2-Tab Director & Clip Inspector */}
       <section
         className="workspace-upper"
-        style={{ gridTemplateColumns: `minmax(0, 1fr) ${inspectorWidth}px` }}
+        style={{
+          gridTemplateColumns: inspectorOpen
+            ? `minmax(0, 1fr) ${inspectorWidth}px`
+            : "minmax(0, 1fr)",
+        }}
       >
         <div className="glass script-panel">
           <div className="panel-header">
@@ -2609,7 +3085,10 @@ function HelioVoxInner({
               return (
                 <div
                   key={line.id}
-                  className={`script-row ${isSelected ? "selected" : ""}`}
+                  data-line-id={line.id}
+                  className={`script-row ${isSelected ? "selected" : ""} ${
+                    activeSpeakingLineId === line.id ? "speaking" : ""
+                  } ${aiGlowingId === line.id ? "ai-glow-pulse" : ""}`}
                   onClick={() => {
                     setSelectedLineId(line.id);
                     setInspectorTab("director");
@@ -2747,7 +3226,8 @@ function HelioVoxInner({
           </div>
         </div>
 
-        {/* Right Inspector: 2-Tab Segmented Inspector (Director & TTS | Clip Audio Properties) */}
+        {/* Right Inspector: Collapsible 2-Tab Segmented Inspector (Director & TTS | Clip Audio Properties) */}
+        {inspectorOpen && (
         <aside className="glass inspector-panel">
           <div
             className="edge-resize-left"
@@ -3052,7 +3532,14 @@ function HelioVoxInner({
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <button
+                  className="btn btn-sm"
+                  title={t("clip.trimSilenceHint")}
+                  onClick={() => void handleTrimSilence(selectedClip.id)}
+                >
+                  <Scissors size={11} /> {t("clip.trimSilence")}
+                </button>
                 <button className="btn btn-sm" onClick={() => handleResetClipAudio(selectedClip.id)}>
                   {t("clip.reset")}
                 </button>
@@ -3064,6 +3551,7 @@ function HelioVoxInner({
             </div>
           )}
         </aside>
+        )}
       </section>
 
       {/* Lower Panel: Multi-Track Staggered Timeline (Invisible Top-Border Resize) */}
@@ -3111,7 +3599,7 @@ function HelioVoxInner({
               </div>
             </div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "nowrap" }}>
             <button
               className="btn btn-sm"
               onClick={() => void handleSplitSelectedClip()}
@@ -3125,15 +3613,6 @@ function HelioVoxInner({
               disabled={!selectedClipId}
             >
               <Trash2 size={12} /> {t("timeline.delete")}
-            </button>
-            <button className="btn btn-sm" onClick={() => handleAddTrack("speaker")}>
-              <Plus size={12} /> {t("timeline.addSpeaker")}
-            </button>
-            <button className="btn btn-sm" onClick={() => handleAddTrack("bgm")}>
-              <Music size={12} /> {t("timeline.addBgm")}
-            </button>
-            <button className="btn btn-sm" onClick={() => handleAddTrack("sfx")}>
-              <FolderPlus size={12} /> {t("timeline.addSfx")}
             </button>
             <button
               className={`btn btn-sm ${project.ripple_edit ? "btn-active" : ""}`}
@@ -3151,21 +3630,63 @@ function HelioVoxInner({
                 min={-0.3}
                 max={3}
                 className="text-input"
-                style={{ width: 56, padding: "3px 6px" }}
+                style={{ width: 54, padding: "3px 6px" }}
                 value={project.default_gap_sec}
                 onChange={(e) => {
                   const v = parseFloat(e.target.value) || 0;
                   void commitProject({ ...project, default_gap_sec: v }, false);
                 }}
               />
-              <button
-                className="btn btn-sm"
-                onClick={() => void handleRestagger(project.default_gap_sec)}
-              >
-                {t("timeline.restagger")}
-              </button>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }}>
+            {/* Sleek Apple-style Smart Edit Popover Menu */}
+            <div className="popover-anchor" onClick={(e) => e.stopPropagation()}>
+              <button
+                className={`btn btn-sm ${smartEditMenuOpen ? "btn-active" : ""}`}
+                onClick={() => {
+                  setAddTrackMenuOpen(false);
+                  setSmartEditMenuOpen((v) => !v);
+                }}
+              >
+                <Sparkles size={12} color="var(--accent)" />
+                {t("timeline.smartEdit")}
+                <ChevronDown size={11} />
+              </button>
+              {smartEditMenuOpen && (
+                <div className="glass-strong apple-popover-menu align-right">
+                  <button
+                    className="ctx-item"
+                    onClick={() => {
+                      setSmartEditMenuOpen(false);
+                      void handleRestagger(project.default_gap_sec);
+                    }}
+                  >
+                    <span>{t("timeline.restagger")}</span>
+                    <span className="ctx-kbd">{project.default_gap_sec.toFixed(2)}s</span>
+                  </button>
+                  <button
+                    className="ctx-item"
+                    title={t("timeline.trimSilenceHint")}
+                    onClick={() => {
+                      setSmartEditMenuOpen(false);
+                      void handleTrimSilence(null);
+                    }}
+                  >
+                    <span>{t("timeline.trimSilence")}</span>
+                  </button>
+                  <button
+                    className="ctx-item"
+                    title={t("timeline.autoDuckHint")}
+                    onClick={() => {
+                      setSmartEditMenuOpen(false);
+                      void handleAutoDuckBgm();
+                    }}
+                  >
+                    <span>{t("timeline.autoDuck")}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }} title="⌥ Option + 滾輪縮放 · Z 鍵一鍵全覽">
               <span>{t("timeline.zoom")}</span>
               <input
                 type="range"
@@ -3173,7 +3694,7 @@ function HelioVoxInner({
                 max={160}
                 value={pxPerSec}
                 onChange={(e) => setPxPerSec(Number(e.target.value))}
-                style={{ width: 76, accentColor: "var(--accent)" }}
+                style={{ width: 72, accentColor: "var(--accent)" }}
               />
             </div>
           </div>
@@ -3189,7 +3710,58 @@ function HelioVoxInner({
               }
             }}
           >
-            <div className="ruler-corner">TRACKS / VOICE</div>
+            <div className="ruler-corner">
+              <span>TRACKS / VOICE</span>
+              <div className="popover-anchor" onClick={(e) => e.stopPropagation()}>
+                <button
+                  className={`ruler-add-btn ${addTrackMenuOpen ? "active" : ""}`}
+                  title="新增軌道（說話者／BGM／音效）"
+                  onClick={() => {
+                    setSmartEditMenuOpen(false);
+                    setAddTrackMenuOpen((v) => !v);
+                  }}
+                >
+                  <Plus size={12} strokeWidth={2.6} />
+                </button>
+                {addTrackMenuOpen && (
+                  <div className="glass-strong apple-popover-menu align-right">
+                    <button
+                      className="ctx-item"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        handleAddTrack("speaker");
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Mic size={12} /> {t("timeline.addSpeaker")}
+                      </span>
+                    </button>
+                    <button
+                      className="ctx-item"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        handleAddTrack("bgm");
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <Music size={12} /> {t("timeline.addBgm")}
+                      </span>
+                    </button>
+                    <button
+                      className="ctx-item"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        handleAddTrack("sfx");
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <FolderPlus size={12} /> {t("timeline.addSfx")}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
             {project.tracks.map((track) => {
               const isDragging = draggingTrackId === track.id;
               const isDropBefore =
@@ -3363,9 +3935,20 @@ function HelioVoxInner({
             className="lanes-scroll"
             ref={lanesScrollRef}
             onScroll={(e) => {
-              if (trackHeadersRef.current && Math.abs(trackHeadersRef.current.scrollTop - e.currentTarget.scrollTop) > 1) {
-                trackHeadersRef.current.scrollTop = e.currentTarget.scrollTop;
+              const sc = e.currentTarget;
+              if (trackHeadersRef.current && Math.abs(trackHeadersRef.current.scrollTop - sc.scrollTop) > 1) {
+                trackHeadersRef.current.scrollTop = sc.scrollTop;
               }
+              // Pause playhead auto-follow if the user manually scrolls horizontally (scrollbar drag or trackpad)
+              if (
+                isPlayingRef.current &&
+                autoFollowRef.current &&
+                performance.now() - programmaticScrollAtRef.current > 150 &&
+                Math.abs(sc.scrollLeft - lastScrollLeftRef.current) > 2
+              ) {
+                autoFollowRef.current = false;
+              }
+              lastScrollLeftRef.current = sc.scrollLeft;
             }}
           >
             <div className="lanes-canvas" style={{ width: timelineWidth }}>
@@ -3426,7 +4009,9 @@ function HelioVoxInner({
                       return (
                         <div
                           key={clip.id}
-                          className={`clip-block ${isSel ? "selected" : ""}`}
+                          className={`clip-block ${isSel ? "selected" : ""} ${
+                            aiGlowingId === clip.id ? "ai-glow-pulse" : ""
+                          }`}
                           style={{
                             left,
                             width,
@@ -4542,6 +5127,15 @@ function HelioVoxInner({
           </div>
         );
       })()}
+
+      {aiCoPilotBanner && (
+        <div className="glass-strong ai-copilot-pill">
+          <Sparkles size={13} color="var(--accent)" />
+          <span className="ai-copilot-tag">AI Co-Pilot</span>
+          <span className="ai-copilot-dot">·</span>
+          <span>{aiCoPilotBanner}</span>
+        </div>
+      )}
 
       {(clipDragHud || busyMsg || toast) && (
         <div className="glass-strong status-toast">

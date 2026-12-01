@@ -72,6 +72,10 @@ pub struct ProjectSummary {
     pub project_dir: String,
     pub line_count: usize,
     pub clip_count: usize,
+    #[serde(default)]
+    pub updated_at: u64,
+    #[serde(default)]
+    pub duration_sec: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

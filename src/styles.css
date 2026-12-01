@@ -216,7 +216,7 @@ body,
   gap: 6px;
 }
 
-/* Tactile Liquid Glass Pill Buttons */
+/* Tactile Liquid Glass Pill Buttons — Native macOS Arrow Cursor & Press Feel */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -229,22 +229,24 @@ body,
   border: 1px solid var(--glass-stroke);
   background: var(--glass-strong);
   color: var(--text-primary);
-  cursor: pointer;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease, filter 0.15s ease;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
-.btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.09);
+.btn:hover:not(:disabled) {
+  filter: brightness(1.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
-.btn:active {
-  transform: translateY(0);
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  opacity: 0.45;
+  cursor: default;
   transform: none;
 }
 
@@ -521,18 +523,21 @@ body,
   flex-shrink: 0;
   position: sticky;
   top: 0;
-  z-index: 25;
+  z-index: 40;
   background: var(--glass-strong);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--glass-stroke);
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  justify-content: space-between;
+  padding: 0 8px 0 10px;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-muted);
   letter-spacing: 0.05em;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .track-header-row {
@@ -1482,4 +1487,389 @@ body,
   border-radius: 14px;
   background: var(--glass-subtle);
   border: 1px solid var(--glass-stroke);
+}
+
+/* ============================================================================
+   v1.5.0 Apple-Native Tactile Polish, Popovers, Teleprompter & Live AI Co-Pilot
+   ============================================================================ */
+
+/* Eliminate web-like text selection & hand cursors on native macOS chrome */
+.topbar,
+.panel-header,
+.track-headers,
+.time-ruler,
+.clip-block,
+.segmented-control,
+.seg-btn,
+.tag-chip,
+.ms-btn,
+.provider-item {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.seg-btn,
+.tag-chip,
+.ms-btn,
+.provider-item,
+.script-row,
+.ctx-item {
+  cursor: default !important;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Circular '+' Track Add Button on TRACKS / VOICE Corner (Logic Pro / GarageBand style) */
+.ruler-add-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-stroke);
+  background: var(--glass-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: default;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+.ruler-add-btn:hover,
+.ruler-add-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+/* Liquid Glass Popover Menus (+ Track & Smart Edit) */
+.popover-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.apple-popover-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  min-width: 176px;
+  padding: 5px;
+  border-radius: 13px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 0 0 1px var(--glass-stroke);
+  animation: popoverFadeIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.apple-popover-menu.align-right {
+  right: 0;
+}
+.apple-popover-menu.align-left {
+  left: 0;
+}
+@keyframes popoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Live Teleprompter Speaking Highlight on Script Row */
+.script-row.speaking {
+  border-color: var(--accent);
+  background: linear-gradient(
+    90deg,
+    rgba(245, 158, 11, 0.18) 0%,
+    rgba(251, 191, 36, 0.08) 65%,
+    var(--glass-strong) 100%
+  );
+  box-shadow:
+    0 6px 22px rgba(245, 158, 11, 0.2),
+    0 0 0 2px rgba(245, 158, 11, 0.35),
+    inset 3px 0 0 var(--accent);
+}
+
+/* Live AI Co-Pilot Presence Pill (Top-Center Liquid Glass Notification) */
+.ai-copilot-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  box-shadow:
+    0 10px 30px rgba(245, 158, 11, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  pointer-events: none;
+  animation: aiPillSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ai-copilot-tag {
+  font-weight: 800;
+  color: var(--accent-strong);
+  letter-spacing: 0.02em;
+}
+.ai-copilot-dot {
+  opacity: 0.45;
+}
+@keyframes aiPillSlideIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* 1.4s Golden Shimmer Pulse on MCP-Edited Clips or Script Lines */
+.ai-glow-pulse {
+  animation: aiGoldenShimmer 1.4s ease-out;
+  z-index: 30;
+}
+@keyframes aiGoldenShimmer {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(251, 191, 36, 0.95),
+      0 0 24px rgba(245, 158, 11, 0.75);
+  }
+  40% {
+    box-shadow:
+      0 0 0 4px rgba(251, 191, 36, 0.85),
+      0 0 32px rgba(245, 158, 11, 0.65);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(251, 191, 36, 0),
+      0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+/* ============================================================================
+   Project Hub Apple-Native Toolbar, Refined Cards & Finder List View
+   ============================================================================ */
+.hub-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hub-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.hub-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-stroke);
+  color: var(--text-muted);
+}
+
+.hub-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hub-sort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  height: 30px;
+}
+
+.hub-sort-select {
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  cursor: default;
+  padding-right: 2px;
+}
+
+.hub-view-toggle {
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.hub-view-toggle .seg-btn {
+  padding: 4px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+}
+
+.hub-item-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.24) 0%, rgba(245, 158, 11, 0.12) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: var(--accent-strong);
+}
+
+.hub-item-icon.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.hub-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.hub-dur-pill {
+  font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--glass-subtle);
+  border: 1px solid var(--glass-stroke);
+  color: var(--text-secondary);
+}
+
+.hub-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-stroke);
+}
+
+.hub-time-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hub-del-btn {
+  color: var(--text-muted);
+}
+
+.hub-del-btn:hover:not(:disabled) {
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* Apple Finder-style Glass List Container */
+.hub-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  animation: cardRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hub-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(150px, 1fr) 110px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--glass-stroke);
+  transition: background 0.14s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hub-list-row:last-child {
+  border-bottom: none;
+}
+
+.hub-list-row:hover {
+  background: var(--accent-soft);
+}
+
+.hub-list-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.hub-list-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-list-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hub-list-time {
+  justify-content: flex-end;
+}
+
+.hub-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
