@@ -188,9 +188,10 @@ function HelioVoxInner({
   const timecodeElRef = useRef<HTMLSpanElement | null>(null);
   const lanesScrollRef = useRef<HTMLDivElement | null>(null);
   const trackHeadersRef = useRef<HTMLDivElement | null>(null);
-  const [settingsSavedKey, setSettingsSavedKey] = useState<number>(0);
   const [settingsSavedVisible, setSettingsSavedVisible] = useState<boolean>(false);
+  const [settingsSavedFading, setSettingsSavedFading] = useState<boolean>(false);
   const settingsSavedTimerRef = useRef<number | null>(null);
+  const settingsFadeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     pxPerSecRef.current = pxPerSec;
@@ -2289,7 +2290,7 @@ function HelioVoxInner({
 
             <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 4 }}>
               {settingsSavedVisible && (
-                <span key={settingsSavedKey} className="saved-float-pill">
+                <span className={`saved-float-pill ${settingsSavedFading ? "fading" : ""}`}>
                   ✓ {t("settings.saved")}
                 </span>
               )}
@@ -2299,14 +2300,17 @@ function HelioVoxInner({
                   try {
                     const updated = await invoke<AppSettings>("update_settings", { settings });
                     setSettings(updated);
-                    setSettingsSavedKey(Date.now());
+                    setSettingsSavedFading(false);
                     setSettingsSavedVisible(true);
-                    if (settingsSavedTimerRef.current) {
-                      window.clearTimeout(settingsSavedTimerRef.current);
-                    }
+                    if (settingsFadeTimerRef.current) window.clearTimeout(settingsFadeTimerRef.current);
+                    if (settingsSavedTimerRef.current) window.clearTimeout(settingsSavedTimerRef.current);
+                    settingsFadeTimerRef.current = window.setTimeout(() => {
+                      setSettingsSavedFading(true);
+                    }, 1800);
                     settingsSavedTimerRef.current = window.setTimeout(() => {
                       setSettingsSavedVisible(false);
-                    }, 2200);
+                      setSettingsSavedFading(false);
+                    }, 2250);
                   } catch (e) {
                     showToast(String(e));
                   }
