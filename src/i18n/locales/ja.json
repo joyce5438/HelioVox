@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "ローカルファイルを削除",
   "sounds.aiDeletedOk": "「{name}」を削除しました",
   "sounds.aiHint": "同じ GEMINI_API_KEY で 44.1kHz ステレオ MP3 を生成しローカル保存します（お気に入り・リネーム・削除可）。短い秒数を指定すると滑らかにフェードアウト調整されます。",
-  "sounds.emptyAi": "まだ AI 生成 BGM がありません。プロンプトを入力して「BGM を生成」を押してください。"
+  "sounds.emptyAi": "まだ AI 生成 BGM がありません。プロンプトを入力して「BGM を生成」を押してください。",
+  "sounds.stopPreview": "停止"
 }

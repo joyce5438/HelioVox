@@ -301,6 +301,9 @@ function HelioVoxInner({
   const [soundPage, setSoundPage] = useState<number>(1);
   const [soundTargetTrackId, setSoundTargetTrackId] = useState<string>("");
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewReqIdRef = useRef<number>(0);
+  const [previewingSoundId, setPreviewingSoundId] = useState<string | null>(null);
+  const [clipDragHud, setClipDragHud] = useState<string | null>(null);
 
   // Track vertical drag-to-reorder state
   const [draggingTrackId, setDraggingTrackId] = useState<string | null>(null);
@@ -944,17 +947,56 @@ function HelioVoxInner({
     }
   };
 
-  const handlePreviewSound = async (asset: SoundAsset) => {
+  const stopPreviewAudio = useCallback(() => {
+    previewReqIdRef.current += 1;
     if (previewAudioRef.current) {
+      previewAudioRef.current.onended = null;
+      previewAudioRef.current.onerror = null;
       previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+      previewAudioRef.current.src = "";
+      previewAudioRef.current = null;
     }
+    setPreviewingSoundId(null);
+  }, []);
+
+  useEffect(() => {
+    if (activeModal !== "sounds") {
+      stopPreviewAudio();
+    }
+  }, [activeModal, stopPreviewAudio]);
+
+  const handlePreviewSound = async (asset: SoundAsset) => {
+    if (previewingSoundId === asset.id) {
+      stopPreviewAudio();
+      return;
+    }
+    stopPreviewAudio();
+    const reqId = ++previewReqIdRef.current;
+    setPreviewingSoundId(asset.id);
     try {
       const localPath = await invoke<string>("prepare_sound_preview", { asset });
+      if (previewReqIdRef.current !== reqId) return;
       const a = new Audio(convertFileSrc(localPath));
+      a.onended = () => {
+        if (previewReqIdRef.current === reqId) {
+          previewAudioRef.current = null;
+          setPreviewingSoundId(null);
+        }
+      };
+      a.onerror = () => {
+        if (previewReqIdRef.current === reqId) {
+          previewAudioRef.current = null;
+          setPreviewingSoundId(null);
+        }
+      };
       previewAudioRef.current = a;
       await a.play();
     } catch (e) {
-      showToast(`試聽失敗：${String(e)}`);
+      if (previewReqIdRef.current === reqId) {
+        setPreviewingSoundId(null);
+        showToast(`試聽失敗：${String(e)}`);
+      }
     }
   };
 
@@ -1114,33 +1156,50 @@ function HelioVoxInner({
   const startFadeDrag = (
     e: React.MouseEvent,
     clip: TimelineClip,
-    side: "in" | "out"
+    side: "in" | "out" | "gain"
   ) => {
     e.stopPropagation();
     e.preventDefault();
     if (!project) return;
     setSelectedClipId(clip.id);
+    setSelectedLineId(clip.line_id ?? null);
     setInspectorTab("clip");
     const startX = e.clientX;
+    const startY = e.clientY;
+    const clipEl = (e.currentTarget as HTMLElement).closest(".clip-block") as HTMLElement | null;
+    const clipHeight = Math.max(36, clipEl?.getBoundingClientRect().height || 54);
     const effDur = getClipEffDur(clip);
     const origIn = clip.fade_in_sec;
     const origOut = clip.fade_out_sec;
+    const origGain = clip.gain;
     let latestProject = project;
 
     const onMove = (ev: MouseEvent) => {
       const dxSec = (ev.clientX - startX) / pxPerSec;
+      const dyPx = ev.clientY - startY;
+      // Moving up (negative dy) increases gain; full clip height maps 0..1.5 gain
+      const dGain = (-dyPx / (clipHeight * 0.86)) * 1.5;
+      const nextGain = Math.round(Math.min(1.5, Math.max(0, origGain + dGain)) * 100) / 100;
+
+      let hud = `音量 ${Math.round(nextGain * 100)}%`;
       const clips = project.clips.map((c) => {
         if (c.id !== clip.id) return c;
+        if (side === "gain") {
+          return { ...c, gain: nextGain };
+        }
         if (side === "in") {
           const maxIn = Math.max(0, effDur - c.fade_out_sec - 0.05);
           const nextIn = Math.round(Math.min(maxIn, Math.max(0, origIn + dxSec)) * 20) / 20;
-          return { ...c, fade_in_sec: nextIn };
+          hud = `淡入 ${nextIn.toFixed(2)}s · 音量 ${Math.round(nextGain * 100)}%`;
+          return { ...c, fade_in_sec: nextIn, gain: nextGain };
         } else {
           const maxOut = Math.max(0, effDur - c.fade_in_sec - 0.05);
           const nextOut = Math.round(Math.min(maxOut, Math.max(0, origOut - dxSec)) * 20) / 20;
-          return { ...c, fade_out_sec: nextOut };
+          hud = `淡出 ${nextOut.toFixed(2)}s · 音量 ${Math.round(nextGain * 100)}%`;
+          return { ...c, fade_out_sec: nextOut, gain: nextGain };
         }
       });
+      setClipDragHud(hud);
       latestProject = { ...project, clips };
       setProject(latestProject);
     };
@@ -1148,6 +1207,7 @@ function HelioVoxInner({
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      setClipDragHud(null);
       void commitProject(latestProject);
     };
     window.addEventListener("mousemove", onMove);
@@ -1162,8 +1222,8 @@ function HelioVoxInner({
     e.stopPropagation();
     if (!project) return;
     setSelectedClipId(clip.id);
+    setSelectedLineId(clip.line_id ?? null);
     setInspectorTab("clip");
-    if (clip.line_id) setSelectedLineId(clip.line_id);
 
     const startX = e.clientX;
     const origStart = clip.start_sec;
@@ -1260,13 +1320,20 @@ function HelioVoxInner({
   };
 
   const handleAuditionVoice = async (googleVoiceId: string) => {
+    stopPreviewAudio();
+    const reqId = ++previewReqIdRef.current;
     setBusyMsg("正在用 Gemini 3.8 Flash TTS 試唸...");
     try {
       const wavPath = await invoke<string>("audition_voice", {
         googleVoiceId,
         sampleText: auditionText,
       });
+      if (previewReqIdRef.current !== reqId) return;
       const a = new Audio(convertFileSrc(wavPath));
+      a.onended = () => {
+        if (previewReqIdRef.current === reqId) previewAudioRef.current = null;
+      };
+      previewAudioRef.current = a;
       await a.play();
       showToast("正在播放試聽");
     } catch (e) {
@@ -1469,13 +1536,17 @@ function HelioVoxInner({
     [project, selectedLineId]
   );
 
-  const selectedClip = useMemo(
-    () =>
-      project?.clips.find(
-        (c) => c.id === selectedClipId || (selectedLineId && c.line_id === selectedLineId)
-      ) || null,
-    [project, selectedClipId, selectedLineId]
-  );
+  const selectedClip = useMemo(() => {
+    if (!project) return null;
+    if (selectedClipId) {
+      const exact = project.clips.find((c) => c.id === selectedClipId);
+      if (exact) return exact;
+    }
+    if (selectedLineId) {
+      return project.clips.find((c) => c.line_id === selectedLineId) || null;
+    }
+    return null;
+  }, [project, selectedClipId, selectedLineId]);
 
   const changeLocale = async (nextLocale: LocaleCode) => {
     const next = { ...settings, locale: nextLocale };
@@ -1782,7 +1853,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.4.0 (macOS Native · Apple Silicon / Universal)
+            Version 1.4.2 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -2130,7 +2201,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.0</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.4.2</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -3313,6 +3384,7 @@ function HelioVoxInner({
                       const isSel = selectedClipId === clip.id;
                       const fadeInPx = Math.min(width * 0.48, Math.max(0, clip.fade_in_sec * pxPerSec));
                       const fadeOutPx = Math.min(width * 0.48, Math.max(0, clip.fade_out_sec * pxPerSec));
+                      const gainTopPct = Math.max(6, Math.min(92, (1 - Math.min(1.5, Math.max(0, clip.gain)) / 1.5) * 86 + 6));
 
                       return (
                         <div
@@ -3331,8 +3403,8 @@ function HelioVoxInner({
                             e.preventDefault();
                             e.stopPropagation();
                             setSelectedClipId(clip.id);
+                            setSelectedLineId(clip.line_id ?? null);
                             setInspectorTab("clip");
-                            if (clip.line_id) setSelectedLineId(clip.line_id);
                             const laneEl = e.currentTarget.parentElement;
                             const atSec = laneEl
                               ? Math.max(0, (e.clientX - laneEl.getBoundingClientRect().left) / pxPerSec)
@@ -3347,9 +3419,9 @@ function HelioVoxInner({
                               atSec,
                             });
                           }}
-                          title={`${clip.label} (${effSpeed.toFixed(2)}x · 淡入 ${clip.fade_in_sec.toFixed(2)}s · 淡出 ${clip.fade_out_sec.toFixed(2)}s)\n${clip.display_text}`}
+                          title={`${clip.label} (音量 ${Math.round(clip.gain * 100)}% · ${effSpeed.toFixed(2)}x · 淡入 ${clip.fade_in_sec.toFixed(2)}s · 淡出 ${clip.fade_out_sec.toFixed(2)}s)\n${clip.display_text}`}
                         >
-                          {/* Translucent Fade-In Ramp Overlay */}
+                          {/* Translucent Fade-In Ramp Overlay (synced to gain line height) */}
                           {fadeInPx > 2 && (
                             <svg
                               className="fade-overlay left"
@@ -3358,11 +3430,11 @@ function HelioVoxInner({
                               viewBox="0 0 100 100"
                               preserveAspectRatio="none"
                             >
-                              <polygon points="0,0 100,0 0,100" fill="rgba(15,23,42,0.28)" />
-                              <line x1="0" y1="100" x2="100" y2="0" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+                              <polygon points={`0,0 100,0 100,${gainTopPct} 0,100`} fill="rgba(15,23,42,0.28)" />
+                              <line x1="0" y1="100" x2="100" y2={gainTopPct} stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" />
                             </svg>
                           )}
-                          {/* Translucent Fade-Out Ramp Overlay */}
+                          {/* Translucent Fade-Out Ramp Overlay (synced to gain line height) */}
                           {fadeOutPx > 2 && (
                             <svg
                               className="fade-overlay right"
@@ -3371,21 +3443,32 @@ function HelioVoxInner({
                               viewBox="0 0 100 100"
                               preserveAspectRatio="none"
                             >
-                              <polygon points="0,0 100,0 100,100" fill="rgba(15,23,42,0.28)" />
-                              <line x1="0" y1="0" x2="100" y2="100" stroke="rgba(255,255,255,0.75)" strokeWidth="3" />
+                              <polygon points={`0,0 100,0 100,100 0,${gainTopPct}`} fill="rgba(15,23,42,0.28)" />
+                              <line x1="0" y1={gainTopPct} x2="100" y2="100" stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" />
                             </svg>
                           )}
-                          {/* Draggable Top-Left / Top-Right Fade Handles */}
+                          {/* Draggable Horizontal Volume Envelope Line */}
                           <div
-                            className={`fade-handle ${clip.fade_in_sec > 0.05 ? "active" : ""}`}
-                            style={{ left: Math.max(4, fadeInPx - 5) }}
-                            title={`拖拉調整淡入秒數（目前 ${clip.fade_in_sec.toFixed(2)}s）`}
+                            className="clip-gain-line"
+                            style={{
+                              top: `${gainTopPct}%`,
+                              left: fadeInPx,
+                              right: fadeOutPx,
+                            }}
+                            title={`上下拖拉調整音量（目前 ${Math.round(clip.gain * 100)}%）`}
+                            onMouseDown={(e) => startFadeDrag(e, clip, "gain")}
+                          />
+                          {/* 2D Draggable Fade + Volume Handles (Left/Right = Fade, Up/Down = Volume) */}
+                          <div
+                            className={`fade-handle ${clip.fade_in_sec > 0.05 || Math.abs(clip.gain - 1.0) > 0.02 ? "active" : ""}`}
+                            style={{ left: Math.max(4, fadeInPx - 5), top: `calc(${gainTopPct}% - 5.5px)` }}
+                            title={`左右拉動調整淡入（${clip.fade_in_sec.toFixed(2)}s）／上下拉動調整音量（${Math.round(clip.gain * 100)}%）`}
                             onMouseDown={(e) => startFadeDrag(e, clip, "in")}
                           />
                           <div
-                            className={`fade-handle ${clip.fade_out_sec > 0.05 ? "active" : ""}`}
-                            style={{ right: Math.max(4, fadeOutPx - 5) }}
-                            title={`拖拉調整淡出秒數（目前 ${clip.fade_out_sec.toFixed(2)}s）`}
+                            className={`fade-handle ${clip.fade_out_sec > 0.05 || Math.abs(clip.gain - 1.0) > 0.02 ? "active" : ""}`}
+                            style={{ right: Math.max(4, fadeOutPx - 5), top: `calc(${gainTopPct}% - 5.5px)` }}
+                            title={`左右拉動調整淡出（${clip.fade_out_sec.toFixed(2)}s）／上下拉動調整音量（${Math.round(clip.gain * 100)}%）`}
                             onMouseDown={(e) => startFadeDrag(e, clip, "out")}
                           />
                           <div
@@ -4000,10 +4083,18 @@ function HelioVoxInner({
                           </button>
                         )}
                         <button
-                          className="btn btn-sm"
+                          className={`btn btn-sm ${previewingSoundId === asset.id ? "btn-active" : ""}`}
                           onClick={() => void handlePreviewSound(asset)}
                         >
-                          <Play size={11} /> {t("sounds.preview")}
+                          {previewingSoundId === asset.id ? (
+                            <>
+                              <Pause size={11} /> {t("sounds.stopPreview")}
+                            </>
+                          ) : (
+                            <>
+                              <Play size={11} /> {t("sounds.preview")}
+                            </>
+                          )}
                         </button>
                         <button
                           className="btn btn-sm btn-primary"
@@ -4407,9 +4498,9 @@ function HelioVoxInner({
         );
       })()}
 
-      {(busyMsg || toast) && (
+      {(clipDragHud || busyMsg || toast) && (
         <div className="glass-strong status-toast">
-          {busyMsg ? `⏳ ${busyMsg}` : toast}
+          {clipDragHud ? `🎚️ ${clipDragHud}` : busyMsg ? `⏳ ${busyMsg}` : toast}
         </div>
       )}
     </div>

@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "로컬 파일 삭제",
   "sounds.aiDeletedOk": "\"{name}\" 삭제됨",
   "sounds.aiHint": "동일한 GEMINI_API_KEY로 44.1kHz 스테레오 MP3를 생성해 로컬에 자동 저장합니다(즐겨찾기·이름변경·삭제 가능). 짧은 초를 입력하면 부드럽게 페이드아웃 트리밍됩니다.",
-  "sounds.emptyAi": "아직 생성된 AI 음악이 없습니다. 위에서 스타일을 입력하고 음악 생성을 눌러주세요."
+  "sounds.emptyAi": "아직 생성된 AI 음악이 없습니다. 위에서 스타일을 입력하고 음악 생성을 눌러주세요.",
+  "sounds.stopPreview": "정지"
 }

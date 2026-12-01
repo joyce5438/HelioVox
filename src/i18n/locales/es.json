@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "Eliminar archivo local",
   "sounds.aiDeletedOk": "Eliminado \"{name}\"",
   "sounds.aiHint": "Usa tu misma GEMINI_API_KEY para generar MP3 estéreo 44.1kHz guardados localmente (favoritos, renombrar o eliminar). Las duraciones más cortas se recortan con fade-out suave.",
-  "sounds.emptyAi": "Aún no hay música IA generada. Escribe un estilo arriba y pulsa Generar música."
+  "sounds.emptyAi": "Aún no hay música IA generada. Escribe un estilo arriba y pulsa Generar música.",
+  "sounds.stopPreview": "Detener"
 }

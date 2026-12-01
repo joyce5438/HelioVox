@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "删除本地文件",
   "sounds.aiDeletedOk": "已删除「{name}」",
   "sounds.aiHint": "使用同一把 GEMINI_API_KEY 生成 44.1kHz 立体声 MP3 并自动保存于本地（可加星标、重命名或删除）。若指定较短秒数将自动平滑淡出裁切；纯音效建议使用「效果音实验室」或「Mixkit」。",
-  "sounds.emptyAi": "尚未生成任何 AI 配乐。输入风格描述并点击「生成配乐」，完成后会自动保存在这里。"
+  "sounds.emptyAi": "尚未生成任何 AI 配乐。输入风格描述并点击「生成配乐」，完成后会自动保存在这里。",
+  "sounds.stopPreview": "停止"
 }

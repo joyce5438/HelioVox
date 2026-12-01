@@ -574,7 +574,7 @@ async fn main() {
                         "resources": { "subscribe": false, "listChanged": false },
                         "prompts": { "listChanged": false }
                     },
-                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.0" },
+                    "serverInfo": { "name": "heliovox-mcp", "version": "1.4.2" },
                     "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, Lyria AI music generation, and 40 full-parity tools."
                 }
             })),

@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "Supprimer le fichier local",
   "sounds.aiDeletedOk": "Supprimé « {name} »",
   "sounds.aiHint": "Utilise votre GEMINI_API_KEY pour générer des MP3 stéréo 44.1kHz enregistrés en local (favoris, renommer, supprimer). Les durées courtes sont coupées avec fondu enchaîné.",
-  "sounds.emptyAi": "Aucune musique IA générée pour l'instant. Saisissez un style ci-dessus et cliquez sur Générer."
+  "sounds.emptyAi": "Aucune musique IA générée pour l'instant. Saisissez un style ci-dessus et cliquez sur Générer.",
+  "sounds.stopPreview": "Arrêter"
 }

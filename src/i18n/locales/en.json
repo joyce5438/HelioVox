@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "Delete local file",
   "sounds.aiDeletedOk": "Deleted \"{name}\"",
   "sounds.aiHint": "Uses your same GEMINI_API_KEY to generate 44.1kHz stereo MP3s saved locally (star, rename, or delete anytime). Shorter custom durations are auto-trimmed with a smooth fade-out. For crisp SFX, use SoundEffect-Lab or Mixkit.",
-  "sounds.emptyAi": "No AI music generated yet. Enter a style prompt above and click Generate Music."
+  "sounds.emptyAi": "No AI music generated yet. Enter a style prompt above and click Generate Music.",
+  "sounds.stopPreview": "Stop"
 }

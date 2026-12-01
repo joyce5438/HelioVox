@@ -182,5 +182,6 @@
   "sounds.aiDeleteBtn": "刪除本機檔案",
   "sounds.aiDeletedOk": "已刪除「{name}」",
   "sounds.aiHint": "使用同一把 GEMINI_API_KEY 生成 44.1kHz 立體聲 MP3 並自動儲存於本機（可加星號、重命名或刪除）。若指定較短秒數將自動平滑淡出裁切；純音效建議使用「効果音ラボ」或「Mixkit」。",
-  "sounds.emptyAi": "尚未生成任何 AI 配樂。輸入風格描述並點選「生成配樂」，完成後會自動儲存在這裡。"
+  "sounds.emptyAi": "尚未生成任何 AI 配樂。輸入風格描述並點選「生成配樂」，完成後會自動儲存在這裡。",
+  "sounds.stopPreview": "停止"
 }

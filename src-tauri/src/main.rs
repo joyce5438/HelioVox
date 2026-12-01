@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
-const APP_VERSION: &str = "1.4.0";
+const APP_VERSION: &str = "1.4.2";
 
 #[derive(Clone)]
 struct SharedState {
