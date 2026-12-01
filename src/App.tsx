@@ -23,6 +23,7 @@ import {
   Scissors,
   Search,
   Settings,
+  SkipBack,
   Sparkles,
   Star,
   Sun,
@@ -171,12 +172,37 @@ function HelioVoxInner({
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [tagGroupIdx, setTagGroupIdx] = useState<number>(0);
-  const [pxPerSec, setPxPerSec] = useState<number>(64);
+  const [pxPerSec, setPxPerSec] = useState<number>(80);
   const [playheadSec, setPlayheadSec] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [vuLevels, setVuLevels] = useState<number[]>([20, 35, 28, 45, 30]);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // GPU-accelerated 60-120fps playhead refs (zero React re-renders during playback!)
+  const playheadSecRef = useRef<number>(0);
+  const pxPerSecRef = useRef<number>(80);
+  const playheadElRef = useRef<HTMLDivElement | null>(null);
+  const timecodeElRef = useRef<HTMLSpanElement | null>(null);
+  const lanesScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    pxPerSecRef.current = pxPerSec;
+    if (playheadElRef.current) {
+      playheadElRef.current.style.transform = `translate3d(${playheadSecRef.current * pxPerSec}px, 0, 0)`;
+    }
+  }, [pxPerSec]);
+
+  const seekPlayhead = useCallback((sec: number) => {
+    const clamped = Math.max(0, sec);
+    playheadSecRef.current = clamped;
+    setPlayheadSec(clamped);
+    if (playheadElRef.current) {
+      playheadElRef.current.style.transform = `translate3d(${clamped * pxPerSecRef.current}px, 0, 0)`;
+    }
+    if (timecodeElRef.current) {
+      timecodeElRef.current.textContent = formatTimecode(clamped);
+    }
+  }, []);
 
   // Undo/Redo stacks (up to 100 steps)
   const [undoStack, setUndoStack] = useState<Project[]>([]);
@@ -422,7 +448,7 @@ function HelioVoxInner({
     }
     audioPoolRef.current = [];
     triggeredClipsRef.current.clear();
-    setVuLevels([14, 18, 16, 20, 14]);
+    setPlayheadSec(playheadSecRef.current);
   }, []);
 
   const getClipEffSpeed = useCallback(
@@ -573,7 +599,7 @@ function HelioVoxInner({
     stopPlayback();
     setIsPlaying(true);
     playStartWallRef.current = performance.now();
-    playStartSecRef.current = playheadSec;
+    playStartSecRef.current = playheadSecRef.current;
     triggeredClipsRef.current = new Set();
 
     const anySolo = project.tracks.some((t) => t.solo);
@@ -582,9 +608,23 @@ function HelioVoxInner({
     const tick = () => {
       const elapsed = (performance.now() - playStartWallRef.current) / 1000;
       const cur = playStartSecRef.current + elapsed;
-      setPlayheadSec(cur);
+      playheadSecRef.current = cur;
 
-      let activeCount = 0;
+      // Direct GPU transform + LED timecode update at 60-120fps (zero React re-renders!)
+      const xPx = cur * pxPerSecRef.current;
+      if (playheadElRef.current) {
+        playheadElRef.current.style.transform = `translate3d(${xPx}px, 0, 0)`;
+      }
+      if (timecodeElRef.current) {
+        timecodeElRef.current.textContent = formatTimecode(cur);
+      }
+      if (lanesScrollRef.current) {
+        const sc = lanesScrollRef.current;
+        if (xPx > sc.scrollLeft + sc.clientWidth * 0.85) {
+          sc.scrollLeft = xPx - sc.clientWidth * 0.25;
+        }
+      }
+
       for (const clip of project.clips) {
         const track = trackMap.get(clip.track_id);
         if (!track || track.muted || (anySolo && !track.solo)) continue;
@@ -592,7 +632,6 @@ function HelioVoxInner({
         const effDur = getClipEffDur(clip, track);
         const clipEnd = clip.start_sec + effDur;
         if (cur >= clip.start_sec && cur < clipEnd) {
-          activeCount++;
           if (!triggeredClipsRef.current.has(clip.id)) {
             triggeredClipsRef.current.add(clip.id);
             const audio = new Audio(convertFileSrc(clip.file_path));
@@ -611,27 +650,15 @@ function HelioVoxInner({
         }
       }
 
-      if (activeCount > 0) {
-        setVuLevels([
-          35 + Math.random() * 55,
-          45 + Math.random() * 50,
-          55 + Math.random() * 45,
-          40 + Math.random() * 55,
-          30 + Math.random() * 50,
-        ]);
-      } else {
-        setVuLevels([12, 16, 14, 18, 12]);
-      }
-
       if (cur >= totalDurationSec) {
         stopPlayback();
-        setPlayheadSec(0);
+        seekPlayhead(0);
         return;
       }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  }, [project, playheadSec, totalDurationSec, stopPlayback]);
+  }, [project, totalDurationSec, stopPlayback, seekPlayhead, getClipEffSpeed, getClipEffDur]);
 
   const toggleTheme = useCallback(async () => {
     if (!settings) return;
@@ -714,7 +741,7 @@ function HelioVoxInner({
           else startPlayback();
           break;
         case "jump_start":
-          setPlayheadSec(0);
+          seekPlayhead(0);
           break;
       }
     });
@@ -2132,9 +2159,41 @@ function HelioVoxInner({
   }
 
   const timelineWidth = Math.max(960, Math.ceil(totalDurationSec * pxPerSec));
-  const tickStep = pxPerSec >= 80 ? 2 : 5;
-  const ticks: number[] = [];
-  for (let t = 0; t <= totalDurationSec; t += tickStep) ticks.push(t);
+  const majorStep = pxPerSec >= 110 ? 1 : pxPerSec >= 55 ? 2 : 5;
+  const minorStep = pxPerSec >= 110 ? 0.5 : 1;
+  const subStep = pxPerSec >= 110 ? 0.1 : pxPerSec >= 55 ? 0.2 : 0.5;
+  const majorTicks: number[] = [];
+  for (let sec = 0; sec <= totalDurationSec + 0.001; sec += majorStep) {
+    majorTicks.push(Math.round(sec * 10) / 10);
+  }
+  const minorTicks: number[] = [];
+  for (let sec = 0; sec <= totalDurationSec + 0.001; sec += minorStep) {
+    const r = Math.round(sec * 10) / 10;
+    if (Math.abs(r % majorStep) > 0.01) minorTicks.push(r);
+  }
+  const subTicks: number[] = [];
+  for (let sec = 0; sec <= totalDurationSec + 0.001; sec += subStep) {
+    const r = Math.round(sec * 10) / 10;
+    if (Math.abs(r % minorStep) > 0.01) subTicks.push(r);
+  }
+
+  const startRulerScrub = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const rulerEl = e.currentTarget;
+    const updateFromClientX = (clientX: number) => {
+      const rect = rulerEl.getBoundingClientRect();
+      const sec = Math.max(0, Math.min(totalDurationSec, (clientX - rect.left) / pxPerSec));
+      seekPlayhead(sec);
+    };
+    updateFromClientX(e.clientX);
+    const onMove = (ev: MouseEvent) => updateFromClientX(ev.clientX);
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
 
   return (
     <div
@@ -2170,25 +2229,12 @@ function HelioVoxInner({
           </span>
         </div>
 
-        {/* Y2K Broadcast LED Deck */}
-        <div className="broadcast-deck">
+        {/* Clean Broadcast ON AIR Status Badge (Transport Deck lives on Timeline below) */}
+        <div className="broadcast-deck" style={{ padding: "4px 12px" }}>
           <span className={`on-air-pill ${isPlaying ? "live" : ""}`}>
             <span className="on-air-dot" />
             ON AIR
           </span>
-          <button
-            className="btn btn-icon btn-primary"
-            onClick={() => (isPlaying ? stopPlayback() : startPlayback())}
-            title="播放 / 暫停 (Space)"
-          >
-            {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-          </button>
-          <div className="led-timecode">{formatTimecode(playheadSec)}</div>
-          <div className="vu-bars" aria-label="VU Meter">
-            {vuLevels.map((lvl, idx) => (
-              <div key={idx} className="vu-bar" style={{ height: `${Math.round(lvl)}%` }} />
-            ))}
-          </div>
         </div>
 
         <div className="top-actions">
@@ -2268,7 +2314,7 @@ function HelioVoxInner({
                     setInspectorTab("director");
                     if (clip) {
                       setSelectedClipId(clip.id);
-                      setPlayheadSec(clip.start_sec);
+                      seekPlayhead(clip.start_sec);
                     }
                   }}
                 >
@@ -2730,9 +2776,39 @@ function HelioVoxInner({
           onMouseDown={(e) => startEdgeResize("timeline", e)}
         />
         <div className="panel-header">
-          <div className="panel-title">
-            <Layers size={15} color="var(--accent)" />
-            {t("timeline.title")}
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div className="panel-title">
+              <Layers size={15} color="var(--accent)" />
+              {t("timeline.title")}
+            </div>
+            {/* Pro Timeline Transport Deck (Right next to your edit cursor!) */}
+            <div className="timeline-transport">
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: 26, height: 26 }}
+                onClick={() => {
+                  if (isPlaying) stopPlayback();
+                  seekPlayhead(0);
+                }}
+                title="Jump to Start (⌘←)"
+              >
+                <SkipBack size={12} />
+              </button>
+              <button
+                className="btn btn-icon btn-primary"
+                style={{ width: 30, height: 30 }}
+                onClick={() => (isPlaying ? stopPlayback() : startPlayback())}
+                title="Play / Pause (Space)"
+              >
+                {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+              </button>
+              <div className="led-timecode" style={{ padding: "3px 9px", fontSize: 12.5 }}>
+                <span ref={timecodeElRef}>{formatTimecode(playheadSec)}</span>
+                <span style={{ opacity: 0.45, marginLeft: 5, fontSize: 11 }}>
+                  / {formatTimecode(totalDurationSec)}
+                </span>
+              </div>
+            </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <button
@@ -2941,19 +3017,26 @@ function HelioVoxInner({
             ))}
           </div>
 
-          <div className="lanes-scroll">
+          <div className="lanes-scroll" ref={lanesScrollRef}>
             <div className="lanes-canvas" style={{ width: timelineWidth }}>
               <div
                 className="time-ruler"
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const sec = Math.max(0, (e.clientX - rect.left) / pxPerSec);
-                  setPlayheadSec(sec);
-                }}
+                style={{ cursor: "ew-resize" }}
+                onMouseDown={startRulerScrub}
               >
-                {ticks.map((t) => (
-                  <div key={t} className="ruler-tick" style={{ left: t * pxPerSec }}>
-                    {formatTimecode(t).slice(0, 5)}
+                {subTicks.map((s) => (
+                  <div key={`sub-${s}`} className="ruler-sub-tick" style={{ left: s * pxPerSec }} />
+                ))}
+                {minorTicks.map((s) => (
+                  <div
+                    key={`min-${s}`}
+                    className="ruler-minor-tick"
+                    style={{ left: s * pxPerSec, height: 9 }}
+                  />
+                ))}
+                {majorTicks.map((s) => (
+                  <div key={`maj-${s}`} className="ruler-tick" style={{ left: s * pxPerSec }}>
+                    {formatTimecode(s).slice(0, 5)}
                   </div>
                 ))}
               </div>
@@ -3093,7 +3176,13 @@ function HelioVoxInner({
                 );
               })}
 
-              <div className="playhead-line" style={{ left: playheadSec * pxPerSec }} />
+              <div
+                ref={playheadElRef}
+                className="playhead-line"
+                style={{ transform: `translate3d(${playheadSec * pxPerSec}px, 0, 0)` }}
+              >
+                <div className="playhead-cap" />
+              </div>
             </div>
           </div>
         </div>
