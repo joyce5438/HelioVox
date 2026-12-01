@@ -1,6 +1,6 @@
 {
   "app.tagline": "原生 macOS 多轨 AI 语音与播客广播制作工作室",
-  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 种多语种官方声线＋云端声线克隆）、25 种官方人声动作标签、多轨交错时间轴、日本 効果音ラボ 与 Mixkit 影视配乐库、-16 LUFS 母带与 SRT 导出，以及 36 项全功能 MCP 双向 AI 协作。",
+  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 种多语种官方声线＋云端声线克隆）、25 种官方人声动作标签、多轨交错时间轴、日本 効果音ラボ 与 Mixkit 影视配乐库、-16 LUFS 母带与 SRT 导出，以及 50 项全功能 MCP 双向 AI 协作。",
   "hub.title": "项目大厅",
   "hub.subtitle": "选择已有节目继续剪辑，或创建全新的多轨语音项目",
   "hub.newProject": "新建空白项目",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ 亮色模式",
   "settings.themeDark": "🌙 暗色模式",
   "settings.defaultGap": "新项目默认对话间距（秒）",
-  "settings.mcpToggleTitle": "启用本地 MCP 实时协作服务器（36 项全功能工具）",
+  "settings.mcpToggleTitle": "启用本地 MCP 实时协作服务器（50 项全功能工具）",
   "settings.mcpToggleDesc": "允许 Antigravity、Claude、Cursor、Codex 等 AI 实时读取与操作项目、脚本、声线、音效库与导出。",
   "settings.mcpRunning": "运行中",
   "settings.mcpStopped": "已停用",

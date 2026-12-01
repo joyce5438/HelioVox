@@ -25,7 +25,7 @@ export const LOCALE_PRESETS: Record<LocaleCode, LocalePresets> = {
     ],
     buildUniversalAiPrompt: (url) =>
       `你現在已連接到我電腦上的原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室「HelioVox」（透過 heliovox MCP 伺服器，位址 ${url}）。
-請先呼叫 \`heliovox_capabilities\` 與 \`heliovox_project_get\` 了解全部 36 項操作工具與目前專案狀態。
+請先呼叫 \`heliovox_capabilities\` 與 \`heliovox_project_get\` 了解全部 50 項操作工具與目前專案狀態。
 協作規範：
 1. \`display_text\` 保持乾淨正確（匯出 SRT 字幕用），不要放動作標籤；
 2. 官方 25 種人聲動作標籤（如 <chuckle>、<short pause>、<breath>、<sigh>）請插在 \`tts_text\`；
@@ -49,7 +49,7 @@ export const LOCALE_PRESETS: Record<LocaleCode, LocalePresets> = {
     ],
     buildUniversalAiPrompt: (url) =>
       `你现在已连接到我电脑上的原生 macOS 多轨 AI 语音与播客工作室「HelioVox」（MCP 地址 ${url}）。
-请先调用 \`heliovox_capabilities\` 与 \`heliovox_project_get\` 了解全部 36 项工具与当前项目状态。
+请先调用 \`heliovox_capabilities\` 与 \`heliovox_project_get\` 了解全部 50 项工具与当前项目状态。
 请严格保持 \`display_text\` 为干净字幕，将官方 25 种动作标签放入 \`tts_text\`，整句情绪写入 \`style\`；批量生成前请先调用 \`heliovox_tts_estimate\` 汇报预估费用；免费配乐与音效可使用 \`heliovox_sounds_builtin\`、\`heliovox_sounds_browse_jp\` 或 \`heliovox_sounds_search_mixkit\`。`,
   },
   en: {
@@ -68,7 +68,7 @@ export const LOCALE_PRESETS: Record<LocaleCode, LocalePresets> = {
     ],
     buildUniversalAiPrompt: (url) =>
       `You are connected to HelioVox (native macOS multi-track AI voice & podcast studio) via the heliovox MCP server (${url}).
-Call \`heliovox_capabilities\` and \`heliovox_project_get\` first to inspect all 36 tools and the live project.
+Call \`heliovox_capabilities\` and \`heliovox_project_get\` first to inspect all 50 tools and the live project.
 Rules:
 1. Keep \`display_text\` clean for SRT subtitles (no vocal tags);
 2. Place official Gemini inline vocal tags (<chuckle>, <short pause>, <breath>, etc.) inside \`tts_text\`;
@@ -92,7 +92,7 @@ Rules:
     ],
     buildUniversalAiPrompt: (url) =>
       `あなたはネイティブ macOS ポッドキャスト制作スタジオ「HelioVox」に MCP 経由（${url}）で接続されています。
-まず \`heliovox_capabilities\` と \`heliovox_project_get\` を呼び出して全36ツールと現在のプロジェクトを確認してください。
+まず \`heliovox_capabilities\` と \`heliovox_project_get\` を呼び出して全50ツールと現在のプロジェクトを確認してください。
 ルール：字幕用の \`display_text\` は綺麗に保ち、公式25種の動作タグ（<chuckle> や <short pause> 等）は \`tts_text\` に、文全体の演出は \`style\` に記入してください。一括生成前に必ず \`heliovox_tts_estimate\` で概算費用を確認し、無料BGM・効果音は \`heliovox_sounds_builtin\`、\`heliovox_sounds_browse_jp\`（効果音ラボ）、\`heliovox_sounds_search_mixkit\` を活用してください。`,
   },
   ko: {
@@ -111,7 +111,7 @@ Rules:
     ],
     buildUniversalAiPrompt: (url) =>
       `당신은 네이티브 macOS 팟캐스트 제작 스튜디오 'HelioVox'에 MCP(${url})로 연결되어 있습니다.
-먼저 \`heliovox_capabilities\`와 \`heliovox_project_get\`을 호출해 36개 도구와 현재 프로젝트 상태를 확인하세요.
+먼저 \`heliovox_capabilities\`와 \`heliovox_project_get\`을 호출해 50개 도구와 현재 프로젝트 상태를 확인하세요.
 규칙: 자막용 \`display_text\`는 깔끔하게 유지하고, 공식 25종 보컬 태그는 \`tts_text\`에, 문장 전체 연출은 \`style\`에 작성하세요. 일괄 생성 전 반드시 \`heliovox_tts_estimate\`로 예상 비용을 확인하고, 무료 BGM/효과음은 \`heliovox_sounds_builtin\`, \`heliovox_sounds_search_mixkit\`, \`heliovox_sounds_browse_jp\`를 사용하세요.`,
   },
   es: {
@@ -130,7 +130,7 @@ Rules:
     ],
     buildUniversalAiPrompt: (url) =>
       `Estás conectado al estudio nativo de macOS «HelioVox» mediante el servidor MCP (${url}).
-Llama primero a \`heliovox_capabilities\` y \`heliovox_project_get\` para conocer las 36 herramientas y el proyecto activo.
+Llama primero a \`heliovox_capabilities\` y \`heliovox_project_get\` para conocer las 50 herramientas y el proyecto activo.
 Reglas: mantén \`display_text\` limpio para subtítulos SRT; inserta las 25 etiquetas vocales oficiales en \`tts_text\`; escribe el tono general en \`style\`; consulta \`heliovox_tts_estimate\` antes de generar en lote; usa \`heliovox_sounds_builtin\`, \`heliovox_sounds_search_mixkit\` o \`heliovox_sounds_browse_jp\` para música y SFX gratuitos sin API Key.`,
   },
   fr: {
@@ -149,7 +149,7 @@ Reglas: mantén \`display_text\` limpio para subtítulos SRT; inserta las 25 eti
     ],
     buildUniversalAiPrompt: (url) =>
       `Vous êtes connecté au studio natif macOS « HelioVox » via le serveur MCP (${url}).
-Appelez d'abord \`heliovox_capabilities\` et \`heliovox_project_get\` pour découvrir les 36 outils et le projet actif.
+Appelez d'abord \`heliovox_capabilities\` et \`heliovox_project_get\` pour découvrir les 50 outils et le projet actif.
 Règles : gardez \`display_text\` propre pour les sous-titres SRT ; placez les 25 balises vocales officielles dans \`tts_text\` ; indiquez le ton global dans \`style\` ; appelez \`heliovox_tts_estimate\` avant toute génération en lot ; utilisez \`heliovox_sounds_builtin\`, \`heliovox_sounds_search_mixkit\` ou \`heliovox_sounds_browse_jp\` pour les musiques et SFX gratuits sans clé API.`,
   },
 };

@@ -1,6 +1,6 @@
 {
   "app.tagline": "ネイティブ macOS マルチトラック AI 音声・ポッドキャスト制作スタジオ",
-  "app.aboutDesc": "Google Gemini 3.8 Flash TTS（多言語対応30種の公式ボイス＋ボイスクローン）、公式25種の音声タグ、マルチトラック・タイムライン、効果音ラボ＆Mixkit映像用BGM・効果音ライブラリ、-16 LUFSマスタリング＆SRT書き出し、36種のフル機能MCP連携を搭載。",
+  "app.aboutDesc": "Google Gemini 3.8 Flash TTS（多言語対応30種の公式ボイス＋ボイスクローン）、公式25種の音声タグ、マルチトラック・タイムライン、効果音ラボ＆Mixkit映像用BGM・効果音ライブラリ、-16 LUFSマスタリング＆SRT書き出し、50種のフル機能MCP連携を搭載。",
   "hub.title": "プロジェクトハブ",
   "hub.subtitle": "既存のエピソードを開くか、新しいマルチトラック音声プロジェクトを作成します",
   "hub.newProject": "新規プロジェクトを作成",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ ライト",
   "settings.themeDark": "🌙 ダーク",
   "settings.defaultGap": "新規プロジェクトの既定セリフ間隔（秒）",
-  "settings.mcpToggleTitle": "ローカル MCP リアルタイム連携サーバーを有効化（全36ツール）",
+  "settings.mcpToggleTitle": "ローカル MCP リアルタイム連携サーバーを有効化（全50ツール）",
   "settings.mcpToggleDesc": "Antigravity、Claude、Cursor、Codex などの AI からプロジェクト・台本・ボイス・効果音・書き出しを直接操作できます。",
   "settings.mcpRunning": "稼働中",
   "settings.mcpStopped": "停止中",

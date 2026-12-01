@@ -1,6 +1,6 @@
 {
   "app.tagline": "네이티브 macOS 멀티트랙 AI 보이스 & 팟캐스트 방송 제작 스튜디오",
-  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(다국어 공식 30종 보이스 + 보이스 클로닝), 공식 25종 보컬 태그, 멀티트랙 타임라인, 일본 SoundEffect-Lab & Mixkit 영상 BGM·효과음 라이브러리, -16 LUFS 마스터링 & SRT 내보내기, 36개 풀기능 MCP 연동을 제공합니다.",
+  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(다국어 공식 30종 보이스 + 보이스 클로닝), 공식 25종 보컬 태그, 멀티트랙 타임라인, 일본 SoundEffect-Lab & Mixkit 영상 BGM·효과음 라이브러리, -16 LUFS 마스터링 & SRT 내보내기, 50개 풀기능 MCP 연동을 제공합니다.",
   "hub.title": "프로젝트 허브",
   "hub.subtitle": "기존 에피소드를 이어서 편집하거나 새 멀티트랙 보이스 프로젝트를 만드세요",
   "hub.newProject": "새 빈 프로젝트",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ 라이트",
   "settings.themeDark": "🌙 다크",
   "settings.defaultGap": "새 프로젝트 기본 대사 간격 (초)",
-  "settings.mcpToggleTitle": "로컬 MCP 실시간 협업 서버 활성화 (36개 전체 도구)",
+  "settings.mcpToggleTitle": "로컬 MCP 실시간 협업 서버 활성화 (50개 전체 도구)",
   "settings.mcpToggleDesc": "Antigravity, Claude, Cursor, Codex 등 AI 에이전트가 프로젝트, 대본, 보이스, 효과음 및 내보내기를 실시간 제어할 수 있습니다.",
   "settings.mcpRunning": "실행 중",
   "settings.mcpStopped": "비활성",

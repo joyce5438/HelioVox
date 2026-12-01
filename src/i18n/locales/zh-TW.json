@@ -1,6 +1,6 @@
 {
   "app.tagline": "原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室",
-  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 種多語系官方聲線＋雲端聲線複製）、25 種官方人聲動作標籤、多軌交錯時間軸、日本 効果音ラボ 與 Mixkit 影視配樂庫、-16 LUFS 母帶與 SRT 匯出，以及 36 項全功能 MCP 雙向 AI 協作。",
+  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 種多語系官方聲線＋雲端聲線複製）、25 種官方人聲動作標籤、多軌交錯時間軸、日本 効果音ラボ 與 Mixkit 影視配樂庫、-16 LUFS 母帶與 SRT 匯出，以及 50 項全功能 MCP 雙向 AI 協作。",
   "hub.title": "專案大廳",
   "hub.subtitle": "選擇既有節目繼續剪輯，或建立全新的多軌語音專案",
   "hub.newProject": "新建空白專案",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ 亮色模式",
   "settings.themeDark": "🌙 暗色模式",
   "settings.defaultGap": "新專案預設對話間距（秒）",
-  "settings.mcpToggleTitle": "啟用本機 MCP 即時協作伺服器（36 項全功能工具）",
+  "settings.mcpToggleTitle": "啟用本機 MCP 即時協作伺服器（50 項全功能工具）",
   "settings.mcpToggleDesc": "允許 Antigravity、Claude、Cursor、Codex 等 AI 即時讀取與操作專案、腳本、聲線、音效庫與匯出。",
   "settings.mcpRunning": "運行中",
   "settings.mcpStopped": "已停用",

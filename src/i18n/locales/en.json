@@ -1,6 +1,6 @@
 {
   "app.tagline": "Native macOS Multi-Track AI Voice & Podcast Broadcast Studio",
-  "app.aboutDesc": "Powered by Google Gemini 3.8 Flash TTS (30 multilingual prebuilt voices + voice cloning), 25 official inline vocal tags, multi-track staggered timeline, Japan SoundEffect-Lab & Envato Mixkit stock music/SFX, -16 LUFS mastering + SRT export, and 36 full-parity MCP tools.",
+  "app.aboutDesc": "Powered by Google Gemini 3.8 Flash TTS (30 multilingual prebuilt voices + voice cloning), 25 official inline vocal tags, multi-track staggered timeline, Japan SoundEffect-Lab & Envato Mixkit stock music/SFX, -16 LUFS mastering + SRT export, and 50 full-parity MCP tools.",
   "hub.title": "Project Hub",
   "hub.subtitle": "Resume an existing episode or create a new multi-track voice project",
   "hub.newProject": "New Blank Project",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ Light",
   "settings.themeDark": "🌙 Dark",
   "settings.defaultGap": "Default dialogue gap for new projects (sec)",
-  "settings.mcpToggleTitle": "Enable Local MCP Live-Sync Server (36 Full-Parity Tools)",
+  "settings.mcpToggleTitle": "Enable Local MCP Live-Sync Server (50 Full-Parity Tools)",
   "settings.mcpToggleDesc": "Allows Antigravity, Claude, Cursor, Codex, and other AI agents to read and control projects, scripts, voices, sounds, and mastering live.",
   "settings.mcpRunning": "Running",
   "settings.mcpStopped": "Disabled",

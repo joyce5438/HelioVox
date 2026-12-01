@@ -1,6 +1,6 @@
 {
   "app.tagline": "Studio macOS natif multipiste de voix IA et de production de podcast",
-  "app.aboutDesc": "Propulsé par Google Gemini 3.8 Flash TTS (30 voix officielles multilingues + clonage vocal), 25 balises vocales officielles, timeline multipiste, bibliothèques SoundEffect-Lab & Mixkit, mastering -16 LUFS + SRT et 36 outils MCP.",
+  "app.aboutDesc": "Propulsé par Google Gemini 3.8 Flash TTS (30 voix officielles multilingues + clonage vocal), 25 balises vocales officielles, timeline multipiste, bibliothèques SoundEffect-Lab & Mixkit, mastering -16 LUFS + SRT et 50 outils MCP.",
   "hub.title": "Centre de projets",
   "hub.subtitle": "Reprenez un épisode existant ou créez un nouveau projet vocal multipiste",
   "hub.newProject": "Nouveau projet vierge",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ Clair",
   "settings.themeDark": "🌙 Sombre",
   "settings.defaultGap": "Pause par défaut entre dialogues (sec)",
-  "settings.mcpToggleTitle": "Activer le serveur local MCP en temps réel (36 outils)",
+  "settings.mcpToggleTitle": "Activer le serveur local MCP en temps réel (50 outils)",
   "settings.mcpToggleDesc": "Permet à Antigravity, Claude, Cursor, Codex et d'autres agents IA de piloter projets, scripts, voix, sons et export.",
   "settings.mcpRunning": "Actif",
   "settings.mcpStopped": "Désactivé",

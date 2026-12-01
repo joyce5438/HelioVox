@@ -1,6 +1,6 @@
 {
   "app.tagline": "Estudio nativo de macOS para voz IA multipista y producción de pódcast",
-  "app.aboutDesc": "Impulsado por Google Gemini 3.8 Flash TTS (30 voces oficiales multilingües + clonación), 25 etiquetas vocales oficiales, línea de tiempo multipista, SoundEffect-Lab y Mixkit para música/SFX de video, masterización -16 LUFS + SRT y 36 herramientas MCP.",
+  "app.aboutDesc": "Impulsado por Google Gemini 3.8 Flash TTS (30 voces oficiales multilingües + clonación), 25 etiquetas vocales oficiales, línea de tiempo multipista, SoundEffect-Lab y Mixkit para música/SFX de video, masterización -16 LUFS + SRT y 50 herramientas MCP.",
   "hub.title": "Centro de proyectos",
   "hub.subtitle": "Continúa un episodio existente o crea un nuevo proyecto de voz multipista",
   "hub.newProject": "Nuevo proyecto en blanco",
@@ -76,7 +76,7 @@
   "settings.themeLight": "☀️ Claro",
   "settings.themeDark": "🌙 Oscuro",
   "settings.defaultGap": "Pausa predeterminada entre diálogos (seg)",
-  "settings.mcpToggleTitle": "Activar servidor local MCP en tiempo real (36 herramientas)",
+  "settings.mcpToggleTitle": "Activar servidor local MCP en tiempo real (50 herramientas)",
   "settings.mcpToggleDesc": "Permite a Antigravity, Claude, Cursor, Codex y otros agentes IA controlar proyectos, guiones, voces, sonidos y exportación.",
   "settings.mcpRunning": "Activo",
   "settings.mcpStopped": "Desactivado",

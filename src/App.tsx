@@ -2981,7 +2981,7 @@ function HelioVoxInner({
           >
             <ArrowLeft size={13} /> {t("top.backToHub")}
           </button>
-          <div className="sunflower-badge" title="HelioVox 1.1.0">
+          <div className="sunflower-badge" title="HelioVox 1.5.0">
             <Sun size={18} strokeWidth={2.5} />
           </div>
           <input
