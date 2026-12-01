@@ -563,6 +563,156 @@ fn delete_ai_music(id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn translate_project(
+    state: tauri::State<'_, SharedState>,
+    project_dir: Option<String>,
+    target_language_code: String,
+    target_language_name: String,
+    new_name: Option<String>,
+    keep_bgm_sfx: Option<bool>,
+    auto_generate_tts: Option<bool>,
+) -> Result<Project, String> {
+    translate_project_core(
+        state.inner(),
+        project_dir,
+        target_language_code,
+        target_language_name,
+        new_name,
+        keep_bgm_sfx.unwrap_or(true),
+        auto_generate_tts.unwrap_or(false),
+    )
+    .await
+}
+
+pub(crate) async fn translate_project_core(
+    st: &SharedState,
+    project_dir: Option<String>,
+    target_language_code: String,
+    target_language_name: String,
+    new_name: Option<String>,
+    keep_bgm_sfx: bool,
+    auto_generate_tts: bool,
+) -> Result<Project, String> {
+    let source = if let Some(dir) = project_dir.filter(|s| !s.trim().is_empty()) {
+        storage::load_project_from_dir(&dir)?
+    } else {
+        st.project.lock().unwrap().clone()
+    };
+
+    let settings = st.settings.lock().unwrap().clone();
+    if settings.api_key.trim().is_empty() {
+        return Err("請先在偏好設定填入 GEMINI_API_KEY".to_string());
+    }
+
+    let translated_items = gemini::translate_script_lines(
+        &settings.api_key,
+        &target_language_name,
+        &target_language_code,
+        &source.lines,
+    )
+    .await?;
+
+    let tr_map: std::collections::HashMap<String, gemini::TranslatedLineItem> = translated_items
+        .into_iter()
+        .map(|it| (it.id.clone(), it))
+        .collect();
+
+    let new_id = format!("proj-{}", &uuid::Uuid::new_v4().to_string()[..8]);
+    let new_dir = storage::app_support_dir().join("projects").join(&new_id);
+    let new_audio_dir = new_dir.join("audio");
+    std::fs::create_dir_all(&new_audio_dir).map_err(|e| e.to_string())?;
+
+    let short_tag = target_language_code
+        .split('-')
+        .next()
+        .unwrap_or("TR")
+        .to_uppercase();
+    let final_name = new_name
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| format!("{} [{}]", source.name, short_tag));
+
+    let next_tracks = if keep_bgm_sfx {
+        source.tracks.clone()
+    } else {
+        source
+            .tracks
+            .iter()
+            .filter(|t| t.kind == "speaker")
+            .cloned()
+            .collect()
+    };
+
+    let next_lines: Vec<models::ScriptLine> = source
+        .lines
+        .iter()
+        .map(|l| {
+            let mut nl = l.clone();
+            if let Some(tr) = tr_map.get(&l.id) {
+                nl.display_text = tr.display_text.clone();
+                nl.tts_text = tr.tts_text.clone();
+                if !tr.style.trim().is_empty() {
+                    nl.style = tr.style.clone();
+                }
+            }
+            nl.takes = Vec::new();
+            nl.active_take_id = None;
+            nl
+        })
+        .collect();
+
+    // Preserve BGM / SFX clips cleanly, copying project-local audio files so the new project is self-contained
+    let mut next_clips: Vec<models::TimelineClip> = Vec::new();
+    if keep_bgm_sfx {
+        let old_dir = std::path::PathBuf::from(&source.project_dir);
+        for clip in &source.clips {
+            if clip.line_id.is_some() {
+                continue;
+            }
+            let mut nc = clip.clone();
+            let src_path = std::path::PathBuf::from(&clip.file_path);
+            if src_path.starts_with(&old_dir) && src_path.exists() {
+                if let Some(fname) = src_path.file_name() {
+                    let dest = new_audio_dir.join(fname);
+                    if std::fs::copy(&src_path, &dest).is_ok() {
+                        nc.file_path = dest.to_string_lossy().to_string();
+                    }
+                }
+            }
+            next_clips.push(nc);
+        }
+    }
+
+    let mut new_project = Project {
+        id: new_id,
+        name: final_name,
+        project_dir: new_dir.to_string_lossy().to_string(),
+        default_gap_sec: source.default_gap_sec,
+        ripple_edit: source.ripple_edit,
+        tracks: next_tracks,
+        lines: next_lines,
+        clips: next_clips,
+    };
+
+    storage::save_project(&new_project)?;
+    {
+        let mut p = st.project.lock().unwrap();
+        *p = new_project.clone();
+    }
+    st.emit_project();
+
+    if auto_generate_tts && !new_project.lines.is_empty() {
+        let line_ids: Vec<String> = new_project.lines.iter().map(|l| l.id.clone()).collect();
+        for lid in line_ids {
+            let _ = run_generate_line(st, &lid).await?;
+        }
+        new_project = st.project.lock().unwrap().clone();
+    }
+
+    Ok(new_project)
+}
+
+#[tauri::command]
 fn trim_clip_silence(
     state: State<'_, SharedState>,
     clip_id: Option<String>,
@@ -969,6 +1119,7 @@ fn main() {
             delete_ai_music,
             trim_clip_silence,
             auto_duck_bgm,
+            translate_project,
             export_master,
         ])
         .run(tauri::generate_context!())

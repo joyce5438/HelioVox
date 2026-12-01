@@ -7,7 +7,7 @@
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
 **7.6 MB DMG · 14 MB Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8 TTS & Lyria AI Music · 50-Tool Live MCP Server**
 
-[![Version](https://img.shields.io/badge/release-v1.5.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
@@ -32,6 +32,10 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 ---
 
 ## Key Features
+
+### 🌐 One-Click Multi-Language Script Translation & Multilingual Voice Cloning
+- **One Script → 24+ Languages in the Exact Same Voices**: Click **`🌐 Translate`** from any project in the **Studio** or **Project Hub** to translate your entire podcast script into **24+ Gemini TTS languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, Thai, Vietnamese, and more) via **Gemini 3.8 Flash** using your same `GEMINI_API_KEY`.
+- **Same Cloned Voices Across Languages**: Automatically duplicates your project (never overwriting the original), preserves all speaker voices — **including your cloned voices** — plus BGM & SFX tracks, keeps inline vocal tags (`<chuckle>`, `<short pause>`, etc.) intact, and optionally batch-synthesizes the full dubbed episode + aligned `.srt` subtitles in one click.
 
 ### 🎙️ Gemini 3.8 Flash TTS Studio (30 Voices · 24+ Languages)
 - **All 30 Official Multilingual Prebuilt Voices** (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) — every voice natively speaks **24+ languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, and more) with automatic language detection and **zero unwanted translation**.
@@ -76,7 +80,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox_1.5.0_aarch64.dmg`** (or **`HelioVox-1.5.0-macOS-arm64.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox_1.5.1_aarch64.dmg`** (or **`HelioVox-1.5.1-macOS-arm64.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

@@ -1224,7 +1224,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 }
             }),
         )
-        // --- v1.5.0 Pro DAW & Playback Controls ---
+        // --- v1.5.1 Pro DAW & Playback Controls ---
         .route(
             "/api/timeline/auto_duck",
             post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpAutoDuckReq>| async move {
@@ -1420,6 +1420,52 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 }
                 let list = s.favorite_sounds.clone();
                 (StatusCode::OK, Json(json!({"ok": true, "favorites": list})))
+            }),
+        )
+        // --- Project Multi-Language Translation ---
+        .route(
+            "/api/project/translate",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(body): Json<Value>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let project_dir = body.get("project_dir").and_then(|v| v.as_str()).map(String::from);
+                let target_language_code = body
+                    .get("target_language_code")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("en-US")
+                    .to_string();
+                let target_language_name = body
+                    .get("target_language_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("English (US)")
+                    .to_string();
+                let new_name = body.get("new_name").and_then(|v| v.as_str()).map(String::from);
+                let keep_bgm_sfx = body.get("keep_bgm_sfx").and_then(|v| v.as_bool()).unwrap_or(true);
+                let auto_generate_tts = body
+                    .get("auto_generate_tts")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                match crate::translate_project_core(
+                    &st,
+                    project_dir,
+                    target_language_code.clone(),
+                    target_language_name.clone(),
+                    new_name,
+                    keep_bgm_sfx,
+                    auto_generate_tts,
+                )
+                .await
+                {
+                    Ok(proj) => {
+                        st.emit_ai_activity(
+                            &format!("Translated Project → {target_language_name}"),
+                            None,
+                        );
+                        (StatusCode::OK, Json(json!({"ok": true, "project": proj})))
+                    }
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
             }),
         )
         // --- Export & Updates ---

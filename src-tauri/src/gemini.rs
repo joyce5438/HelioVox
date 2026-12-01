@@ -505,3 +505,97 @@ pub async fn sync_google_replicated_voices(api_key: &str) -> Result<Vec<VoicePro
     }
     Ok(out)
 }
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct TranslatedLineItem {
+    pub id: String,
+    pub display_text: String,
+    pub tts_text: String,
+    #[serde(default)]
+    pub style: String,
+}
+
+pub async fn translate_script_lines(
+    api_key: &str,
+    target_language_name: &str,
+    target_language_code: &str,
+    lines: &[crate::models::ScriptLine],
+) -> Result<Vec<TranslatedLineItem>, String> {
+    if lines.is_empty() {
+        return Ok(Vec::new());
+    }
+    let clean_key = decode_keychain_secret(api_key);
+    if clean_key.is_empty() {
+        return Err("請先在偏好設定填入 GEMINI_API_KEY".to_string());
+    }
+
+    let items_json: Vec<Value> = lines
+        .iter()
+        .map(|l| {
+            json!({
+                "id": l.id,
+                "speaker": l.speaker_name,
+                "display_text": l.display_text,
+                "tts_text": if l.tts_text.trim().is_empty() { &l.display_text } else { &l.tts_text },
+                "style": l.style,
+            })
+        })
+        .collect();
+
+    let prompt = format!(
+        "You are a professional broadcast podcast script localizer and dubbing translator.\n\
+         Translate all script lines below naturally into {target_language_name} ({target_language_code}).\n\
+         Rules:\n\
+         1. Make the dialogue sound natural, warm, and conversational in {target_language_name} (never stiff or literal).\n\
+         2. Keep `display_text` clean for SRT subtitles (NO angle-bracket tags like <chuckle> or <short pause>).\n\
+         3. In `tts_text`, STRICTLY preserve any Gemini inline vocal tags such as <chuckle>, <laugh>, <sigh>, <gasp>, <short pause>, <medium pause>, <long pause>, <breath>, <whisper>, etc. at their natural positions.\n\
+         4. If `style` is non-empty, adapt it concisely in English for voice delivery in {target_language_name}; if empty, keep it empty.\n\
+         5. Return ONLY a JSON array of objects with exact keys: `id`, `display_text`, `tts_text`, `style`, preserving the exact order and `id` of every input item.\n\n\
+         Input JSON:\n{}",
+        serde_json::to_string_pretty(&items_json).unwrap_or_default()
+    );
+
+    let client = crate::http::long_client();
+    let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+    let body = json!({
+        "contents": [{
+            "role": "user",
+            "parts": [{ "text": prompt }]
+        }],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.3
+        }
+    });
+
+    let resp = client
+        .post(url)
+        .header("x-goog-api-key", &clean_key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("Gemini 翻譯請求失敗: {e}"))?;
+
+    let status = resp.status();
+    let txt = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("Gemini 翻譯錯誤 ({status}): {txt}"));
+    }
+
+    let root: Value = serde_json::from_str(&txt).map_err(|e| format!("解析翻譯回應失敗: {e}"))?;
+    let raw_text = root
+        .pointer("/candidates/0/content/parts/0/text")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "Gemini 翻譯未回傳內容".to_string())?;
+
+    let trimmed = raw_text
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+
+    let parsed: Vec<TranslatedLineItem> = serde_json::from_str(trimmed)
+        .map_err(|e| format!("翻譯 JSON 格式解析失敗: {e}\n原始回應: {trimmed}"))?;
+    Ok(parsed)
+}

@@ -138,6 +138,33 @@ function formatTimecode(sec: number): string {
   return `${String(mins).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${String(centi).padStart(2, "0")}`;
 }
 
+const TTS_TRANSLATE_LANGUAGES = [
+  { code: "en-US", tag: "EN", label: "English (US)", englishName: "English (US)" },
+  { code: "en-GB", tag: "EN-UK", label: "English (UK)", englishName: "English (UK)" },
+  { code: "zh-TW", tag: "ZH-TW", label: "繁體中文（台灣）", englishName: "Traditional Chinese (Taiwan Mandarin)" },
+  { code: "zh-CN", tag: "ZH-CN", label: "简体中文", englishName: "Simplified Chinese (Mandarin)" },
+  { code: "ja-JP", tag: "JA", label: "日本語", englishName: "Japanese" },
+  { code: "ko-KR", tag: "KO", label: "한국어", englishName: "Korean" },
+  { code: "es-ES", tag: "ES", label: "Español", englishName: "Spanish" },
+  { code: "fr-FR", tag: "FR", label: "Français", englishName: "French" },
+  { code: "de-DE", tag: "DE", label: "Deutsch", englishName: "German" },
+  { code: "it-IT", tag: "IT", label: "Italiano", englishName: "Italian" },
+  { code: "pt-BR", tag: "PT", label: "Português (Brasil)", englishName: "Portuguese (Brazil)" },
+  { code: "th-TH", tag: "TH", label: "ไทย", englishName: "Thai" },
+  { code: "vi-VN", tag: "VI", label: "Tiếng Việt", englishName: "Vietnamese" },
+  { code: "id-ID", tag: "ID", label: "Bahasa Indonesia", englishName: "Indonesian" },
+  { code: "hi-IN", tag: "HI", label: "हिन्दी", englishName: "Hindi" },
+  { code: "ar-EG", tag: "AR", label: "العربية", englishName: "Arabic" },
+  { code: "ru-RU", tag: "RU", label: "Русский", englishName: "Russian" },
+  { code: "nl-NL", tag: "NL", label: "Nederlands", englishName: "Dutch" },
+  { code: "pl-PL", tag: "PL", label: "Polski", englishName: "Polish" },
+  { code: "tr-TR", tag: "TR", label: "Türkçe", englishName: "Turkish" },
+  { code: "sv-SE", tag: "SV", label: "Svenska", englishName: "Swedish" },
+  { code: "uk-UA", tag: "UK", label: "Українська", englishName: "Ukrainian" },
+  { code: "ro-RO", tag: "RO", label: "Română", englishName: "Romanian" },
+  { code: "ta-IN", tag: "TA", label: "தமிழ்", englishName: "Tamil" },
+];
+
 export default function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
 
@@ -233,7 +260,7 @@ function HelioVoxInner({
   const [inspectorWidth, setInspectorWidth] = useState<number>(370);
   const [timelineHeight, setTimelineHeight] = useState<number>(305);
 
-  // Apple-style popover menus & v1.5.0 signature polish states
+  // Apple-style popover menus & v1.5.1 signature polish states
   const [hubViewMode, setHubViewMode] = useState<"grid" | "list">(() => {
     try {
       return localStorage.getItem("heliovox_hub_view") === "list" ? "list" : "grid";
@@ -390,8 +417,16 @@ function HelioVoxInner({
 
   // Modals
   const [activeModal, setActiveModal] = useState<
-    null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about"
+    null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about" | "translate"
   >(null);
+
+  // Translate / Multi-language Dub Modal state
+  const [translateSource, setTranslateSource] = useState<{ projectDir: string | null; name: string } | null>(null);
+  const [translateTargetCode, setTranslateTargetCode] = useState<string>("en-US");
+  const [translateNewName, setTranslateNewName] = useState<string>("");
+  const [translateKeepBgm, setTranslateKeepBgm] = useState<boolean>(true);
+  const [translateAutoTts, setTranslateAutoTts] = useState<boolean>(false);
+  const [translating, setTranslating] = useState<boolean>(false);
 
   // Settings & Updater state
   const [settingsTab, setSettingsTab] = useState<"general" | "ai" | "mcp" | "updates">("general");
@@ -2204,11 +2239,174 @@ function HelioVoxInner({
     [presets, mcpServerUrl]
   );
 
+  const openTranslateModal = (source: { projectDir: string | null; name: string }) => {
+    const defaultCode = locale === "en" ? "ja-JP" : "en-US";
+    const langObj = TTS_TRANSLATE_LANGUAGES.find((l) => l.code === defaultCode) || TTS_TRANSLATE_LANGUAGES[0];
+    setTranslateSource(source);
+    setTranslateTargetCode(langObj.code);
+    setTranslateNewName(`${source.name} [${langObj.tag}]`);
+    setTranslateKeepBgm(true);
+    setTranslateAutoTts(false);
+    setActiveModal("translate");
+  };
+
+  const handleConfirmTranslate = async () => {
+    if (!translateSource || translating) return;
+    const langObj =
+      TTS_TRANSLATE_LANGUAGES.find((l) => l.code === translateTargetCode) || TTS_TRANSLATE_LANGUAGES[0];
+    setTranslating(true);
+    setBusyMsg(
+      translateAutoTts
+        ? t("translate.busyWithTts", { lang: langObj.label })
+        : t("translate.busy", { lang: langObj.label })
+    );
+    try {
+      if (!translateSource.projectDir) {
+        await flushProjectSave();
+      }
+      const created = await invoke<Project>("translate_project", {
+        projectDir: translateSource.projectDir,
+        targetLanguageCode: langObj.code,
+        targetLanguageName: langObj.englishName,
+        newName: translateNewName.trim() || null,
+        keepBgmSfx: translateKeepBgm,
+        autoGenerateTts: translateAutoTts,
+      });
+      await refreshProjects();
+      setActiveModal(null);
+      enterProject(created);
+      showToast(t("translate.done", { name: created.name }));
+    } catch (e) {
+      showToast(String(e));
+    } finally {
+      setTranslating(false);
+      setBusyMsg(null);
+    }
+  };
+
+  const renderTranslateModal = () => {
+    if (!translateSource) return null;
+    return (
+      <div className="modal-backdrop" onClick={() => !translating && setActiveModal(null)}>
+        <div className="glass-strong modal-box" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+              <Globe size={16} color="var(--accent)" />
+              {t("translate.title")}
+            </span>
+            <button className="btn btn-icon" disabled={translating} onClick={() => setActiveModal(null)}>
+              <X size={14} />
+            </button>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+              {t("translate.desc", { name: translateSource.name })}
+            </div>
+
+            <div className="slider-row">
+              <span>{t("translate.targetLang")}</span>
+              <select
+                className="select-input"
+                value={translateTargetCode}
+                disabled={translating}
+                onChange={(e) => {
+                  const nextCode = e.target.value;
+                  const prevObj = TTS_TRANSLATE_LANGUAGES.find((l) => l.code === translateTargetCode);
+                  const nextObj = TTS_TRANSLATE_LANGUAGES.find((l) => l.code === nextCode);
+                  setTranslateTargetCode(nextCode);
+                  if (nextObj) {
+                    const base = prevObj
+                      ? translateNewName.replace(new RegExp(`\\s*\\[${prevObj.tag}\\]$`), "")
+                      : translateSource.name;
+                    setTranslateNewName(`${base} [${nextObj.tag}]`);
+                  }
+                }}
+              >
+                {TTS_TRANSLATE_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label} — {lang.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="slider-row">
+              <span>{t("translate.newProjectName")}</span>
+              <input
+                className="text-input"
+                disabled={translating}
+                value={translateNewName}
+                onChange={(e) => setTranslateNewName(e.target.value)}
+              />
+            </div>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 12.5,
+                color: "var(--text-primary)",
+                userSelect: "none",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={translateKeepBgm}
+                disabled={translating}
+                onChange={(e) => setTranslateKeepBgm(e.target.checked)}
+              />
+              {t("translate.keepBgm")}
+            </label>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 12.5,
+                color: "var(--text-primary)",
+                userSelect: "none",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={translateAutoTts}
+                disabled={translating}
+                onChange={(e) => setTranslateAutoTts(e.target.checked)}
+              />
+              {t("translate.autoTts")}
+            </label>
+
+            <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
+              {t("translate.note")}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+              <button className="btn" disabled={translating} onClick={() => setActiveModal(null)}>
+                {t("common.cancel")}
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={translating}
+                onClick={() => void handleConfirmTranslate()}
+              >
+                <Globe size={13} />
+                {translating ? t("translate.running") : t("translate.confirm")}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // Rich Custom About & Software Update Modal
   const renderAboutModal = () => (
     <AboutModal
       t={t}
-      version="1.5.0"
+      version="1.5.1"
       checkingUpdate={checkingUpdate}
       updateResult={updateResult}
       onCheckUpdates={() => void handleCheckUpdates()}
@@ -2502,7 +2700,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.0</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.1</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -2807,6 +3005,16 @@ function HelioVoxInner({
                       </span>
                       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <button
+                          className="btn btn-sm btn-icon"
+                          title={t("translate.tooltip")}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTranslateModal({ projectDir: ps.project_dir, name: ps.name });
+                          }}
+                        >
+                          <Globe size={12} />
+                        </button>
+                        <button
                           className="btn btn-sm btn-icon hub-del-btn"
                           title={t("hub.delete")}
                           onClick={async (e) => {
@@ -2890,6 +3098,16 @@ function HelioVoxInner({
                         <FolderOpen size={12} /> {t("hub.open")}
                       </button>
                       <button
+                        className="btn btn-sm btn-icon"
+                        title={t("translate.tooltip")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openTranslateModal({ projectDir: ps.project_dir, name: ps.name });
+                        }}
+                      >
+                        <Globe size={12} />
+                      </button>
+                      <button
                         className="btn btn-sm btn-icon hub-del-btn"
                         title={t("hub.delete")}
                         onClick={async (e) => {
@@ -2913,10 +3131,11 @@ function HelioVoxInner({
           )}
         </main>
 
-        {/* Allow opening Voices, Settings & About directly from Project Hub */}
+        {/* Allow opening Voices, Settings, About & Translate directly from Project Hub */}
         {activeModal === "voices" && renderVoiceStudioModal()}
         {activeModal === "settings" && renderSettingsModal()}
         {activeModal === "about" && renderAboutModal()}
+        {activeModal === "translate" && renderTranslateModal()}
       {(busyMsg || toast) && (
           <div className="glass-strong status-toast">{busyMsg ? `⏳ ${busyMsg}` : toast}</div>
         )}
@@ -2981,7 +3200,7 @@ function HelioVoxInner({
           >
             <ArrowLeft size={13} /> {t("top.backToHub")}
           </button>
-          <div className="sunflower-badge" title="HelioVox 1.5.0">
+          <div className="sunflower-badge" title="HelioVox 1.5.1">
             <Sun size={18} strokeWidth={2.5} />
           </div>
           <input
@@ -3064,6 +3283,13 @@ function HelioVoxInner({
               {t("script.title", { count: project.lines.length })}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
+              <button
+                className="btn btn-sm"
+                title={t("translate.tooltip")}
+                onClick={() => openTranslateModal({ projectDir: null, name: project.name })}
+              >
+                <Globe size={13} /> {t("translate.btn")}
+              </button>
               <button className="btn btn-sm" onClick={handleAddLine}>
                 <Plus size={13} /> {t("script.addLine")}
               </button>
@@ -4438,12 +4664,12 @@ function HelioVoxInner({
                   </div>
                   <div className="tag-bar">
                     {[
-                      "Lo-Fi 咖啡廳鋼琴 90 BPM 溫暖放鬆",
-                      "現代新聞廣播開場 輕快自信 112 BPM",
-                      "深夜爵士電鋼琴 柔和低音 82 BPM",
-                      "科技評論脈動合成器 俐落現代 108 BPM",
-                      "溫馨故事原聲吉他 輕柔撥弦 96 BPM",
-                      "懸疑紀實低頻氛圍 緊張沉穩 76 BPM",
+                      t("sounds.aiPreset1"),
+                      t("sounds.aiPreset2"),
+                      t("sounds.aiPreset3"),
+                      t("sounds.aiPreset4"),
+                      t("sounds.aiPreset5"),
+                      t("sounds.aiPreset6"),
                     ].map((preset) => (
                       <button
                         key={preset}
@@ -4935,9 +5161,10 @@ function HelioVoxInner({
         />
       )}
 
-      {/* MODAL: Tabbed macOS Preferences & About */}
+      {/* MODAL: Tabbed macOS Preferences, About & Multi-Language Translate */}
       {activeModal === "settings" && renderSettingsModal()}
       {activeModal === "about" && renderAboutModal()}
+      {activeModal === "translate" && renderTranslateModal()}
 
       {/* MODAL: Export Master */}
       {activeModal === "export" && (
