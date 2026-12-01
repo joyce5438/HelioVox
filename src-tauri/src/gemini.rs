@@ -46,7 +46,7 @@ pub async fn test_api_key(api_key: &str) -> Result<String, String> {
     if clean.is_empty() {
         return Err("API Key 為空".to_string());
     }
-    let client = reqwest::Client::new();
+    let client = crate::http::client();
     let resp = client
         .get("https://generativelanguage.googleapis.com/v1beta/voices?pageSize=1")
         .header("x-goog-api-key", &clean)
@@ -95,7 +95,7 @@ pub async fn synthesize_line_wav(
     style: &str,
     out_wav_path: &str,
 ) -> Result<(), String> {
-    let client = reqwest::Client::new();
+    let client = crate::http::long_client();
     let lang = detect_tts_language(tts_text);
     let style_clean = if style.trim().is_empty() {
         if lang == "zh-TW" {
@@ -280,10 +280,7 @@ pub async fn generate_lyria_music(
         }
     }
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(180))
-        .build()
-        .map_err(|e| format!("HTTP client error: {e}"))?;
+    let client = crate::http::long_client();
 
     let payload = json!({
         "model": model_id,
@@ -425,7 +422,7 @@ pub async fn create_replicated_voice(
         }
     });
 
-    let client = reqwest::Client::new();
+    let client = crate::http::long_client();
     let resp = client
         .post("https://generativelanguage.googleapis.com/v1beta/voices")
         .header("x-goog-api-key", api_key)
@@ -465,7 +462,7 @@ pub async fn create_replicated_voice(
 }
 
 pub async fn sync_google_replicated_voices(api_key: &str) -> Result<Vec<VoiceProfile>, String> {
-    let client = reqwest::Client::new();
+    let client = crate::http::client();
     let resp = client
         .get("https://generativelanguage.googleapis.com/v1beta/voices?type=replicated")
         .header("x-goog-api-key", api_key)

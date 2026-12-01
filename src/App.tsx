@@ -37,6 +37,11 @@ import {
   X,
 } from "lucide-react";
 import { I18nProvider, SUPPORTED_LOCALES, useI18n, type LocaleCode } from "./i18n";
+import { AboutModal } from "./components/AboutModal";
+import { CostEstimateModal } from "./components/CostEstimateModal";
+import { ExportModal } from "./components/ExportModal";
+import { ImportScriptModal } from "./components/ImportScriptModal";
+import { WaveformBars } from "./components/WaveformBars";
 import type {
   AppSettings,
   CostEstimate,
@@ -397,14 +402,45 @@ function HelioVoxInner({
     setViewMode("studio");
   }, []);
 
+  const pendingSaveRef = useRef<Project | null>(null);
+  const saveDebounceRef = useRef<number | null>(null);
+
+  const flushProjectSave = useCallback(async () => {
+    if (saveDebounceRef.current) {
+      window.clearTimeout(saveDebounceRef.current);
+      saveDebounceRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    pendingSaveRef.current = null;
+    try {
+      await invoke("update_project", { project: pending });
+    } catch (e) {
+      showToast(`存檔失敗：${String(e)}`);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    const onBeforeUnload = () => {
+      const pending = pendingSaveRef.current;
+      if (pending) {
+        pendingSaveRef.current = null;
+        void invoke("update_project", { project: pending });
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
   const closeCurrentProject = useCallback(async () => {
+    await flushProjectSave();
     if (project) {
       await invoke("update_project", { project }).catch(() => {});
     }
     await refreshProjects();
     setViewMode("hub");
     setActiveModal(null);
-  }, [project, refreshProjects]);
+  }, [project, refreshProjects, flushProjectSave]);
 
   const commitProject = useCallback(
     async (next: Project, recordUndo = true) => {
@@ -413,17 +449,29 @@ function HelioVoxInner({
         setRedoStack([]);
       }
       setProject(next);
-      try {
-        await invoke("update_project", { project: next });
-      } catch (e) {
-        showToast(`存檔失敗：${String(e)}`);
+      pendingSaveRef.current = next;
+      if (saveDebounceRef.current) {
+        window.clearTimeout(saveDebounceRef.current);
+        saveDebounceRef.current = null;
+      }
+      if (recordUndo) {
+        await flushProjectSave();
+      } else {
+        saveDebounceRef.current = window.setTimeout(() => {
+          void flushProjectSave();
+        }, 350);
       }
     },
-    [project, showToast]
+    [project, flushProjectSave]
   );
 
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0 || !project) return;
+    if (saveDebounceRef.current) {
+      window.clearTimeout(saveDebounceRef.current);
+      saveDebounceRef.current = null;
+    }
+    pendingSaveRef.current = null;
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
     setRedoStack((s) => [...s, project]);
@@ -433,6 +481,11 @@ function HelioVoxInner({
 
   const handleRedo = useCallback(() => {
     if (redoStack.length === 0 || !project) return;
+    if (saveDebounceRef.current) {
+      window.clearTimeout(saveDebounceRef.current);
+      saveDebounceRef.current = null;
+    }
+    pendingSaveRef.current = null;
     const next = redoStack[redoStack.length - 1];
     setRedoStack((s) => s.slice(0, -1));
     setUndoStack((s) => [...s, project]);
@@ -1874,84 +1927,15 @@ function HelioVoxInner({
 
   // Rich Custom About & Software Update Modal
   const renderAboutModal = () => (
-    <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-      <div className="glass-strong modal-box" style={{ width: "min(520px, 94vw)" }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <span>{t("about.title")}</span>
-          <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
-            <X size={14} />
-          </button>
-        </div>
-
-        <div className="about-hero">
-          <div className="about-sunflower">
-            <Sun size={34} strokeWidth={2.4} />
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
-          <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.4.3 (macOS Native · Apple Silicon / Universal)
-          </div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
-            {t("app.tagline")}
-          </div>
-          <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65, maxWidth: 420 }}>
-            {t("app.aboutDesc")}
-          </div>
-        </div>
-
-        <div className="inspector-card" style={{ gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={{ fontWeight: 700, fontSize: 12.5 }}>{t("about.updateTitle")}</span>
-            <button
-              className="btn btn-sm btn-primary"
-              disabled={checkingUpdate}
-              onClick={() => void handleCheckUpdates()}
-            >
-              <RefreshCw size={12} /> {checkingUpdate ? t("settings.checking") : t("settings.checkUpdate")}
-            </button>
-          </div>
-          {updateResult ? (
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
-              <div style={{ fontWeight: 700, color: updateResult.update_available ? "var(--accent-text)" : "var(--text-primary)" }}>
-                {updateResult.status_message}
-              </div>
-              {updateResult.release_notes && (
-                <div style={{ marginTop: 4, fontSize: 11.5, color: "var(--text-muted)" }}>
-                  {updateResult.release_notes}
-                </div>
-              )}
-              {updateResult.update_available && updateResult.download_url && (
-                <button
-                  className="btn btn-sm btn-primary"
-                  style={{ marginTop: 8 }}
-                  onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
-                >
-                  <ExternalLink size={12} /> 前往下載 v{updateResult.latest_version}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-              點選「檢查更新」即可比對最新 Release 版本；亦可於「偏好設定 → 軟體更新」自訂發佈伺服器網址。
-            </div>
-          )}
-        </div>
-
-        <div style={{ textAlign: "center", fontSize: 11.5, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
-          <div>
-            Created by <strong>Austin</strong> ·{" "}
-            <button
-              className="tag-chip"
-              style={{ display: "inline-flex", padding: "2px 8px", fontSize: 11 }}
-              onClick={() => void invoke("open_external_url", { url: "https://x.com/austinsayhi" })}
-            >
-              𝕏 @austinsayhi
-            </button>
-          </div>
-          <div>© 2026 Austin (HelioVox Studio) · Non-Commercial License (禁止商用)</div>
-        </div>
-      </div>
-    </div>
+    <AboutModal
+      t={t}
+      version="1.4.3"
+      checkingUpdate={checkingUpdate}
+      updateResult={updateResult}
+      onCheckUpdates={() => void handleCheckUpdates()}
+      onOpenExternal={(url) => void invoke("open_external_url", { url })}
+      onClose={() => setActiveModal(null)}
+    />
   );
 
   // Full 4-Tab macOS Preferences Center (General | AI & APIs | MCP & Agents | Updates)
@@ -3534,15 +3518,7 @@ function HelioVoxInner({
                               <span className="clip-speed-badge">{effSpeed.toFixed(2)}x</span>
                             )}
                           </div>
-                          <div className="clip-waveform">
-                            {clip.peaks.map((pk, idx) => (
-                              <div
-                                key={idx}
-                                className="wave-bar"
-                                style={{ height: `${Math.max(12, Math.round(pk * 100))}%` }}
-                              />
-                            ))}
-                          </div>
+                          <WaveformBars peaks={clip.peaks} />
                           <div
                             className="trim-handle right"
                             onMouseDown={(e) => startClipDrag(e, clip, "trim-right")}
@@ -4340,104 +4316,38 @@ function HelioVoxInner({
 
       {/* MODAL: Clear 3-Mode Script Import */}
       {activeModal === "import" && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <span>{t("import.title")}</span>
-              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
-                <X size={14} />
-              </button>
-            </div>
-
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <button
-                className={`btn btn-sm ${importMode === "both" ? "btn-active" : ""}`}
-                onClick={() => setImportMode("both")}
-              >
-                {t("import.modeBoth")}
-              </button>
-              <button
-                className={`btn btn-sm ${importMode === "tts_only" ? "btn-active" : ""}`}
-                onClick={() => setImportMode("tts_only")}
-              >
-                {t("import.modeTts")}
-              </button>
-              <button
-                className={`btn btn-sm ${importMode === "display_only" ? "btn-active" : ""}`}
-                onClick={() => setImportMode("display_only")}
-              >
-                {t("import.modeDisplay")}
-              </button>
-            </div>
-
-            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-              {importMode === "both"
-                ? t("import.descBoth")
-                : importMode === "tts_only"
-                ? t("import.descTts")
-                : t("import.descDisplay")}
-            </div>
-
-            <textarea
-              className="textarea-input"
-              rows={11}
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-              placeholder={presets.scriptPlaceholder}
-            />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button className="btn" onClick={() => setActiveModal(null)}>
-                {t("common.cancel")}
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={async () => {
-                  try {
-                    const p = await invoke<Project>("import_script_text", {
-                      rawText: importText,
-                      mode: importMode,
-                    });
-                    setProject(p);
-                    setActiveModal(null);
-                    showToast(`Imported ${p.lines.length} lines`);
-                  } catch (e) {
-                    showToast(String(e));
-                  }
-                }}
-              >
-                {t("import.confirm")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ImportScriptModal
+          t={t}
+          importMode={importMode}
+          setImportMode={setImportMode}
+          importText={importText}
+          setImportText={setImportText}
+          placeholder={presets.scriptPlaceholder}
+          onClose={() => setActiveModal(null)}
+          onConfirm={async () => {
+            try {
+              const p = await invoke<Project>("import_script_text", {
+                rawText: importText,
+                mode: importMode,
+              });
+              setProject(p);
+              setActiveModal(null);
+              showToast(`Imported ${p.lines.length} lines`);
+            } catch (e) {
+              showToast(String(e));
+            }
+          }}
+        />
       )}
 
       {/* MODAL: Cost Estimate */}
       {activeModal === "cost" && costEst && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <span>{t("cost.title")}</span>
-              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
-                <X size={14} />
-              </button>
-            </div>
-            <div className="inspector-card" style={{ fontSize: 13 }}>
-              <div>{t("cost.model")} <strong>{costEst.model}</strong></div>
-              <div>{t("cost.lines", { count: costEst.line_count, chars: costEst.total_chars })}</div>
-              <div>{t("cost.duration", { sec: costEst.est_seconds.toFixed(1) })}</div>
-              <div><strong>{t("cost.estCost", { usd: costEst.est_usd.toFixed(4) })}</strong></div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button className="btn" onClick={() => setActiveModal(null)}>
-                {t("common.cancel")}
-              </button>
-              <button className="btn btn-primary" onClick={confirmBatchGenerate}>
-                {t("cost.confirm")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CostEstimateModal
+          t={t}
+          costEst={costEst}
+          onClose={() => setActiveModal(null)}
+          onConfirm={confirmBatchGenerate}
+        />
       )}
 
       {/* MODAL: Tabbed macOS Preferences & About */}
@@ -4446,59 +4356,21 @@ function HelioVoxInner({
 
       {/* MODAL: Export Master */}
       {activeModal === "export" && (
-        <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-          <div className="glass-strong modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <span>{t("export.title")}</span>
-              <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
-                <X size={14} />
-              </button>
-            </div>
-            <div className="slider-row">
-              <span>{t("export.format")}</span>
-              <select
-                className="select-input"
-                value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value as "mp3" | "wav")}
-              >
-                <option value="mp3">{t("export.mp3Opt")}</option>
-                <option value="wav">{t("export.wavOpt")}</option>
-              </select>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={exportLufs}
-                onChange={(e) => setExportLufs(e.target.checked)}
-              />
-              {t("export.lufs")}
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={exportSrt}
-                onChange={(e) => setExportSrt(e.target.checked)}
-              />
-              {t("export.srt")}
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={exportStems}
-                onChange={(e) => setExportStems(e.target.checked)}
-              />
-              {t("export.stems")}
-            </label>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              <button className="btn" onClick={() => setActiveModal(null)}>
-                {t("common.cancel")}
-              </button>
-              <button className="btn btn-primary" onClick={handleExport}>
-                {t("export.confirm")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ExportModal
+          t={t}
+          exportFormat={exportFormat}
+          setExportFormat={setExportFormat}
+          exportLufs={exportLufs}
+          setExportLufs={setExportLufs}
+          exportSrt={exportSrt}
+          setExportSrt={setExportSrt}
+          exportStems={exportStems}
+          setExportStems={setExportStems}
+          onClose={() => setActiveModal(null)}
+          onExport={() => {
+            void flushProjectSave().then(() => handleExport());
+          }}
+        />
       )}
 
       {/* Smart Upward-Flipping Liquid Glass Context Menu (Slim & Never Clipped) */}

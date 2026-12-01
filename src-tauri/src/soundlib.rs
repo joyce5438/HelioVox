@@ -409,10 +409,7 @@ pub async fn browse_jp_soundeffect_lab(category: &str, query: &str) -> Result<Ve
         _ => "anime",
     };
     let page_url = format!("https://soundeffect-lab.info/sound/{valid_cat}/");
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(12))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::http::client();
 
     let html = client
         .get(&page_url)
@@ -516,10 +513,7 @@ pub async fn search_mixkit_sounds(kind: &str, query: &str) -> Result<Vec<SoundAs
         format!("https://mixkit.co/free-sound-effects/discover/{slug}/")
     };
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(12))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::http::client();
 
     let html = client
         .get(&url)
@@ -581,10 +575,7 @@ pub async fn search_mixkit_sounds(kind: &str, query: &str) -> Result<Vec<SoundAs
 
 /// Search curated free high-quality BGM on Unminus (zero API key, free commercial/non-commercial use).
 pub async fn search_unminus(query: &str) -> Result<Vec<SoundAsset>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::http::client();
 
     let q = query.trim();
     let is_home = q.is_empty();
@@ -721,10 +712,7 @@ pub async fn search_unminus(query: &str) -> Result<Vec<SoundAsset>, String> {
 
 /// Search Openverse official public Audio API (WordPress — CC0 / Public Domain, zero API key).
 pub async fn search_openverse(query: &str, category: &str) -> Result<Vec<SoundAsset>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::http::client();
 
     let q = if query.trim().is_empty() {
         if category == "music" { "ambient piano" } else { "whoosh" }
@@ -789,7 +777,7 @@ pub async fn search_freesound(api_key: &str, query: &str) -> Result<Vec<SoundAss
     if api_key.trim().is_empty() {
         return Err("請先於「偏好設定 → AI 引擎與金鑰」填入免費申請的 Freesound API Key".to_string());
     }
-    let client = reqwest::Client::new();
+    let client = crate::http::client();
     let resp = client
         .get("https://freesound.org/apiv2/search/text/")
         .query(&[
@@ -858,10 +846,7 @@ pub async fn download_sound_to_cache(asset_id: &str, url: &str) -> Result<String
     if dest.exists() {
         return Ok(dest.to_string_lossy().to_string());
     }
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = crate::http::client();
     let mut req = client
         .get(url)
         .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36");

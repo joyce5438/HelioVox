@@ -28,3 +28,10 @@ uuid = { version = "1", features = ["v4"] }
 hound = "3.5"
 axum = "0.8"
 dirs = "6"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+opt-level = "s"
+panic = "abort"
