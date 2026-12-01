@@ -189,6 +189,8 @@ function HelioVoxInner({
   const lanesScrollRef = useRef<HTMLDivElement | null>(null);
   const trackHeadersRef = useRef<HTMLDivElement | null>(null);
   const [settingsSavedKey, setSettingsSavedKey] = useState<number>(0);
+  const [settingsSavedVisible, setSettingsSavedVisible] = useState<boolean>(false);
+  const settingsSavedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     pxPerSecRef.current = pxPerSec;
@@ -2052,8 +2054,10 @@ function HelioVoxInner({
                     }
                   />
                 </div>
-                <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <strong>自動儲存與復原保護：</strong>每次編輯皆會即時寫入專案資料夾，並於記憶體保留最多 <strong>100 步</strong> 復原／重做記錄（<code>Cmd+Z</code> / <code>Cmd+Shift+Z</code>）。
+                <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                  <div>
+                    <strong>自動儲存與復原保護：</strong>每次編輯皆會即時寫入專案資料夾，並於記憶體保留最多 <strong>100 步</strong> 復原／重做記錄（<code>Cmd+Z</code> / <code>Cmd+Shift+Z</code>）。
+                  </div>
                 </div>
               </>
             )}
@@ -2284,16 +2288,28 @@ function HelioVoxInner({
             )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 4 }}>
-              {settingsSavedKey > 0 && (
+              {settingsSavedVisible && (
                 <span key={settingsSavedKey} className="saved-float-pill">
-                  ✓ {t("top.autoSaved")}
+                  ✓ {t("settings.saved")}
                 </span>
               )}
               <button
                 className="btn btn-primary"
                 onClick={async () => {
-                  await invoke("update_settings", { settings });
-                  setSettingsSavedKey(Date.now());
+                  try {
+                    const updated = await invoke<AppSettings>("update_settings", { settings });
+                    setSettings(updated);
+                    setSettingsSavedKey(Date.now());
+                    setSettingsSavedVisible(true);
+                    if (settingsSavedTimerRef.current) {
+                      window.clearTimeout(settingsSavedTimerRef.current);
+                    }
+                    settingsSavedTimerRef.current = window.setTimeout(() => {
+                      setSettingsSavedVisible(false);
+                    }, 2200);
+                  } catch (e) {
+                    showToast(String(e));
+                  }
                 }}
               >
                 {t("settings.save")}

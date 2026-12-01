@@ -191,5 +191,6 @@
   "sounds.filterOpenverse": "搜尋 Openverse 官方 CC0 音訊（例：piano, rain, whoosh）...",
   "sounds.ovAll": "全部 CC0",
   "sounds.ovMusic": "🎵 音樂",
-  "sounds.ovSfx": "⚡ 音效"
+  "sounds.ovSfx": "⚡ 音效",
+  "settings.saved": "已儲存"
 }

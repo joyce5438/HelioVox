@@ -191,5 +191,6 @@
   "sounds.filterOpenverse": "Buscar audio oficial CC0 en Openverse (ej: piano, rain, whoosh)...",
   "sounds.ovAll": "Todo CC0",
   "sounds.ovMusic": "🎵 Música",
-  "sounds.ovSfx": "⚡ SFX"
+  "sounds.ovSfx": "⚡ SFX",
+  "settings.saved": "Guardado"
 }
