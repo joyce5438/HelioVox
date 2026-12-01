@@ -613,11 +613,9 @@ fn get_mcp_binary_path() -> String {
             }
         }
     }
-    let dev_path = PathBuf::from(
-        "/Users/austin/Documents/antigravity/fervent-turing/HelioVox/src-tauri/target/release/heliovox-mcp",
-    );
-    if dev_path.exists() {
-        return dev_path.to_string_lossy().to_string();
+    let app_bundle_path = PathBuf::from("/Applications/HelioVox.app/Contents/MacOS/heliovox-mcp");
+    if app_bundle_path.exists() {
+        return app_bundle_path.to_string_lossy().to_string();
     }
     "heliovox-mcp".to_string()
 }

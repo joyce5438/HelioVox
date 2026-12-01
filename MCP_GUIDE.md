@@ -10,7 +10,7 @@ HelioVox 內建原生 Rust MCP Server（`heliovox-mcp`），支援 **36 項完�
 {
   "mcpServers": {
     "heliovox": {
-      "command": "/Users/austin/Documents/antigravity/fervent-turing/HelioVox/src-tauri/target/release/heliovox-mcp",
+      "command": "/Applications/HelioVox.app/Contents/MacOS/heliovox-mcp",
       "env": {
         "HELIOVOX_URL": "http://127.0.0.1:17920",
         "HELIOVOX_TOKEN": ""
