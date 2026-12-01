@@ -7,7 +7,7 @@
 ### 原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
 **支援 Google Gemini 3.8 Flash TTS · 36 項全功能即時 MCP 協作 · Apple Liquid Glass 介面**
 
-[![Version](https://img.shields.io/badge/release-v1.3.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.3.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20Flash%20TTS-30%20聲線%20%C2%B7%2024%2B%20語言-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -43,7 +43,7 @@
 
 ## 快速安裝（macOS）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox-1.3.1-macOS-arm64.dmg`**（或 `.zip`）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox-1.3.2-macOS-arm64.dmg`**（或 `.zip`）。
 2. 將 **HelioVox.app** 拖入「應用程式」資料夾開啟。
 3. 開啟 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`，即可開始製作！
 

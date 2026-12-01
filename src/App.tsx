@@ -184,6 +184,8 @@ function HelioVoxInner({
   const playheadElRef = useRef<HTMLDivElement | null>(null);
   const timecodeElRef = useRef<HTMLSpanElement | null>(null);
   const lanesScrollRef = useRef<HTMLDivElement | null>(null);
+  const trackHeadersRef = useRef<HTMLDivElement | null>(null);
+  const [settingsSavedKey, setSettingsSavedKey] = useState<number>(0);
 
   useEffect(() => {
     pxPerSecRef.current = pxPerSec;
@@ -1605,7 +1607,7 @@ function HelioVoxInner({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version 1.3.1 (macOS Native · Apple Silicon / Universal)
+            Version 1.3.2 (macOS Native · Apple Silicon / Universal)
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}
@@ -1844,7 +1846,7 @@ function HelioVoxInner({
                       {t("settings.mcpToggleDesc")}
                     </div>
                   </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 12.5, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
                     <input
                       type="checkbox"
                       checked={settings.mcp_enabled ?? true}
@@ -1953,7 +1955,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.1</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.3.2</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -2002,13 +2004,17 @@ function HelioVoxInner({
               </>
             )}
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 4 }}>
+              {settingsSavedKey > 0 && (
+                <span key={settingsSavedKey} className="saved-float-pill">
+                  ✓ {t("top.autoSaved")}
+                </span>
+              )}
               <button
                 className="btn btn-primary"
                 onClick={async () => {
                   await invoke("update_settings", { settings });
-                  setActiveModal(null);
-                  showToast("偏好設定已儲存");
+                  setSettingsSavedKey(Date.now());
                 }}
               >
                 {t("settings.save")}
@@ -2891,7 +2897,15 @@ function HelioVoxInner({
         </div>
 
         <div className="timeline-body">
-          <div className="track-headers">
+          <div
+            className="track-headers"
+            ref={trackHeadersRef}
+            onScroll={(e) => {
+              if (lanesScrollRef.current && Math.abs(lanesScrollRef.current.scrollTop - e.currentTarget.scrollTop) > 1) {
+                lanesScrollRef.current.scrollTop = e.currentTarget.scrollTop;
+              }
+            }}
+          >
             <div className="ruler-corner">TRACKS / VOICE</div>
             {project.tracks.map((track) => (
               <div key={track.id} className="track-header-row">
@@ -3029,7 +3043,15 @@ function HelioVoxInner({
             ))}
           </div>
 
-          <div className="lanes-scroll" ref={lanesScrollRef}>
+          <div
+            className="lanes-scroll"
+            ref={lanesScrollRef}
+            onScroll={(e) => {
+              if (trackHeadersRef.current && Math.abs(trackHeadersRef.current.scrollTop - e.currentTarget.scrollTop) > 1) {
+                trackHeadersRef.current.scrollTop = e.currentTarget.scrollTop;
+              }
+            }}
+          >
             <div className="lanes-canvas" style={{ width: timelineWidth }}>
               <div
                 className="time-ruler"

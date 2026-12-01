@@ -7,7 +7,7 @@
 ### Studio macOS natif multipiste de voix IA et de production de podcast
 **Propulsé par Google Gemini 3.8 Flash TTS · Serveur MCP en direct (36 outils) · UI Apple Liquid Glass**
 
-[![Version](https://img.shields.io/badge/release-v1.3.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.3.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/Licence-Non%20Commercial%20Uniquement-EF4444?style=for-the-badge)](../LICENSE)

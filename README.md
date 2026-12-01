@@ -7,7 +7,7 @@
 ### Native macOS Multi-Track AI Voice & Podcast Broadcast Studio
 **Powered by Google Gemini 3.8 Flash TTS · 36-Tool Live MCP Server · Apple Liquid Glass UI**
 
-[![Version](https://img.shields.io/badge/release-v1.3.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.3.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Native-111827?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20Flash%20TTS-30%20Voices%20%C2%B7%2024%2B%20Languages-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-36%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
@@ -63,7 +63,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox-1.3.1-macOS-arm64.dmg`** (or `.zip`) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox-1.3.2-macOS-arm64.dmg`** (or `.zip`) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!
