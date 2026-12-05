@@ -27,7 +27,7 @@
 
 製作高品質 AI Podcast、配音解說與影片旁白，不該被迫在零散的 Python 腳本、雜亂的 WAV 資料夾與對不齊的字幕檔之間來回切換。
 
-**HelioVox** 是一款輕快流暢的 **原生 macOS（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
+**HelioVox** 是一款輕快流暢的 **原生 macOS（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
 
 ---
 
@@ -37,8 +37,8 @@
 - **一鍵轉換為其他語言**：無論在**編輯區**或**專案大廳**，點擊 **`🌐 多語版`** 即可用同一把 `GEMINI_API_KEY` 透過 **Gemini 3.8 Flash** 將整份劇本翻譯成 **24+ 種 Gemini TTS 原生支援語言**（英、中、日、韓、西、法、德、泰、越等）。
 - **原班克隆聲線跨語發聲**：自動另存全新專案（絕不覆蓋原檔），完整保留所有角色聲線（**包含你的克隆聲線**）與 BGM／音效軌，保留 `<chuckle>`、`<short pause>` 等情緒標籤，並可一鍵批次生成整集外語配音與對齊的 `.srt` 字幕。
 
-### 🎙️ 雙引擎 TTS 語音工作室：Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0（70 款官方聲線）
-- **多軌道雙引擎共存**：同一個專案裡，不同說話軌道可同時混用 **Google Gemini 3.8 Flash TTS** 與 **ByteDance Seed TTS 3.0**（軌道下拉明確標示 `[Gemini]` / `[Seed]`），右側檢視器與情緒標籤庫會自動跟隨選中台詞的軌道引擎。
+### 🎙️ 三引擎 TTS 語音工作室：Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
+- **多軌道三引擎共存**：同一個專案裡，不同說話軌道可同時混用 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0** 與 **Fish Audio S3 Pro**（軌道下拉明確標示 `[Gemini]` / `[Seed]` / `[Fish]`），右側檢視器 3 引擎切換列與情緒標籤庫會自動跟隨選中台詞的軌道引擎。
 - **Google Gemini 3.8 Flash TTS（30 聲線 · 24+ 語言）**：全部 30 款官方多語內建聲線（自動偵測語種絕不誤譯）、雲端 **聲線克隆**（20–25 秒樣本＋5 秒授權），以及全部 **25 種官方情緒標籤**（`<chuckle>`、`<laugh>`、`<short pause>`、`<sigh>` 等）。
 - **ByteDance Seed TTS 3.0（40 官方聲線 · BytePlus 國際版 & 火山引擎中國版）**：完整支援 `v3/tts/unidirectional` API、40 款官方音色與自訂克隆 `SpeakerID`、全部 **82 種官方 `[bracket]` 情緒／人聲標籤**，並支援 Gemini `<tag>` ↔ Seed `[tag]` 雙向自動轉換。
 - **Fish Audio S3 Pro（`s3-pro-free` 免費 API / `s3-pro` / `drama-3`）**：直連 Fish Audio 68 國語言 S3 Pro 引擎（預設支援免費 Fair-Use API），內建 7 大分類聲線庫（全部／預設女聲／預設男聲／常用／克隆／社群聲線／熱門聲線）、即時線上搜尋官網數萬個社群音色＋翻頁載入，並自動與 Gemini／Seed 雙向轉換情緒標籤。

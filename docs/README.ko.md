@@ -29,8 +29,8 @@
 - **원클릭 다국어 프로젝트 변환**: 스튜디오 또는 프로젝트 허브에서 **`🌐 다국어 변환`** 클릭 한 번으로 기존 `GEMINI_API_KEY`와 **Gemini 3.8 Flash**를 통해 전체 대본을 **24+ Gemini TTS 언어**로 자연스럽게 번역합니다.
 - **동일한 복제 보이스로 다국어 더빙**: 원본을 덮어쓰지 않고 새 프로젝트로 복제하며, 기존 화자 보이스(**복제 보이스 포함**)·BGM/효과음 트랙·`<chuckle>` 등 감정 태그를 모두 유지하고 원클릭 일괄 더빙＋`.srt` 자막까지 생성합니다.
 
-### 🎙️ 멀티 엔진 TTS 스튜디오: Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0 (공식 70 보이스)
-- **트랙별 멀티 엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**와 **ByteDance Seed TTS 3.0**을 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` 표시 및 인스펙터 자동 연동).
+### 🎙️ 3엔진 TTS 스튜디오: Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
+- **트랙별 3엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**를 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` / `[Fish]` 표시 및 인스펙터 자동 연동).
 - **Google Gemini 3.8 Flash TTS (30 보이스 · 24+ 언어)**: 공식 30종 다국어 보이스, 클라우드 보이스 클로닝, 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등).
 - **ByteDance Seed TTS 3.0 (공식 40 보이스 · BytePlus & Volcengine)**: 공식 `v3/tts/unidirectional` API, 40종 공식 보이스 + 커스텀 `SpeakerID`, **82종 공식 `[bracket]` 감정 태그**, Gemini `<tag>` ↔ Seed `[tag]` 양방향 자동 변환.
 - **Fish Audio S3 Pro (`s3-pro-free` 무료 API / `s3-pro` / `drama-3`)**: 68개 언어 S3 Pro 엔진, 수만 개 커뮤니티 보이스 실시간 검색·인기 차트·7개 카테고리 보이스 스튜디오 및 자동 태그 변환 지원.

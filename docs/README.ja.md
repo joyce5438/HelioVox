@@ -27,7 +27,7 @@
 
 スタジオ品質の AI ポッドキャスト・ナレーション・動画吹き替えを、散らかった API スクリプトや WAV フォルダに悩まされずに制作できます。
 
-**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
+**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
 
 ---
 
@@ -37,8 +37,8 @@
 - **1つの台本 → 24+ 言語に即変換**：編集画面やプロジェクトハブの **`🌐 多言語化`** から、既存の `GEMINI_API_KEY` を使って **Gemini 3.8 Flash** で台本全体を 24 以上の言語へ一括翻訳。
 - **同じクローンボイスのまま多言語吹き替え**：元プロジェクトを上書きせず新規複製し、話者ボイス（**クローンボイス含む**）・BGM／効果音トラック・`<chuckle>` などの感情タグをすべて維持。ワンクリックで全セリフの音声生成と `.srt` 字幕出力まで完結します。
 
-### 🎙️ マルチエンジン TTS スタジオ：Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0（公式 70 ボイス）
-- **トラックごとのマルチエンジン共存**：同じプロジェクト内で **Google Gemini 3.8 Flash TTS** と **ByteDance Seed TTS 3.0** を話者トラック別に同時混在可能（`[Gemini]` / `[Seed]` 表記＆インスペクター自動追従）。
+### 🎙️ 3エンジン TTS スタジオ：Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
+- **トラックごとの3エンジン共存**：同じプロジェクト内で **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro** を話者トラック別に同時混在可能（`[Gemini]` / `[Seed]` / `[Fish]` 表記＆インスペクター自動追従）。
 - **Google Gemini 3.8 Flash TTS（30 ボイス · 24+ 言語）**：公式 30 種の多言語ボイス、クラウド・ボイスクローン、25 種の公式感情タグ（`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` など）。
 - **ByteDance Seed TTS 3.0（公式 40 ボイス · BytePlus & Volcengine）**：公式 `v3/tts/unidirectional` API、40 種の公式ボイス＋カスタム `SpeakerID`、**82 種の公式 `[bracket]` 感情タグ**、および Gemini `<tag>` ↔ Seed `[tag]` 双方向自動変換に対応。
 - **Fish Audio S3 Pro（`s3-pro-free` 無料 API / `s3-pro` / `drama-3`）**：68 言語対応 S3 Pro エンジン、数万のコミュニティボイス検索・人気ランキング・ページネーション対応の 7 カテゴリ Voice Studio、および自動タグ変換を搭載。

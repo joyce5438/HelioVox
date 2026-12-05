@@ -27,7 +27,7 @@
 
 Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't mean juggling raw API scripts, messy WAV folders, and broken subtitles.
 
-**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
+**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
 
 ---
 
@@ -37,8 +37,8 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **One Script → 24+ Languages in the Exact Same Voices**: Click **`🌐 Translate`** from any project in the **Studio** or **Project Hub** to translate your entire podcast script into **24+ Gemini TTS languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, Thai, Vietnamese, and more) via **Gemini 3.8 Flash** using your same `GEMINI_API_KEY`.
 - **Same Cloned Voices Across Languages**: Automatically duplicates your project (never overwriting the original), preserves all speaker voices — **including your cloned voices** — plus BGM & SFX tracks, keeps inline vocal tags (`<chuckle>`, `<short pause>`, etc.) intact, and optionally batch-synthesizes the full dubbed episode + aligned `.srt` subtitles in one click.
 
-### 🎙️ Multi-Engine TTS Studio: Gemini 3.8 Flash TTS + ByteDance Seed TTS 3.0 (70 Official Voices)
-- **Per-Track Multi-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS** and **ByteDance Seed TTS 3.0** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` track prefixes), with the Inspector engine bar and tag palette automatically following the selected line's track.
+### 🎙️ 3-Engine TTS Studio: Gemini 3.8 + ByteDance Seed TTS 3.0 + Fish Audio S3 Pro
+- **Per-Track 3-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, and **Fish Audio S3 Pro** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` / `[Fish]` track prefixes), with the Inspector 3-way engine bar and tag palette automatically following the selected line's track.
 - **Google Gemini 3.8 Flash TTS (30 Voices · 24+ Languages)**: All 30 official multilingual prebuilt voices (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) with automatic language detection, cloud **Voice Cloning** (20–25s sample + 5s consent), and all **25 official inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.).
 - **ByteDance Seed TTS 3.0 (40 Official Voices · BytePlus & Volcengine)**: Supports both **BytePlus (International)** and **Volcengine (China)** `v3/tts/unidirectional` APIs, 40 curated official voices + custom cloned `SpeakerID` slots, all **82 official `[bracket]` emotion/vocal tags**, and automatic bidirectional Gemini `<tag>` ↔ Seed `[tag]` conversion.
 - **Fish Audio S3 Pro (`s3-pro-free` Free API / `s3-pro` / `drama-3`)**: Direct integration with Fish Audio's 68-language S3 Pro engine (including free tier API), live online search & pagination across **50,000+ community voices**, trending charts, personal clones, 7-category Voice Studio (`All · Preset Female · Preset Male · Quick · Cloned · Community · Trending`), and automatic Gemini `<tag>` ↔ Fish `[bracket]` tag conversion.

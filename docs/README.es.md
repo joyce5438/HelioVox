@@ -29,7 +29,7 @@
 - **Un guion → 24+ idiomas con las mismas voces**: Haz clic en **`🌐 Traducir`** desde el estudio o el centro de proyectos para traducir todo tu guion a **24+ idiomas compatibles con Gemini 3.8 TTS** mediante **Gemini 3.8 Flash** usando tu misma `GEMINI_API_KEY`.
 - **Mismas voces clonadas en todos los idiomas**: Duplica el proyecto sin sobrescribir el original, conserva todas las voces (**incluidas tus voces clonadas**), pistas BGM/SFX y etiquetas vocales (`<chuckle>`, `<short pause>`, etc.), y permite sintetizar el episodio doblado + `.srt` en un clic.
 
-### 🎙️ Estudio TTS Multimotor: Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0 (70 voces oficiales)
+### 🎙️ Estudio TTS de 3 Motores: Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
 - **Coexistencia multimotor por pista**: Combina **Google Gemini 3.8 Flash TTS** (30 voces · 24+ idiomas), **ByteDance Seed TTS 3.0** (40 voces · 82 etiquetas `[bracket]`) y **Fish Audio S3 Pro** (`s3-pro-free` gratis / `s3-pro` · búsqueda en vivo de 50,000+ voces comunitarias y tendencias) en distintas pistas del mismo proyecto (`[Gemini]` / `[Seed]` / `[Fish]`).
 - **Voice Studio, Quick-Slots y doble texto**: Hasta 8 favoritos rápidos por motor, menú **`Apply ▾`** en cada tarjeta para asignar a cualquier pista o crear una nueva, arquitectura de doble texto (`display_text` / `tts_text`) y síntesis línea por línea o por lotes con estimación de costos.
 
