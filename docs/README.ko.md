@@ -5,11 +5,11 @@
 # HelioVox
 
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
-**7.6 MB DMG · 14 MB 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS & Lyria AI 음악 · 50개 실시간 MCP 도구**
+**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria AI 음악 · 50개 실시간 MCP 도구**
 
 [![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -29,10 +29,11 @@
 - **원클릭 다국어 프로젝트 변환**: 스튜디오 또는 프로젝트 허브에서 **`🌐 다국어 변환`** 클릭 한 번으로 기존 `GEMINI_API_KEY`와 **Gemini 3.8 Flash**를 통해 전체 대본을 **24+ Gemini TTS 언어**로 자연스럽게 번역합니다.
 - **동일한 복제 보이스로 다국어 더빙**: 원본을 덮어쓰지 않고 새 프로젝트로 복제하며, 기존 화자 보이스(**복제 보이스 포함**)·BGM/효과음 트랙·`<chuckle>` 등 감정 태그를 모두 유지하고 원클릭 일괄 더빙＋`.srt` 자막까지 생성합니다.
 
-### 🎙️ Gemini 3.8 Flash TTS 스튜디오 (30 보이스 · 24+ 언어)
-- **공식 30종 다국어 보이스** 및 **클라우드 보이스 클로닝** 지원.
-- **듀얼 텍스트 구조(SRT vs. TTS)**: 자막용 `display_text`와 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등)용 `tts_text`를 분리 편집.
-- **한 줄 생성 & 일괄 생성 ＋ 사전 비용 예측**: 개별 대사 리롤(Take 1/2/3 기록)과 전체/누락 일괄 생성을 모두 지원합니다.
+### 🎙️ 멀티 엔진 TTS 스튜디오: Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0 (공식 70 보이스)
+- **트랙별 멀티 엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**와 **ByteDance Seed TTS 3.0**을 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` 표시 및 인스펙터 자동 연동).
+- **Google Gemini 3.8 Flash TTS (30 보이스 · 24+ 언어)**: 공식 30종 다국어 보이스, 클라우드 보이스 클로닝, 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등).
+- **ByteDance Seed TTS 3.0 (공식 40 보이스 · BytePlus & Volcengine)**: 공식 `v3/tts/unidirectional` API, 40종 공식 보이스 + 커스텀 `SpeakerID`, **82종 공식 `[bracket]` 감정 태그**, Gemini `<tag>` ↔ Seed `[tag]` 양방향 자동 변환.
+- **보이스 스튜디오 퀵슬롯 & 듀얼 텍스트**: 엔진별 최대 8개 즐겨찾기 퀵슬롯, 카드별 **`Apply ▾`** 트랙 바로 적용/새 트랙 생성, `display_text`/`tts_text` 분리 편집 및 한 줄/일괄 생성＋사전 비용 예측.
 
 ### ✨ 내장 Google Lyria AI 음악 생성기 & 로컬 라이브러리
 - 동일한 `GEMINI_API_KEY`로 **Lyria 3 Clip**(\$0.04) / **Lyria 3.5**(\$0.08) 44.1 kHz 스테레오 BGM 생성, 3–240초 맞춤 길이, 즐겨찾기 및 로컬 관리 지원.

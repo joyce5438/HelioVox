@@ -5,11 +5,11 @@
 # HelioVox
 
 ### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
-**7.6 MB 安裝檔 · 14 MB 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8 TTS & Lyria AI 配樂 · 50 項即時 MCP 工具**
+**13 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8 TTS、Seed TTS 3.0 & Lyria AI 配樂 · 50 項即時 MCP 工具**
 
 [![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20聲線%20%C2%B7%20AI%20配樂-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20聲線%20%C2%B7%20Lyria%20配樂-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授權-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -27,7 +27,7 @@
 
 製作高品質 AI Podcast、配音解說與影片旁白，不該被迫在零散的 Python 腳本、雜亂的 WAV 資料夾與對不齊的字幕檔之間來回切換。
 
-**HelioVox** 是一款輕快流暢的 **原生 macOS（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
+**HelioVox** 是一款輕快流暢的 **原生 macOS（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
 
 ---
 
@@ -37,11 +37,12 @@
 - **一鍵轉換為其他語言**：無論在**編輯區**或**專案大廳**，點擊 **`🌐 多語版`** 即可用同一把 `GEMINI_API_KEY` 透過 **Gemini 3.8 Flash** 將整份劇本翻譯成 **24+ 種 Gemini TTS 原生支援語言**（英、中、日、韓、西、法、德、泰、越等）。
 - **原班克隆聲線跨語發聲**：自動另存全新專案（絕不覆蓋原檔），完整保留所有角色聲線（**包含你的克隆聲線**）與 BGM／音效軌，保留 `<chuckle>`、`<short pause>` 等情緒標籤，並可一鍵批次生成整集外語配音與對齊的 `.srt` 字幕。
 
-### 🎙️ Gemini 3.8 Flash TTS 語音工作室（30 聲線 · 24+ 語言）
-- **全部 30 款官方多語內建聲線**（`Zephyr`、`Puck`、`Charon`、`Kore`、`Fenrir`、`Aoede` 等）—— 每款聲線皆原生支援 **24+ 種語言**，自動偵測語種且**絕不會誤翻譯原文**。
-- **雲端聲線克隆（Voice Cloning）**：上傳 20–25 秒說話樣本與 5 秒授權錄音，即可在可擴充的 **多引擎聲線中心** 建立專屬分身聲線（並預留本機 MLX／Kokoro／GPT-SoVITS 與第三方引擎擴充槽）。
-- **雙文本分離架構（字幕 vs. 配音）**：`display_text` 保持乾淨供 `.srt` 字幕匯出，`tts_text` 專供調整發音並一鍵插入 **全部 25 種官方 Gemini 情緒標籤**（`<chuckle>`、`<laugh>`、`<short pause>`、`<breath>`、`<sigh>`、`<gasp>`、`<whisper>` 等）與整句 **導演語氣** 指令。
-- **逐句生成與批次生成 ＋ 費用預估保護**：可隨時單句生成或重抽（完整保留 **Take 1 / Take 2 / Take 3** 歷史版本），也能一鍵批次生成「缺少音訊」或「全部重跑」，合成前皆會即時預估 USD/TWD 費用。
+### 🎙️ 雙引擎 TTS 語音工作室：Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0（70 款官方聲線）
+- **多軌道雙引擎共存**：同一個專案裡，不同說話軌道可同時混用 **Google Gemini 3.8 Flash TTS** 與 **ByteDance Seed TTS 3.0**（軌道下拉明確標示 `[Gemini]` / `[Seed]`），右側檢視器與情緒標籤庫會自動跟隨選中台詞的軌道引擎。
+- **Google Gemini 3.8 Flash TTS（30 聲線 · 24+ 語言）**：全部 30 款官方多語內建聲線（自動偵測語種絕不誤譯）、雲端 **聲線克隆**（20–25 秒樣本＋5 秒授權），以及全部 **25 種官方情緒標籤**（`<chuckle>`、`<laugh>`、`<short pause>`、`<sigh>` 等）。
+- **ByteDance Seed TTS 3.0（40 官方聲線 · BytePlus 國際版 & 火山引擎中國版）**：完整支援 `v3/tts/unidirectional` API、40 款官方音色與自訂克隆 `SpeakerID`、全部 **82 種官方 `[bracket]` 情緒／人聲標籤**，並支援 Gemini `<tag>` ↔ Seed `[tag]` 雙向自動轉換。
+- **多引擎聲線庫與常用快捷槽**：統一 4 欄位多語音色卡、80ms 即時 `24+ Langs` 懸停清單、每引擎最多 **8 組常用快捷**，以及每張卡片自帶 **`Apply ▾`** 選單直接套用到指定軌道或新建軌道。
+- **雙文本分離架構（字幕 vs. 配音）＋ 費用預估**：`display_text` 專供 `.srt` 字幕、`tts_text` 專供發音與導演語氣微調；支援逐句生成／重抽（Take 歷史）與一鍵批次生成。
 
 ### ✨ 內建 Google Lyria AI 音樂生成器與本機配樂庫
 - 共用同一把 `GEMINI_API_KEY`，透過 **Lyria 3 Clip**（30 秒 · \$0.04）或 **Lyria 3.5**（完整曲目 · \$0.08）直接生成 **44.1 kHz 立體聲專屬 BGM、片頭與氛圍襯樂**。

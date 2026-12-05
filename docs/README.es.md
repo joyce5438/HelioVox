@@ -5,11 +5,11 @@
 # HelioVox
 
 ### Estudio nativo de macOS multipista para voz IA, música y pódcast
-**DMG de 7.6 MB · App nativa macOS de 14 MB (Rust/Tauri, sin Electron) · Gemini 3.8 TTS & Lyria · 50 herramientas MCP**
+**DMG Universal macOS de 13 MB · App nativa (Rust/Tauri, sin Electron) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria · 50 herramientas MCP**
 
 [![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voces%20%C2%B7%20BGM%20IA-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voces%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Herramientas-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -29,8 +29,9 @@
 - **Un guion → 24+ idiomas con las mismas voces**: Haz clic en **`🌐 Traducir`** desde el estudio o el centro de proyectos para traducir todo tu guion a **24+ idiomas compatibles con Gemini 3.8 TTS** mediante **Gemini 3.8 Flash** usando tu misma `GEMINI_API_KEY`.
 - **Mismas voces clonadas en todos los idiomas**: Duplica el proyecto sin sobrescribir el original, conserva todas las voces (**incluidas tus voces clonadas**), pistas BGM/SFX y etiquetas vocales (`<chuckle>`, `<short pause>`, etc.), y permite sintetizar el episodio doblado + `.srt` en un clic.
 
-### 🎙️ Estudio Gemini 3.8 Flash TTS (30 voces · 24+ idiomas)
-- **30 voces oficiales multilingües** + **clonación de voz en la nube**, arquitectura de doble texto (`display_text` para `.srt` y `tts_text` con 25 etiquetas vocales), y **síntesis línea por línea o por lotes** con estimación de costos previa e historial de tomas.
+### 🎙️ Estudio TTS Multimotor: Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0 (70 voces oficiales)
+- **Coexistencia multimotor por pista**: Combina **Google Gemini 3.8 Flash TTS** (30 voces · 24+ idiomas · clonación en la nube · 25 etiquetas `<tag>`) y **ByteDance Seed TTS 3.0** (40 voces oficiales · BytePlus & Volcengine · **82 etiquetas `[bracket]`** · conversión bidireccional de etiquetas) en distintas pistas del mismo proyecto (`[Gemini]` / `[Seed]`).
+- **Voice Studio, Quick-Slots y doble texto**: Hasta 8 favoritos rápidos por motor, menú **`Apply ▾`** en cada tarjeta para asignar a cualquier pista o crear una nueva, arquitectura de doble texto (`display_text` / `tts_text`) y síntesis línea por línea o por lotes con estimación de costos.
 
 ### ✨ Generador de música IA Google Lyria y biblioteca local
 - Crea BGM estéreo a 44.1 kHz con **Lyria 3 Clip** (\$0.04) o **Lyria 3.5** (\$0.08), duración personalizada (3–240s), favoritos y guardado local automático.

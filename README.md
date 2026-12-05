@@ -5,11 +5,11 @@
 # HelioVox
 
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
-**7.6 MB DMG · 14 MB Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8 TTS & Lyria AI Music · 50-Tool Live MCP Server**
+**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria AI Music · 50-Tool Live MCP Server**
 
 [![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](LICENSE)
 
@@ -27,7 +27,7 @@
 
 Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't mean juggling raw API scripts, messy WAV folders, and broken subtitles.
 
-**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
+**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
 
 ---
 
@@ -37,11 +37,12 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **One Script → 24+ Languages in the Exact Same Voices**: Click **`🌐 Translate`** from any project in the **Studio** or **Project Hub** to translate your entire podcast script into **24+ Gemini TTS languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, Thai, Vietnamese, and more) via **Gemini 3.8 Flash** using your same `GEMINI_API_KEY`.
 - **Same Cloned Voices Across Languages**: Automatically duplicates your project (never overwriting the original), preserves all speaker voices — **including your cloned voices** — plus BGM & SFX tracks, keeps inline vocal tags (`<chuckle>`, `<short pause>`, etc.) intact, and optionally batch-synthesizes the full dubbed episode + aligned `.srt` subtitles in one click.
 
-### 🎙️ Gemini 3.8 Flash TTS Studio (30 Voices · 24+ Languages)
-- **All 30 Official Multilingual Prebuilt Voices** (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) — every voice natively speaks **24+ languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, and more) with automatic language detection and **zero unwanted translation**.
-- **Cloud Voice Cloning**: Upload a 20–25s voice sample + 5s consent recording directly inside the extensible **Multi-Provider Voice Studio** (with expansion slots ready for Local MLX/Kokoro/GPT-SoVITS & 3rd-party APIs).
-- **Dual-Text Architecture (SRT vs. TTS)**: Keep `display_text` crystal-clean for `.srt` subtitles while customizing `tts_text` with phonetic tweaks and **all 25 official Gemini inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.) plus whole-line **Director Style** prompts.
-- **Line-by-Line & Batch Synthesis + Cost Guard**: Generate any individual line on demand (with full **Take 1 / Take 2 / Take 3** Re-roll history), or batch-generate **Missing** / **All** lines in one click — always previewing real-time USD/TWD cost estimates before synthesis.
+### 🎙️ Multi-Engine TTS Studio: Gemini 3.8 Flash TTS + ByteDance Seed TTS 3.0 (70 Official Voices)
+- **Per-Track Multi-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS** and **ByteDance Seed TTS 3.0** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` track prefixes), with the Inspector engine bar and tag palette automatically following the selected line's track.
+- **Google Gemini 3.8 Flash TTS (30 Voices · 24+ Languages)**: All 30 official multilingual prebuilt voices (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) with automatic language detection, cloud **Voice Cloning** (20–25s sample + 5s consent), and all **25 official inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.).
+- **ByteDance Seed TTS 3.0 (40 Official Voices · BytePlus & Volcengine)**: Supports both **BytePlus (International)** and **Volcengine (China)** `v3/tts/unidirectional` APIs, 40 curated official voices + custom cloned `SpeakerID` slots, all **82 official `[bracket]` emotion/vocal tags**, and automatic bidirectional Gemini `<tag>` ↔ Seed `[tag]` conversion.
+- **Voice Studio & Slim Quick-Slots**: Clean 4-field localized voice cards, instant `24+ Langs` hover tooltip, up to **8 Quick-Slot favorites** per engine, and per-card **`Apply ▾`** popover to assign any voice directly to an existing speaker track or create a **`+ New Speaker Track`**.
+- **Dual-Text Architecture (SRT vs. TTS) & Cost Guard**: Keep `display_text` crystal-clean for `.srt` subtitles while customizing `tts_text` and whole-line **Director Style** prompts; generate line-by-line (with **Take 1 / Take 2 / Take 3** history) or batch-generate **Missing** / **All** with real-time USD/TWD cost estimates.
 
 ### ✨ Built-in Google Lyria AI Music Generator & Local Library
 - Generate custom **44.1 kHz stereo BGM, intros, and ambient beds** using your same `GEMINI_API_KEY` via **Lyria 3 Clip** (30s · \$0.04) or **Lyria 3.5** (full-length · \$0.08).
