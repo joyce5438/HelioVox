@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
-pub(crate) const APP_VERSION: &str = "1.5.0";
+pub(crate) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone)]
 pub(crate) struct SharedState {
@@ -955,17 +955,12 @@ fn parse_semver(v: &str) -> (u32, u32, u32) {
 }
 
 pub(crate) async fn run_update_check(feed_url: &str) -> UpdateCheckResult {
-    let url = feed_url.trim();
-    if url.is_empty() {
-        return UpdateCheckResult {
-            current_version: APP_VERSION.to_string(),
-            latest_version: APP_VERSION.to_string(),
-            update_available: false,
-            release_notes: String::new(),
-            download_url: String::new(),
-            status_message: "尚未設定更新來源網址（請於偏好設定 → 軟體更新填入 GitHub Releases API 或自訂 JSON 網址）".to_string(),
-        };
-    }
+    let raw_url = feed_url.trim();
+    let url = if raw_url.is_empty() || raw_url.contains("heliovox-studio/HelioVox") {
+        "https://api.github.com/repos/joyce5438/HelioVox/releases/latest"
+    } else {
+        raw_url
+    };
 
     let client = crate::http::client();
 
