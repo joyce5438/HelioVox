@@ -43,6 +43,12 @@ import {
   X,
 } from "lucide-react";
 import { I18nProvider, SUPPORTED_LOCALES, useI18n, type LocaleCode } from "./i18n";
+import {
+  DEFAULT_FAV_GEMINI_VOICES,
+  DEFAULT_FAV_SEED_VOICES,
+  GEMINI_24_LANGS_TOOLTIP,
+  getVoiceMeta,
+} from "./i18n/voicesMeta";
 import { AboutModal } from "./components/AboutModal";
 import { CostEstimateModal } from "./components/CostEstimateModal";
 import { ExportModal } from "./components/ExportModal";
@@ -137,6 +143,116 @@ function formatTimecode(sec: number): string {
   const centi = Math.floor((rem - whole) * 100);
   return `${String(mins).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${String(centi).padStart(2, "0")}`;
 }
+
+const SEED_TTS_TAG_GROUPS: { group: string; zhLabel: string; tags: { tag: string; label: string }[] }[] = [
+  {
+    group: "Emotion (31)",
+    zhLabel: "情緒 (31)",
+    tags: [
+      { tag: "[happy]", label: "開心" },
+      { tag: "[excited]", label: "興奮" },
+      { tag: "[bored]", label: "無聊" },
+      { tag: "[sad]", label: "難過" },
+      { tag: "[distressed]", label: "苦惱" },
+      { tag: "[angry]", label: "生氣" },
+      { tag: "[nervous]", label: "緊張" },
+      { tag: "[fearful]", label: "恐懼" },
+      { tag: "[panicked]", label: "驚慌" },
+      { tag: "[surprised]", label: "驚訝" },
+      { tag: "[disgusted]", label: "厭惡" },
+      { tag: "[curious]", label: "好奇" },
+      { tag: "[puzzled]", label: "疑惑" },
+      { tag: "[confident]", label: "自信" },
+      { tag: "[serious]", label: "嚴肅" },
+      { tag: "[commanding]", label: "命令威嚴" },
+      { tag: "[pleading]", label: "懇求" },
+      { tag: "[reassuring]", label: "安撫" },
+      { tag: "[sarcastic]", label: "吐槽諷刺" },
+      { tag: "[laughing]", label: "邊笑邊說" },
+      { tag: "[crying]", label: "哭腔說話" },
+      { tag: "[disappointed]", label: "失望" },
+      { tag: "[hopeless]", label: "絕望" },
+      { tag: "[desperate]", label: "焦急無奈" },
+      { tag: "[frustrated]", label: "沮喪挫折" },
+      { tag: "[worried]", label: "擔憂" },
+      { tag: "[embarrassed]", label: "尷尬害羞" },
+      { tag: "[guilty]", label: "內疚" },
+      { tag: "[thoughtful]", label: "若有所思" },
+      { tag: "[sympathetic]", label: "同情體貼" },
+      { tag: "[indifferent]", label: "冷漠不在乎" },
+    ],
+  },
+  {
+    group: "Delivery (23)",
+    zhLabel: "語氣節奏 (23)",
+    tags: [
+      { tag: "[very low pitch]", label: "極低音調" },
+      { tag: "[low pitch]", label: "低沉音調" },
+      { tag: "[high pitch]", label: "高音調" },
+      { tag: "[very high pitch]", label: "極高音調" },
+      { tag: "[very slow]", label: "極慢語速" },
+      { tag: "[slow]", label: "放慢語速" },
+      { tag: "[fast]", label: "加快語速" },
+      { tag: "[very fast]", label: "極快語速" },
+      { tag: "[hurried]", label: "匆忙急促" },
+      { tag: "[stammering]", label: "結巴猶豫" },
+      { tag: "[very quiet]", label: "極小聲" },
+      { tag: "[quiet]", label: "小聲" },
+      { tag: "[loud]", label: "大聲" },
+      { tag: "[very loud]", label: "極大聲" },
+      { tag: "[whispering]", label: "耳語低聲" },
+      { tag: "[soft]", label: "輕柔" },
+      { tag: "[shouting]", label: "大喊" },
+      { tag: "[muttering]", label: "喃喃自語" },
+      { tag: "[weak]", label: "虛弱無力" },
+      { tag: "[tired]", label: "疲憊" },
+      { tag: "[in pain]", label: "痛苦吃力" },
+      { tag: "[panting]", label: "喘氣說話" },
+      { tag: "[trembling]", label: "顫抖" },
+    ],
+  },
+  {
+    group: "Vocal (28)",
+    zhLabel: "人聲動作 (28)",
+    tags: [
+      { tag: "[laughs]", label: "大笑" },
+      { tag: "[chuckles]", label: "輕笑" },
+      { tag: "[giggles]", label: "咯咯笑" },
+      { tag: "[laughing hysterically]", label: "狂笑" },
+      { tag: "[whimpers]", label: "嗚咽" },
+      { tag: "[cries]", label: "哭泣" },
+      { tag: "[sobs]", label: "抽泣" },
+      { tag: "[wails]", label: "痛哭" },
+      { tag: "[inhales]", label: "吸氣" },
+      { tag: "[inhales deeply]", label: "深吸氣" },
+      { tag: "[gasps]", label: "倒抽氣" },
+      { tag: "[exhales]", label: "呼氣" },
+      { tag: "[exhales sharply]", label: "急呼氣" },
+      { tag: "[sighs]", label: "嘆氣" },
+      { tag: "[pants]", label: "喘息" },
+      { tag: "[wheezing]", label: "氣喘" },
+      { tag: "[screams]", label: "尖叫" },
+      { tag: "[scoffs]", label: "嗤笑" },
+      { tag: "[clears throat]", label: "清喉嚨" },
+      { tag: "[coughs]", label: "咳嗽" },
+      { tag: "[grunts]", label: "哼聲" },
+      { tag: "[groans]", label: "呻吟嘆息" },
+      { tag: "[sniffs]", label: "吸鼻子" },
+      { tag: "[sneezes]", label: "打噴嚏" },
+      { tag: "[smacks lips]", label: "砸嘴" },
+      { tag: "[clicks tongue]", label: "嘖舌" },
+      { tag: "[yawns]", label: "打哈欠" },
+      { tag: "[swallows]", label: "吞口水" },
+    ],
+  },
+];
+
+const SEED_CONTEXT_PRESETS = [
+  { label: "Warm Podcast", zh: "輕鬆對談播客", value: "Two friends chatting naturally on a cozy podcast" },
+  { label: "Storytelling", zh: "沉浸說書", value: "Engaging late-night storytelling with rich dynamics" },
+  { label: "News Anchor", zh: "俐落新聞播報", value: "Crisp, confident modern broadcast anchor" },
+  { label: "Playful Banter", zh: "幽默吐槽", value: "Playful, witty conversational banter" },
+];
 
 const TTS_TRANSLATE_LANGUAGES = [
   { code: "en-US", tag: "EN", label: "English (US)", englishName: "English (US)" },
@@ -436,10 +552,83 @@ function HelioVoxInner({
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
 
-  // Voice Studio Provider + Subtab
-  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "local" | "external">("gemini");
+  // Voice Studio Provider + Subtab + Filters + Quick-Slot Favorites
+  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "seed" | "local" | "external">("gemini");
   const [voiceSubTab, setVoiceSubTab] = useState<"browse" | "clone">("browse");
   const [voiceSearch, setVoiceSearch] = useState<string>("");
+  const [voiceGenderFilter, setVoiceGenderFilter] = useState<"all" | "female" | "male" | "fav" | "cloned">("all");
+  const [seedLangFilter, setSeedLangFilter] = useState<"all" | "multi" | "zh" | "en">("all");
+  const [voiceTargetTrackId, setVoiceTargetTrackId] = useState<string | null>(null);
+  const [applyPopoverVoiceId, setApplyPopoverVoiceId] = useState<string | null>(null);
+  const [seedVoices, setSeedVoices] = useState<VoiceProfile[]>([]);
+  const [seedTagGroupIdx, setSeedTagGroupIdx] = useState<number>(0);
+  const [showSeedKey, setShowSeedKey] = useState<boolean>(false);
+  const [newSeedSpeakerId, setNewSeedSpeakerId] = useState<string>("");
+  const [newSeedSpeakerName, setNewSeedSpeakerName] = useState<string>("");
+
+  const activeTtsProvider: "gemini" | "seed" = settings.tts_provider === "seed" ? "seed" : "gemini";
+  const favGeminiIds = useMemo(
+    () => (Array.isArray(settings.favorite_gemini_voices) ? settings.favorite_gemini_voices : DEFAULT_FAV_GEMINI_VOICES),
+    [settings.favorite_gemini_voices]
+  );
+  const favSeedIds = useMemo(
+    () => (Array.isArray(settings.favorite_seed_voices) ? settings.favorite_seed_voices : DEFAULT_FAV_SEED_VOICES),
+    [settings.favorite_seed_voices]
+  );
+
+  const toggleFavVoice = useCallback(
+    async (provider: "gemini" | "seed", voiceId: string) => {
+      const cur = provider === "seed" ? favSeedIds : favGeminiIds;
+      const exists = cur.includes(voiceId);
+      if (!exists && cur.length >= 8) {
+        setToast(t("voices.favLimitReached"));
+        window.setTimeout(() => setToast(null), 2600);
+        return;
+      }
+      const nextList = exists ? cur.filter((x) => x !== voiceId) : [...cur, voiceId];
+      const nextSettings: AppSettings =
+        provider === "seed"
+          ? { ...settings, favorite_seed_voices: nextList }
+          : { ...settings, favorite_gemini_voices: nextList };
+      setSettings(nextSettings);
+      await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+    },
+    [favGeminiIds, favSeedIds, settings, setSettings, t]
+  );
+
+  const loadSeedVoices = useCallback(async () => {
+    try {
+      const list = await invoke<VoiceProfile[]>("list_seed_voices");
+      setSeedVoices(list);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSeedVoices();
+  }, [loadSeedVoices, settings.seed_custom_voices]);
+
+  const switchTtsProvider = useCallback(
+    async (nextProvider: "gemini" | "seed") => {
+      if (nextProvider === activeTtsProvider) return;
+      const next: AppSettings = { ...settings, tts_provider: nextProvider };
+      setSettings(next);
+      try {
+        const saved = await invoke<AppSettings>("update_settings", { settings: next });
+        setSettings(saved);
+      } catch {
+        // ignore
+      }
+      setToast(
+        nextProvider === "seed"
+          ? t("engine.switchedSeed")
+          : t("engine.switchedGemini")
+      );
+      window.setTimeout(() => setToast(null), 2800);
+    },
+    [activeTtsProvider, settings, setSettings, t]
+  );
 
   // Projects state
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
@@ -1292,6 +1481,8 @@ function HelioVoxInner({
       name,
       kind,
       voice_id: kind === "speaker" ? "Kore" : null,
+      seed_voice_id: kind === "speaker" ? "zh_female_vv_uranus_bigtts" : null,
+      tts_provider: kind === "speaker" ? activeTtsProvider : null,
       color: colors[project.tracks.length % colors.length],
       volume: kind === "bgm" ? 0.35 : 1.0,
       muted: false,
@@ -1722,14 +1913,16 @@ function HelioVoxInner({
     }
   };
 
-  const handleAuditionVoice = async (googleVoiceId: string) => {
+  const handleAuditionVoice = async (googleVoiceId: string, provider?: "gemini" | "seed") => {
     stopPreviewAudio();
     const reqId = ++previewReqIdRef.current;
-    setBusyMsg("正在用 Gemini 3.8 Flash TTS 試唸...");
+    const prov = provider || activeTtsProvider;
+    setBusyMsg(prov === "seed" ? "正在用 Seed TTS 3.0 試唸..." : "正在用 Gemini 3.8 Flash TTS 試唸...");
     try {
       const wavPath = await invoke<string>("audition_voice", {
         googleVoiceId,
         sampleText: auditionText,
+        provider: prov,
       });
       if (previewReqIdRef.current !== reqId) return;
       const a = new Audio(convertFileSrc(wavPath));
@@ -1968,227 +2161,499 @@ function HelioVoxInner({
     );
   }, [voices, voiceSearch]);
 
-  // Extensible 2-Column Multi-Provider Voice Studio (usable from both Project Hub & Studio)
-  const renderVoiceStudioModal = () => (
-    <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-      <div className="glass-strong modal-box modal-wide" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <span>{t("voices.title")}</span>
-          <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
-            <X size={14} />
+  // Extensible 2-Column Multi-Provider Voice Studio (Per-Track Apply Popover + Full-Field Search + Unified Filters)
+  const renderVoiceStudioModal = () => {
+    const speakerTracks = project ? project.tracks.filter((tr) => tr.kind === "speaker") : [];
+
+    const applyVoiceToSpecificTrack = (
+      provider: "gemini" | "seed",
+      voiceId: string,
+      label: string,
+      trackId: string | "__NEW__"
+    ) => {
+      if (!project) return;
+      if (trackId === "__NEW__") {
+        const colors = ["#10B981", "#8B5CF6", "#0EA5E9", "#F97316", "#F59E0B", "#EC4899"];
+        const newTr: Track = {
+          id: `track-${Date.now()}`,
+          name: label,
+          kind: "speaker",
+          voice_id: provider === "gemini" ? voiceId : "Kore",
+          seed_voice_id: provider === "seed" ? voiceId : "zh_female_vv_uranus_bigtts",
+          tts_provider: provider,
+          color: colors[project.tracks.length % colors.length],
+          volume: 1.0,
+          muted: false,
+          solo: false,
+        };
+        void commitProject({ ...project, tracks: [...project.tracks, newTr] });
+        showToast(t("voices.appliedToTrack", { voice: label, track: newTr.name }));
+      } else {
+        const target = project.tracks.find((tr) => tr.id === trackId);
+        const tracks = project.tracks.map((tr) =>
+          tr.id === trackId
+            ? provider === "seed"
+              ? { ...tr, tts_provider: "seed" as const, seed_voice_id: voiceId }
+              : { ...tr, tts_provider: "gemini" as const, voice_id: voiceId }
+            : tr
+        );
+        void commitProject({ ...project, tracks }, false);
+        showToast(t("voices.appliedToTrack", { voice: label, track: target?.name || "" }));
+      }
+      setApplyPopoverVoiceId(null);
+      if (voiceTargetTrackId) {
+        setVoiceTargetTrackId(null);
+        setActiveModal(null);
+      }
+    };
+
+    const geminiDisplayed = voices.filter((v) => {
+      const meta = getVoiceMeta(v.google_voice_id, v.display_name, "gemini", locale);
+      if (voiceGenderFilter === "female") return meta.gender === "female";
+      if (voiceGenderFilter === "male") return meta.gender === "male";
+      if (voiceGenderFilter === "fav") return favGeminiIds.includes(v.google_voice_id);
+      if (voiceGenderFilter === "cloned") return v.kind === "replicated";
+      return true;
+    });
+
+    const seedDisplayed = seedVoices.filter((v) => {
+      const meta = getVoiceMeta(v.google_voice_id, v.display_name, "seed", locale);
+      if (voiceGenderFilter === "female") return meta.gender === "female";
+      if (voiceGenderFilter === "male") return meta.gender === "male";
+      if (voiceGenderFilter === "fav") return favSeedIds.includes(v.google_voice_id);
+      if (voiceGenderFilter === "cloned") return v.kind === "replicated";
+      return true;
+    });
+
+    const renderApplyControl = (provider: "gemini" | "seed", voiceId: string, label: string) => {
+      if (!project) return null;
+      const key = `${provider}:${voiceId}`;
+      const isOpen = applyPopoverVoiceId === key;
+      return (
+        <div className="popover-anchor" onClick={(e) => e.stopPropagation()}>
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => setApplyPopoverVoiceId(isOpen ? null : key)}
+          >
+            {t("voices.applyBtn")} <ChevronDown size={11} />
           </button>
-        </div>
-
-        <div className="voice-studio-grid">
-          {/* Left Provider Sidebar (Future-proof architecture) */}
-          <nav className="provider-sidebar">
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "2px 6px" }}>
-              TTS PROVIDERS
+          {isOpen && (
+            <div className="glass-strong apple-popover-menu align-right" style={{ minWidth: 190 }}>
+              {speakerTracks.map((tr) => {
+                const trProv = tr.tts_provider || activeTtsProvider;
+                const isSame =
+                  trProv === provider &&
+                  (provider === "seed" ? tr.seed_voice_id === voiceId : tr.voice_id === voiceId);
+                return (
+                  <button
+                    key={tr.id}
+                    className="ctx-item"
+                    onClick={() => applyVoiceToSpecificTrack(provider, voiceId, label, tr.id)}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span className="color-dot" style={{ background: tr.color }} />
+                      {tr.name}
+                    </span>
+                    {isSame && <Check size={12} color="var(--accent-strong)" />}
+                  </button>
+                );
+              })}
+              <div style={{ height: 1, background: "var(--glass-stroke)", margin: "3px 4px" }} />
+              <button
+                className="ctx-item"
+                onClick={() => applyVoiceToSpecificTrack(provider, voiceId, label, "__NEW__")}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent-strong)", fontWeight: 700 }}>
+                  <Plus size={12} /> {t("voices.newSpeakerTrack")}
+                </span>
+              </button>
             </div>
-            <button
-              className={`provider-item ${voiceProvider === "gemini" ? "active" : ""}`}
-              onClick={() => setVoiceProvider("gemini")}
-            >
-              <span>{t("voices.providerGemini")}</span>
-              <span className="meta-pill accent">{voices.length}</span>
-            </button>
-            <button
-              className={`provider-item ${voiceProvider === "local" ? "active" : ""}`}
-              onClick={() => setVoiceProvider("local")}
-            >
-              <span>{t("voices.providerLocal")}</span>
-              <span className="meta-pill">擴充槽</span>
-            </button>
-            <button
-              className={`provider-item ${voiceProvider === "external" ? "active" : ""}`}
-              onClick={() => setVoiceProvider("external")}
-            >
-              <span>{t("voices.providerExternal")}</span>
-              <span className="meta-pill">擴充槽</span>
-            </button>
-          </nav>
+          )}
+        </div>
+      );
+    };
 
-          {/* Right Provider Workspace */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-            {voiceProvider === "gemini" && (
-              <>
-                <div className="segmented-control">
-                  <button
-                    className={`seg-btn ${voiceSubTab === "browse" ? "active" : ""}`}
-                    onClick={() => setVoiceSubTab("browse")}
-                  >
-                    {t("voices.browseTab")}（{voices.length}）
-                  </button>
-                  <button
-                    className={`seg-btn ${voiceSubTab === "clone" ? "active" : ""}`}
-                    onClick={() => setVoiceSubTab("clone")}
-                  >
-                    {t("voices.cloneTab")}
-                  </button>
-                </div>
+    return (
+      <div
+        className="modal-backdrop"
+        onClick={() => {
+          setApplyPopoverVoiceId(null);
+          setVoiceTargetTrackId(null);
+          setActiveModal(null);
+        }}
+      >
+        <div
+          className="glass-strong modal-box modal-wide voice-studio-modal"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (applyPopoverVoiceId) setApplyPopoverVoiceId(null);
+          }}
+        >
+          <div className="modal-header">
+            <span>{t("voices.title")}</span>
+            <button
+              className="btn btn-icon"
+              onClick={() => {
+                setApplyPopoverVoiceId(null);
+                setVoiceTargetTrackId(null);
+                setActiveModal(null);
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
 
-                {voiceSubTab === "browse" ? (
-                  <>
-                    <div style={{ fontSize: 11.5, color: "var(--text-secondary)", padding: "6px 10px", borderRadius: 10, background: "var(--accent-soft)" }}>
-                      {t("voices.multilingualTip")}
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input
-                        className="text-input"
-                        value={auditionText}
-                        onChange={(e) => {
-                          setAuditionText(e.target.value);
-                          setAuditionEdited(e.target.value.trim().length > 0);
-                        }}
-                        placeholder={presets.auditionSample}
-                      />
-                      <button
-                        className="btn btn-sm"
-                        onClick={async () => {
-                          try {
-                            const v = await invoke<VoiceProfile[]>("sync_voices");
-                            setVoices(v);
-                            showToast("Synced cloud voices");
-                          } catch (e) {
-                            showToast(String(e));
-                          }
-                        }}
-                      >
-                        <RefreshCw size={12} /> {t("voices.syncCloud")}
-                      </button>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <input
-                        className="text-input"
-                        value={voiceSearch}
-                        onChange={(e) => setVoiceSearch(e.target.value)}
-                        placeholder={t("voices.searchPlaceholder")}
-                      />
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 330, overflowY: "auto" }}>
-                      {filteredVoices.map((v) => (
-                        <div
-                          key={v.id}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            padding: "8px 12px",
-                            borderRadius: 11,
-                            background: "var(--glass-subtle)",
-                            border: "1px solid var(--glass-stroke)",
-                            fontSize: 12.5,
+          <div className="voice-studio-grid">
+            <nav className="provider-sidebar">
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "2px 6px" }}>
+                TTS PROVIDERS
+              </div>
+              <button
+                className={`provider-item ${voiceProvider === "gemini" ? "active" : ""}`}
+                onClick={() => { setVoiceProvider("gemini"); setVoiceGenderFilter("all"); setApplyPopoverVoiceId(null); }}
+              >
+                <span>{t("voices.providerGemini")}</span>
+                <span className="meta-pill accent">{voices.length}</span>
+              </button>
+              <button
+                className={`provider-item ${voiceProvider === "seed" ? "active" : ""}`}
+                onClick={() => { setVoiceProvider("seed"); setVoiceGenderFilter("all"); setSeedLangFilter("all"); setApplyPopoverVoiceId(null); }}
+              >
+                <span>Seed TTS 3.0</span>
+                <span className="meta-pill seed-pill">{seedVoices.length}</span>
+              </button>
+              <button
+                className={`provider-item ${voiceProvider === "local" ? "active" : ""}`}
+                onClick={() => setVoiceProvider("local")}
+              >
+                <span>{t("voices.providerLocal")}</span>
+                <span className="meta-pill">{t("voices.slotBadge")}</span>
+              </button>
+              <button
+                className={`provider-item ${voiceProvider === "external" ? "active" : ""}`}
+                onClick={() => setVoiceProvider("external")}
+              >
+                <span>{t("voices.providerExternal")}</span>
+                <span className="meta-pill">{t("voices.slotBadge")}</span>
+              </button>
+            </nav>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+              {voiceProvider === "gemini" && (
+                <>
+                  <div className="segmented-control">
+                    <button
+                      className={`seg-btn ${voiceSubTab === "browse" ? "active" : ""}`}
+                      onClick={() => setVoiceSubTab("browse")}
+                    >
+                      {t("voices.browseTab")} ({voices.length})
+                    </button>
+                    <button
+                      className={`seg-btn ${voiceSubTab === "clone" ? "active" : ""}`}
+                      onClick={() => setVoiceSubTab("clone")}
+                    >
+                      {t("voices.cloneTab")}
+                    </button>
+                  </div>
+
+                  {voiceSubTab === "browse" ? (
+                    <>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <input
+                          className="text-input"
+                          value={auditionText}
+                          onChange={(e) => {
+                            setAuditionText(e.target.value);
+                            setAuditionEdited(e.target.value.trim().length > 0);
+                          }}
+                          placeholder={presets.auditionSample}
+                        />
+                        <button
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            try {
+                              const v = await invoke<VoiceProfile[]>("sync_voices");
+                              setVoices(v);
+                              showToast(t("voices.syncedOk"));
+                            } catch (e) {
+                              showToast(String(e));
+                            }
                           }}
                         >
-                          <div>
-                            <strong>
-                              {v.kind === "replicated" ? "★ " : ""}
-                              {v.display_name}
-                            </strong>{" "}
-                            <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
-                              ({v.google_voice_id})
-                            </span>
-                          </div>
-                          <button
-                            className="btn btn-sm"
-                            onClick={() => void handleAuditionVoice(v.google_voice_id)}
-                          >
-                            <Play size={11} /> {t("voices.audition")}
-                          </button>
+                          <RefreshCw size={12} /> {t("voices.syncCloud")}
+                        </button>
+                      </div>
+
+                      <div className="voice-filter-row">
+                        <div className="voice-filter-chips">
+                          {(["all", "female", "male", "fav", "cloned"] as const).map((f) => (
+                            <button
+                              key={f}
+                              className={`tag-chip ${voiceGenderFilter === f ? "btn-active" : ""}`}
+                              onClick={() => setVoiceGenderFilter(f)}
+                            >
+                              {f === "all"
+                                ? t("voices.filterAll")
+                                : f === "female"
+                                ? `♀ ${t("voices.filterFemale")}`
+                                : f === "male"
+                                ? `♂ ${t("voices.filterMale")}`
+                                : f === "fav"
+                                ? `★ ${t("voices.filterFav")} (${favGeminiIds.length}/8)`
+                                : t("voices.filterCloned")}
+                            </button>
+                          ))}
                         </div>
+                      </div>
+
+                      <div className="voice-card-list">
+                        {geminiDisplayed.map((v) => {
+                          const meta = getVoiceMeta(v.google_voice_id, v.display_name, "gemini", locale);
+                          const isFav = favGeminiIds.includes(v.google_voice_id);
+                          return (
+                            <div key={v.id} className="voice-item-card">
+                              <div className="voice-item-info">
+                                <span className={`voice-gender-badge ${meta.gender}`}>{meta.genderSymbol}</span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="voice-item-top">
+                                    <strong>{meta.name}</strong>
+                                    <span className="voice-lang-badge has-tooltip" data-tooltip={GEMINI_24_LANGS_TOOLTIP}>
+                                      {meta.langTag}
+                                    </span>
+                                  </div>
+                                  <div className="voice-item-desc">{meta.desc}</div>
+                                </div>
+                              </div>
+                              <div className="voice-item-actions">
+                                <button
+                                  className="btn btn-sm"
+                                  onClick={() => void handleAuditionVoice(v.google_voice_id, "gemini")}
+                                >
+                                  <Play size={11} /> {t("voices.audition")}
+                                </button>
+                                <button
+                                  className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                  title={t("voices.favTooltip")}
+                                  onClick={() => void toggleFavVoice("gemini", v.google_voice_id)}
+                                >
+                                  <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                                </button>
+                                {renderApplyControl("gemini", v.google_voice_id, meta.name)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="inspector-card" style={{ gap: 12, padding: 16 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>{t("voices.cloneTitle")}</div>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                        {t("voices.cloneStep1")}<br />
+                        {t("voices.cloneStep2")}<br />
+                        <code style={{ display: "inline-block", marginTop: 4, padding: "4px 8px", borderRadius: 6, background: "var(--glass-subtle)" }}>
+                          {CONSENT_PHRASE}
+                        </code>
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 150px", gap: 8 }}>
+                        <input
+                          className="text-input"
+                          placeholder={t("voices.cloneNamePlaceholder")}
+                          value={newVoiceName}
+                          onChange={(e) => setNewVoiceName(e.target.value)}
+                        />
+                        <select
+                          className="select-input"
+                          value={newVoiceLang}
+                          onChange={(e) => setNewVoiceLang(e.target.value)}
+                        >
+                          <option value="en-US">{t("voices.cloneLangEn")}</option>
+                          <option value="zh-CN">{t("voices.cloneLangZh")}</option>
+                        </select>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <button
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            const p = await open({
+                              filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
+                            });
+                            if (typeof p === "string") setNewVoiceSource(p);
+                          }}
+                        >
+                          {t("voices.clonePickSample")} {newVoiceSource ? "✓" : ""}
+                        </button>
+                        <button
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            const p = await open({
+                              filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
+                            });
+                            if (typeof p === "string") setNewVoiceConsent(p);
+                          }}
+                        >
+                          {t("voices.clonePickConsent")} {newVoiceConsent ? "✓" : ""}
+                        </button>
+                        <button className="btn btn-sm btn-primary" onClick={handleCreateVoice}>
+                          {t("voices.cloneSubmit")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {voiceProvider === "seed" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      className="text-input"
+                      value={auditionText}
+                      onChange={(e) => {
+                        setAuditionText(e.target.value);
+                        setAuditionEdited(e.target.value.trim().length > 0);
+                      }}
+                      placeholder={presets.auditionSample}
+                    />
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 6 }}>
+                    <input
+                      className="text-input"
+                      value={newSeedSpeakerName}
+                      onChange={(e) => setNewSeedSpeakerName(e.target.value)}
+                      placeholder={t("seed.customNamePlaceholder")}
+                    />
+                    <input
+                      className="text-input"
+                      value={newSeedSpeakerId}
+                      onChange={(e) => setNewSeedSpeakerId(e.target.value)}
+                      placeholder={t("seed.customIdPlaceholder")}
+                    />
+                    <button
+                      className="btn btn-sm btn-primary"
+                      onClick={async () => {
+                        const sid = newSeedSpeakerId.trim();
+                        if (!sid) return;
+                        const disp = newSeedSpeakerName.trim() || sid;
+                        const customItem: VoiceProfile = {
+                          id: `seed_custom_${Date.now()}`,
+                          display_name: disp,
+                          kind: "replicated",
+                          google_voice_id: sid,
+                          language_code: "multi",
+                        };
+                        const nextCustom = [customItem, ...(settings.seed_custom_voices || [])];
+                        const nextSettings: AppSettings = { ...settings, seed_custom_voices: nextCustom };
+                        setSettings(nextSettings);
+                        await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+                        setNewSeedSpeakerId("");
+                        setNewSeedSpeakerName("");
+                        await loadSeedVoices();
+                        showToast(`★ ${disp}`);
+                      }}
+                    >
+                      <Plus size={12} /> {t("seed.addSpeakerBtn")}
+                    </button>
+                  </div>
+
+                  <div className="voice-filter-row">
+                    <div className="voice-filter-chips">
+                      {(["all", "female", "male", "fav"] as const).map((f) => (
+                        <button
+                          key={f}
+                          className={`tag-chip ${voiceGenderFilter === f ? "btn-active" : ""}`}
+                          onClick={() => setVoiceGenderFilter(f)}
+                        >
+                          {f === "all"
+                            ? t("voices.filterAll")
+                            : f === "female"
+                            ? `♀ ${t("voices.filterFemale")}`
+                            : f === "male"
+                            ? `♂ ${t("voices.filterMale")}`
+                            : `★ ${t("voices.filterFav")} (${favSeedIds.length}/8)`}
+                        </button>
                       ))}
                     </div>
-                  </>
-                ) : (
-                  <div className="inspector-card" style={{ gap: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>建立 Google Gemini 專屬複製聲線</div>
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                      步驟 1：在安靜環境使用同支麥克風錄製 <strong>20–25 秒說話樣本</strong>。<br />
-                      步驟 2：再錄製一段 <strong>5 秒授權聲明</strong>：<br />
-                      <code style={{ display: "inline-block", marginTop: 4, padding: "4px 8px", borderRadius: 6, background: "var(--glass-subtle)" }}>
-                        {CONSENT_PHRASE}
-                      </code>
-                    </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 8 }}>
-                      <input
-                        className="text-input"
-                        placeholder="聲線名稱（例如 Austin / Mia）"
-                        value={newVoiceName}
-                        onChange={(e) => setNewVoiceName(e.target.value)}
-                      />
-                      <select
-                        className="select-input"
-                        value={newVoiceLang}
-                        onChange={(e) => setNewVoiceLang(e.target.value)}
-                      >
-                        <option value="en-US">英文授權</option>
-                        <option value="zh-CN">中文授權</option>
-                      </select>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <button
-                        className="btn btn-sm"
-                        onClick={async () => {
-                          const p = await open({
-                            filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
-                          });
-                          if (typeof p === "string") setNewVoiceSource(p);
-                        }}
-                      >
-                        選取說話樣本 {newVoiceSource ? "✓" : ""}
-                      </button>
-                      <button
-                        className="btn btn-sm"
-                        onClick={async () => {
-                          const p = await open({
-                            filters: [{ name: "Audio", extensions: ["wav", "m4a", "mp3"] }],
-                          });
-                          if (typeof p === "string") setNewVoiceConsent(p);
-                        }}
-                      >
-                        選取授權錄音 {newVoiceConsent ? "✓" : ""}
-                      </button>
-                      <button className="btn btn-sm btn-primary" onClick={handleCreateVoice}>
-                        上傳並建立專屬聲線
-                      </button>
-                    </div>
                   </div>
-                )}
-              </>
-            )}
 
-            {voiceProvider === "local" && (
-              <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>本機離線 TTS 模型（架構預留擴充槽）</div>
-                <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-                  此面板專為未來接入 Apple Silicon 本機語音模型設計，無需重新改動主介面即可掛載：
-                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                    <li><strong>MLX Audio / Kokoro-82M</strong>（極速本機推理）</li>
-                    <li><strong>GPT-SoVITS / Fish Speech / CosyVoice</strong>（繁體中文高擬真本機複製）</li>
-                    <li><strong>自訂本機 HTTP Endpoint</strong>（相容 OpenAI `/v1/audio/speech` 格式）</li>
-                  </ul>
+                  <div className="voice-card-list">
+                    {seedDisplayed.map((v) => {
+                      const meta = getVoiceMeta(v.google_voice_id, v.display_name, "seed", locale);
+                      const isFav = favSeedIds.includes(v.google_voice_id);
+                      return (
+                        <div key={v.id} className="voice-item-card">
+                          <div className="voice-item-info">
+                            <span className={`voice-gender-badge ${meta.gender}`}>{meta.genderSymbol}</span>
+                            <div style={{ minWidth: 0 }}>
+                              <div className="voice-item-top">
+                                <strong>{meta.name}</strong>
+                                <span className="voice-lang-badge seed">{meta.langTag}</span>
+                              </div>
+                              <div className="voice-item-desc">{meta.desc}</div>
+                            </div>
+                          </div>
+                          <div className="voice-item-actions">
+                            <button
+                              className="btn btn-sm"
+                              onClick={() => void handleAuditionVoice(v.google_voice_id, "seed")}
+                            >
+                              <Play size={11} /> {t("voices.audition")}
+                            </button>
+                            <button
+                              className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                              title={t("voices.favTooltip")}
+                              onClick={() => void toggleFavVoice("seed", v.google_voice_id)}
+                            >
+                              <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                            </button>
+                            {renderApplyControl("seed", v.google_voice_id, meta.name)}
+                            {v.kind === "replicated" && (
+                              <button
+                                className="btn btn-sm btn-icon"
+                                onClick={async () => {
+                                  const nextCustom = (settings.seed_custom_voices || []).filter(
+                                    (c) => c.google_voice_id !== v.google_voice_id
+                                  );
+                                  const nextSettings: AppSettings = { ...settings, seed_custom_voices: nextCustom };
+                                  setSettings(nextSettings);
+                                  await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+                                  await loadSeedVoices();
+                                }}
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {voiceProvider === "external" && (
-              <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>第三方雲端 TTS API（架構預留擴充槽）</div>
-                <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-                  未來可在此獨立管理各家 API Key 與聲線清單，並與 Google Gemini 聲線混編於同一張時間軸：
-                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                    <li><strong>ElevenLabs</strong>（多語系情感與即時聲音複製）</li>
-                    <li><strong>OpenAI TTS / gpt-4o-mini-tts</strong></li>
-                    <li><strong>MiniMax Speech / Fish Audio / Azure Speech</strong></li>
-                  </ul>
+              {voiceProvider === "local" && (
+                <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{t("voices.localTitle")}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                    {t("voices.localDesc")}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+
+              {voiceProvider === "external" && (
+                <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{t("voices.extTitle")}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                    {t("voices.extDesc")}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const handleCheckUpdates = async () => {
     setCheckingUpdate(true);
@@ -2238,6 +2703,7 @@ function HelioVoxInner({
     () => presets.buildUniversalAiPrompt(mcpServerUrl),
     [presets, mcpServerUrl]
   );
+
 
   const openTranslateModal = (source: { projectDir: string | null; name: string }) => {
     const defaultCode = locale === "en" ? "ja-JP" : "en-US";
@@ -2527,6 +2993,19 @@ function HelioVoxInner({
             {settingsTab === "ai" && (
               <>
                 <div className="slider-row">
+                  <span>{t("engine.activeLabel")}</span>
+                  <select
+                    className="select-input"
+                    value={activeTtsProvider}
+                    onChange={(e) =>
+                      setSettings({ ...settings, tts_provider: e.target.value as "gemini" | "seed" })
+                    }
+                  >
+                    <option value="gemini">Google Gemini 3.8 Flash TTS</option>
+                    <option value="seed">ByteDance Seed TTS 3.0 (BytePlus / 火山引擎)</option>
+                  </select>
+                </div>
+                <div className="slider-row">
                   <span>GEMINI_API_KEY（已自動從鑰匙圈解碼載入）</span>
                   <div style={{ display: "flex", gap: 6 }}>
                     <input
@@ -2568,6 +3047,87 @@ function HelioVoxInner({
                     <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts（標準高品質）</option>
                     <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts（輕量低價）</option>
                   </select>
+                </div>
+
+                <div
+                  className="inspector-card"
+                  style={{
+                    gap: 8,
+                    borderColor: "rgba(16, 185, 129, 0.35)",
+                    background: "rgba(16, 185, 129, 0.05)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5, color: "#059669" }}>
+                      ByteDance Seed TTS 3.0（BytePlus / 火山引擎官方直連）
+                    </strong>
+                    <select
+                      className="select-input"
+                      style={{ width: 170, padding: "3px 7px", fontSize: 11.5 }}
+                      value={settings.seed_region || "byteplus"}
+                      onChange={(e) =>
+                        setSettings({ ...settings, seed_region: e.target.value as "byteplus" | "volcengine" })
+                      }
+                    >
+                      <option value="byteplus">BytePlus（國際版）</option>
+                      <option value="volcengine">火山引擎（中國版）</option>
+                    </select>
+                  </div>
+                  <div className="slider-row">
+                    <span>Seed TTS 3.0 API Key（X-Api-Key / Access Key）</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        type={showSeedKey ? "text" : "password"}
+                        className="text-input"
+                        value={settings.seed_api_key || ""}
+                        onChange={(e) => setSettings({ ...settings, seed_api_key: e.target.value })}
+                        placeholder="貼上 BytePlus 或火山引擎 API Key"
+                      />
+                      <button className="btn btn-sm" onClick={() => setShowSeedKey((v) => !v)}>
+                        {showSeedKey ? t("common.hide") : t("common.show")}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          setBusyMsg("正在測試 Seed TTS 3.0 連線...");
+                          try {
+                            const msg = await invoke<string>("test_seed_connection", {
+                              apiKey: settings.seed_api_key || "",
+                              appId: settings.seed_app_id || "",
+                              region: settings.seed_region || "byteplus",
+                              resourceId: settings.seed_resource_id || "seed-tts-3.0",
+                            });
+                            showToast(msg);
+                          } catch (e) {
+                            showToast(String(e));
+                          } finally {
+                            setBusyMsg(null);
+                          }
+                        }}
+                      >
+                        測試連線
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <div className="slider-row">
+                      <span>Resource ID（預設 seed-tts-3.0）</span>
+                      <input
+                        className="text-input"
+                        value={settings.seed_resource_id || "seed-tts-3.0"}
+                        onChange={(e) => setSettings({ ...settings, seed_resource_id: e.target.value })}
+                      />
+                    </div>
+                    <div className="slider-row">
+                      <span>App ID（選填，僅舊版火山引擎用）</span>
+                      <input
+                        className="text-input"
+                        value={settings.seed_app_id || ""}
+                        onChange={(e) => setSettings({ ...settings, seed_app_id: e.target.value })}
+                        placeholder="新版單一 API Key 免填"
+                      />
+                    </div>
+                  </div>
                 </div>
                 <div className="slider-row">
                   <span>Freesound API Key（選填；Internet Archive 免費庫已免金鑰）</span>
@@ -3460,6 +4020,64 @@ function HelioVoxInner({
             title="拖拉邊框調整右側面板寬度"
             onMouseDown={(e) => startEdgeResize("inspector", e)}
           />
+          {/* Prominent Per-Track TTS Engine Switcher Bar */}
+          {(() => {
+            const inspTrack =
+              (selectedLine ? project.tracks.find((tr) => tr.id === selectedLine.track_id) : null) ||
+              project.tracks.find((tr) => tr.kind === "speaker") ||
+              null;
+            const inspProv: "gemini" | "seed" =
+              (inspTrack?.tts_provider || activeTtsProvider) === "seed" ? "seed" : "gemini";
+            const setTrackProv = (nextProv: "gemini" | "seed") => {
+              if (inspTrack) {
+                const tracks = project.tracks.map((tr) =>
+                  tr.id === inspTrack.id ? { ...tr, tts_provider: nextProv } : tr
+                );
+                void commitProject({ ...project, tracks }, false);
+                showToast(
+                  `${inspTrack.name} → ${nextProv === "seed" ? "Seed TTS 3.0" : "Gemini 3.8 TTS"}`
+                );
+              } else {
+                void switchTtsProvider(nextProv);
+              }
+            };
+            return (
+              <div className={`engine-switcher-bar ${inspProv === "seed" ? "is-seed" : "is-gemini"}`}>
+                <div className="engine-switcher-head">
+                  <span className="engine-switcher-label">
+                    {t("engine.currentTitle")}
+                    {inspTrack ? ` · ${inspTrack.name}` : ""}
+                  </span>
+                  {inspProv === "seed" && !(settings.seed_api_key || "").trim() && (
+                    <button
+                      className="engine-key-warn"
+                      onClick={() => {
+                        setSettingsTab("ai");
+                        setActiveModal("settings");
+                      }}
+                    >
+                      {t("engine.needSeedKey")}
+                    </button>
+                  )}
+                </div>
+                <div className="segmented-control engine-seg">
+                  <button
+                    className={`seg-btn ${inspProv === "gemini" ? "active" : ""}`}
+                    onClick={() => setTrackProv("gemini")}
+                  >
+                    Gemini 3.8 TTS
+                  </button>
+                  <button
+                    className={`seg-btn ${inspProv === "seed" ? "active seed-seg-active" : ""}`}
+                    onClick={() => setTrackProv("seed")}
+                  >
+                    Seed TTS 3.0
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="segmented-control">
             <button
               className={`seg-btn ${inspectorTab === "director" ? "active" : ""}`}
@@ -3478,75 +4096,129 @@ function HelioVoxInner({
           {inspectorTab === "director" ? (
             selectedLine ? (
               <div className="inspector-card">
+                {(() => {
+                  const lineTrack = project.tracks.find((tr) => tr.id === selectedLine.track_id);
+                  const isSeedLine = (lineTrack?.tts_provider || activeTtsProvider) === "seed";
+                  return (
+                    <>
                 <div className="field-label">
-                  <span>{t("inspector.ttsHeader")}</span>
-                  <button
-                    className="tag-chip"
-                    onClick={() =>
-                      updateLineField(selectedLine.id, { tts_text: selectedLine.display_text })
-                    }
-                  >
-                    {t("inspector.copyDisplay")}
-                  </button>
+                  <span>{isSeedLine ? t("seed.ttsHeader") : t("inspector.ttsHeader")}</span>
                 </div>
                 <textarea
                   className="textarea-input"
                   rows={4}
                   value={selectedLine.tts_text}
                   onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
-                  placeholder={t("inspector.ttsHeader")}
+                  placeholder={isSeedLine ? t("seed.ttsHeader") : t("inspector.ttsHeader")}
                 />
-                {/* Official Gemini 3.8 Flash TTS Tag Categories (Clear Segmented Hierarchy) */}
-                <div className="segmented-control">
-                  {OFFICIAL_TAG_GROUPS.map((g, idx) => (
-                    <button
-                      key={g.group}
-                      className={`seg-btn ${tagGroupIdx === idx ? "active" : ""}`}
-                      onClick={() => setTagGroupIdx(idx)}
-                    >
-                      {presets.tagGroupLabels[idx] || g.group}
-                    </button>
-                  ))}
-                </div>
-                <div className="tag-bar">
-                  {OFFICIAL_TAG_GROUPS[tagGroupIdx].tags.map((item) => (
-                    <button
-                      key={item.tag}
-                      className="tag-chip"
-                      title={item.tag}
-                      onClick={() =>
-                        updateLineField(selectedLine.id, {
-                          tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
-                        })
-                      }
-                    >
-                      {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="field-label" style={{ marginTop: 6 }}>
-                  <span>{t("inspector.styleHeader")}</span>
-                </div>
-                <textarea
-                  className="textarea-input"
-                  rows={2}
-                  value={selectedLine.style}
-                  onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
-                  placeholder={t("inspector.stylePlaceholder")}
-                />
-                <div className="tag-bar">
-                  {presets.universalStyles.map((p) => (
-                    <button
-                      key={p.label}
-                      className="tag-chip"
-                      title={p.value}
-                      onClick={() => updateLineField(selectedLine.id, { style: p.value })}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                {isSeedLine ? (
+                  <>
+                    <div className="segmented-control">
+                      {SEED_TTS_TAG_GROUPS.map((g, idx) => (
+                        <button
+                          key={g.group}
+                          className={`seg-btn ${seedTagGroupIdx === idx ? "active seed-seg-active" : ""}`}
+                          onClick={() => setSeedTagGroupIdx(idx)}
+                        >
+                          {locale === "zh-TW" || locale === "zh-CN" ? g.zhLabel : g.group}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="tag-bar" style={{ maxHeight: 152, overflowY: "auto", alignContent: "flex-start" }}>
+                      {SEED_TTS_TAG_GROUPS[seedTagGroupIdx].tags.map((item) => (
+                        <button
+                          key={item.tag}
+                          className="tag-chip seed-tag-chip"
+                          title={item.tag}
+                          onClick={() =>
+                            updateLineField(selectedLine.id, {
+                              tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
+                            })
+                          }
+                        >
+                          {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="field-label" style={{ marginTop: 6 }}>
+                      <span>{t("seed.contextHeader")}</span>
+                    </div>
+                    <textarea
+                      className="textarea-input"
+                      rows={2}
+                      value={selectedLine.style}
+                      onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
+                      placeholder={t("seed.contextPlaceholder")}
+                    />
+                    <div className="tag-bar">
+                      {SEED_CONTEXT_PRESETS.map((p) => (
+                        <button
+                          key={p.label}
+                          className="tag-chip seed-tag-chip"
+                          title={p.value}
+                          onClick={() => updateLineField(selectedLine.id, { style: p.value })}
+                        >
+                          {locale === "zh-TW" || locale === "zh-CN" ? p.zh : p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="segmented-control">
+                      {OFFICIAL_TAG_GROUPS.map((g, idx) => (
+                        <button
+                          key={g.group}
+                          className={`seg-btn ${tagGroupIdx === idx ? "active" : ""}`}
+                          onClick={() => setTagGroupIdx(idx)}
+                        >
+                          {presets.tagGroupLabels[idx] || g.group}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="tag-bar">
+                      {OFFICIAL_TAG_GROUPS[tagGroupIdx].tags.map((item) => (
+                        <button
+                          key={item.tag}
+                          className="tag-chip"
+                          title={item.tag}
+                          onClick={() =>
+                            updateLineField(selectedLine.id, {
+                              tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
+                            })
+                          }
+                        >
+                          {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="field-label" style={{ marginTop: 6 }}>
+                      <span>{t("inspector.styleHeader")}</span>
+                    </div>
+                    <textarea
+                      className="textarea-input"
+                      rows={2}
+                      value={selectedLine.style}
+                      onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
+                      placeholder={t("inspector.stylePlaceholder")}
+                    />
+                    <div className="tag-bar">
+                      {presets.universalStyles.map((p) => (
+                        <button
+                          key={p.label}
+                          className="tag-chip"
+                          title={p.value}
+                          onClick={() => updateLineField(selectedLine.id, { style: p.value })}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-muted)" }}>
@@ -4062,28 +4734,62 @@ function HelioVoxInner({
                   </div>
                 </div>
 
-                {track.kind === "speaker" ? (
-                  <select
-                    className="select-input"
-                    style={{ fontSize: 11, padding: "2px 6px" }}
-                    value={track.voice_id || "Kore"}
-                    onChange={(e) => {
-                      const tracks = project.tracks.map((t) =>
-                        t.id === track.id ? { ...t, voice_id: e.target.value } : t
-                      );
-                      void commitProject({ ...project, tracks }, false);
-                    }}
-                  >
-                    {voices.map((v) => (
-                      <option key={v.id} value={v.google_voice_id}>
-                        {v.kind === "replicated" ? "★ " : ""}
-                        {locale === "zh-TW" || locale === "zh-CN" || v.kind === "replicated"
-                          ? v.display_name
-                          : v.google_voice_id}
+                {track.kind === "speaker" ? (() => {
+                  const isSeed = (track.tts_provider || activeTtsProvider) === "seed";
+                  const pool = isSeed ? seedVoices : voices;
+                  const favs = isSeed ? favSeedIds : favGeminiIds;
+                  const curVal = isSeed
+                    ? track.seed_voice_id || favSeedIds[0] || "zh_female_vv_uranus_bigtts"
+                    : track.voice_id || favGeminiIds[0] || "Kore";
+                  const quickVoices = pool.filter(
+                    (v) =>
+                      v.google_voice_id === curVal ||
+                      favs.includes(v.google_voice_id) ||
+                      v.kind === "replicated"
+                  );
+                  return (
+                    <select
+                      className="select-input"
+                      style={{
+                        fontSize: 11,
+                        padding: "2px 6px",
+                        borderColor: isSeed ? "rgba(16, 185, 129, 0.55)" : undefined,
+                      }}
+                      value={curVal}
+                      onChange={(e) => {
+                        if (e.target.value === "__OPEN_VOICE_STUDIO__") {
+                          setVoiceProvider(isSeed ? "seed" : "gemini");
+                          setVoiceSubTab("browse");
+                          setVoiceTargetTrackId(track.id);
+                          setApplyPopoverVoiceId(null);
+                          setActiveModal("voices");
+                          return;
+                        }
+                        const val = e.target.value;
+                        const tracks = project.tracks.map((tr) =>
+                          tr.id === track.id
+                            ? isSeed
+                              ? { ...tr, tts_provider: "seed" as const, seed_voice_id: val }
+                              : { ...tr, tts_provider: "gemini" as const, voice_id: val }
+                            : tr
+                        );
+                        void commitProject({ ...project, tracks }, false);
+                      }}
+                    >
+                      {quickVoices.map((v) => {
+                        const meta = getVoiceMeta(v.google_voice_id, v.display_name, isSeed ? "seed" : "gemini", locale);
+                        return (
+                          <option key={v.id} value={v.google_voice_id}>
+                            {isSeed ? "[Seed] " : "[Gemini] "}{meta.genderSymbol} {meta.name} · {meta.desc}
+                          </option>
+                        );
+                      })}
+                      <option value="__OPEN_VOICE_STUDIO__">
+                        ＋ {t("voices.manageQuickSlots")}
                       </option>
-                    ))}
-                  </select>
-                ) : (
+                    </select>
+                  );
+                })() : (
                   <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
                     <button
                       className="btn btn-sm"

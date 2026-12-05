@@ -10,6 +10,14 @@ export interface AppSettings {
   mcp_api_token: string;
   update_feed_url: string;
   favorite_sounds: SoundAsset[];
+  tts_provider?: "gemini" | "seed";
+  seed_api_key?: string;
+  seed_region?: "byteplus" | "volcengine";
+  seed_resource_id?: string;
+  seed_app_id?: string;
+  seed_custom_voices?: VoiceProfile[];
+  favorite_gemini_voices?: string[] | null;
+  favorite_seed_voices?: string[] | null;
 }
 
 export interface UpdateCheckResult {
@@ -58,6 +66,8 @@ export interface Track {
   name: string;
   kind: "speaker" | "bgm" | "sfx";
   voice_id?: string | null;
+  seed_voice_id?: string | null;
+  tts_provider?: "gemini" | "seed" | null;
   color: string;
   volume: number;
   speed?: number;

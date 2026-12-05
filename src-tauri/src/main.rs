@@ -5,6 +5,7 @@ mod gemini;
 mod http;
 mod mcp_bridge;
 mod models;
+mod seed_tts;
 mod soundlib;
 mod storage;
 
@@ -187,31 +188,72 @@ async fn sync_voices(state: State<'_, SharedState>) -> Result<Vec<VoiceProfile>,
 }
 
 #[tauri::command]
+async fn test_seed_connection(
+    api_key: String,
+    app_id: Option<String>,
+    region: Option<String>,
+    resource_id: Option<String>,
+) -> Result<String, String> {
+    seed_tts::test_seed_connection(
+        &api_key,
+        app_id.as_deref().unwrap_or(""),
+        region.as_deref().unwrap_or("byteplus"),
+        resource_id.as_deref().unwrap_or("seed-tts-3.0"),
+    )
+    .await
+}
+
+#[tauri::command]
+fn list_seed_voices(state: State<'_, SharedState>) -> Vec<VoiceProfile> {
+    let mut list = seed_tts::prebuilt_seed_voices();
+    let custom = state.settings.lock().unwrap().seed_custom_voices.clone();
+    for v in custom {
+        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+            list.insert(0, v);
+        }
+    }
+    list
+}
+
+#[tauri::command]
 async fn audition_voice(
     state: State<'_, SharedState>,
     google_voice_id: String,
     sample_text: String,
+    provider: Option<String>,
 ) -> Result<String, String> {
-    let (api_key, model) = {
-        let s = state.settings.lock().unwrap();
-        (s.api_key.clone(), s.tts_model.clone())
-    };
-    if api_key.trim().is_empty() {
-        return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
-    }
+    let settings = state.settings.lock().unwrap().clone();
+    let use_seed = provider.as_deref().unwrap_or(&settings.tts_provider) == "seed";
     let out_path = storage::app_support_dir()
         .join("voices")
         .join(format!("audition_{}.wav", uuid::Uuid::new_v4()));
     let out_str = out_path.to_string_lossy().to_string();
-    gemini::synthesize_line_wav(
-        &api_key,
-        &model,
-        &google_voice_id,
-        &sample_text,
-        "natural, warm, clear broadcast podcast host tone matching the language of the text",
-        &out_str,
-    )
-    .await?;
+    if use_seed {
+        seed_tts::synthesize_seed_wav(
+            &settings.seed_api_key,
+            &settings.seed_app_id,
+            &settings.seed_region,
+            &settings.seed_resource_id,
+            &google_voice_id,
+            &sample_text,
+            "",
+            &out_str,
+        )
+        .await?;
+    } else {
+        if settings.api_key.trim().is_empty() {
+            return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
+        }
+        gemini::synthesize_line_wav(
+            &settings.api_key,
+            &settings.tts_model,
+            &google_voice_id,
+            &sample_text,
+            "natural, warm, clear broadcast podcast host tone matching the language of the text",
+            &out_str,
+        )
+        .await?;
+    }
     Ok(out_str)
 }
 
@@ -245,15 +287,9 @@ fn estimate_generation_cost(
 }
 
 pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Result<Project, String> {
-    let (api_key, model) = {
-        let s = shared.settings.lock().unwrap();
-        (s.api_key.clone(), s.tts_model.clone())
-    };
-    if api_key.trim().is_empty() {
-        return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
-    }
+    let settings = shared.settings.lock().unwrap().clone();
 
-    let (voice_id, tts_text, style, audio_dir, take_num) = {
+    let (use_seed, voice_id, tts_text, style, audio_dir, take_num) = {
         let p = shared.project.lock().unwrap();
         let line = p
             .lines
@@ -265,11 +301,26 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             .iter()
             .find(|t| t.id == line.track_id)
             .ok_or_else(|| "找不到對應軌道".to_string())?;
-        let vid = track
-            .voice_id
-            .clone()
-            .unwrap_or_else(|| "Kore".to_string());
+        let track_use_seed = track
+            .tts_provider
+            .as_deref()
+            .unwrap_or(&settings.tts_provider)
+            == "seed";
+        let vid = if track_use_seed {
+            track
+                .seed_voice_id
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "zh_female_vv_uranus_bigtts".to_string())
+        } else {
+            track
+                .voice_id
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "Kore".to_string())
+        };
         (
+            track_use_seed,
             vid,
             line.tts_text.clone(),
             line.style.clone(),
@@ -278,23 +329,58 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
         )
     };
 
+    if use_seed {
+        if settings.seed_api_key.trim().is_empty() {
+            return Err("請先於偏好設定填入 Seed TTS 3.0 API Key".to_string());
+        }
+    } else if settings.api_key.trim().is_empty() {
+        return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
+    }
+
     std::fs::create_dir_all(&audio_dir).map_err(|e| e.to_string())?;
     let take_id = format!("take-{}", uuid::Uuid::new_v4());
     let out_wav = audio_dir.join(format!("{line_id}_t{take_num}_{}.wav", &take_id[5..11]));
     let out_str = out_wav.to_string_lossy().to_string();
 
-    gemini::synthesize_line_wav(&api_key, &model, &voice_id, &tts_text, &style, &out_str).await?;
+    if use_seed {
+        seed_tts::synthesize_seed_wav(
+            &settings.seed_api_key,
+            &settings.seed_app_id,
+            &settings.seed_region,
+            &settings.seed_resource_id,
+            &voice_id,
+            &tts_text,
+            &style,
+            &out_str,
+        )
+        .await?;
+    } else {
+        gemini::synthesize_line_wav(
+            &settings.api_key,
+            &settings.tts_model,
+            &voice_id,
+            &tts_text,
+            &style,
+            &out_str,
+        )
+        .await?;
+    }
     let (dur, peaks) = audio::analyze_wav(&out_str, 64)?;
 
     let take = AudioTake {
         id: take_id.clone(),
-        label: format!("Take {take_num}"),
+        label: if use_seed {
+            format!("Take {take_num} · Seed 3.0")
+        } else {
+            format!("Take {take_num} · Gemini")
+        },
         file_path: out_str,
         duration_sec: dur,
         peaks,
         style_used: style,
         tts_text_used: tts_text,
         created_at: format!("{take_num}"),
+        engine: Some(if use_seed { "seed" } else { "gemini" }.to_string()),
     };
 
     let updated = {
@@ -1091,6 +1177,8 @@ fn main() {
             get_settings,
             update_settings,
             test_api_connection,
+            test_seed_connection,
+            list_seed_voices,
             check_for_updates,
             open_external_url,
             get_mcp_binary_path,

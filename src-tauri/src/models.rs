@@ -19,6 +19,34 @@ pub struct AppSettings {
     pub update_feed_url: String,
     #[serde(default)]
     pub favorite_sounds: Vec<SoundAsset>,
+    #[serde(default = "default_tts_provider")]
+    pub tts_provider: String,
+    #[serde(default)]
+    pub seed_api_key: String,
+    #[serde(default = "default_seed_region")]
+    pub seed_region: String,
+    #[serde(default = "default_seed_resource_id")]
+    pub seed_resource_id: String,
+    #[serde(default)]
+    pub seed_app_id: String,
+    #[serde(default)]
+    pub seed_custom_voices: Vec<VoiceProfile>,
+    #[serde(default)]
+    pub favorite_gemini_voices: Option<Vec<String>>,
+    #[serde(default)]
+    pub favorite_seed_voices: Option<Vec<String>>,
+}
+
+fn default_tts_provider() -> String {
+    "gemini".to_string()
+}
+
+fn default_seed_region() -> String {
+    "byteplus".to_string()
+}
+
+fn default_seed_resource_id() -> String {
+    "seed-tts-3.0".to_string()
 }
 
 fn default_locale() -> String {
@@ -51,6 +79,14 @@ impl Default for AppSettings {
             mcp_api_token: String::new(),
             update_feed_url: default_update_feed_url(),
             favorite_sounds: Vec::new(),
+            tts_provider: default_tts_provider(),
+            seed_api_key: String::new(),
+            seed_region: default_seed_region(),
+            seed_resource_id: default_seed_resource_id(),
+            seed_app_id: String::new(),
+            seed_custom_voices: Vec::new(),
+            favorite_gemini_voices: None,
+            favorite_seed_voices: None,
         }
     }
 }
@@ -112,6 +148,10 @@ pub struct Track {
     pub name: String,
     pub kind: String, // "speaker" | "bgm" | "sfx"
     pub voice_id: Option<String>,
+    #[serde(default)]
+    pub seed_voice_id: Option<String>,
+    #[serde(default)]
+    pub tts_provider: Option<String>,
     pub color: String,
     pub volume: f64,
     #[serde(default = "default_speed")]
@@ -130,6 +170,8 @@ pub struct AudioTake {
     pub style_used: String,
     pub tts_text_used: String,
     pub created_at: String,
+    #[serde(default)]
+    pub engine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

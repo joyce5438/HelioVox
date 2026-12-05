@@ -56,7 +56,9 @@ export function I18nProvider({
       let template = dict[key] ?? en[key as keyof typeof en] ?? zhTW[key as keyof typeof zhTW] ?? key;
       if (params) {
         for (const [k, v] of Object.entries(params)) {
-          template = template.replace(new RegExp(`\\{\\{${k}\\}\\}`, "g"), String(v));
+          template = template
+            .replace(new RegExp(`\\{\\{${k}\\}\\}`, "g"), String(v))
+            .replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
         }
       }
       return template;

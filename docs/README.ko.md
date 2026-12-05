@@ -7,7 +7,7 @@
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
 **7.6 MB DMG · 14 MB 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS & Lyria AI 음악 · 50개 실시간 MCP 도구**
 
-[![Version](https://img.shields.io/badge/release-v1.5.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20Voices%20%C2%B7%20AI%20BGM-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -51,7 +51,7 @@
 
 ## 빠른 시작 (macOS)
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.1_aarch64.dmg`** (또는 **`HelioVox-1.5.1-macOS-arm64.zip`**) 다운로드.
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.2_universal.dmg`** (또는 **`HelioVox-1.5.2-macOS-universal.zip`**) 다운로드.
 2. **HelioVox.app**을 `/Applications`로 드래그 후 실행.
 3. **환경설정 (`Cmd+,`) → AI 엔진 & 키**에 `GEMINI_API_KEY` 입력.
 

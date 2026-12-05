@@ -560,7 +560,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     &settings.tts_model,
                     &req.voice_id,
                     &req.sample_text,
-                    "natural Taiwanese Mandarin podcast host tone, warm and relaxed",
+                    "natural, warm, clear broadcast podcast host tone matching the language of the text",
                     &out_str,
                 )
                 .await
@@ -701,6 +701,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     name: req.name,
                     kind: req.kind,
                     voice_id: req.voice_id,
+                    seed_voice_id: None,
+                    tts_provider: None,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
                     volume: 1.0,
                     speed: 1.0,

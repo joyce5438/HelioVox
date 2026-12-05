@@ -7,7 +7,7 @@
 ### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
 **7.6 MB 安裝檔 · 14 MB 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8 TTS & Lyria AI 配樂 · 50 項即時 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.5.1-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/DMG-7.6%20MB%20%C2%B7%2014%20MB%20App-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20TTS%20%2B%20Lyria-30%20聲線%20%C2%B7%20AI%20配樂-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -79,7 +79,7 @@
 
 ## 快速開始（macOS）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.5.1_aarch64.dmg`**（或 **`HelioVox-1.5.1-macOS-arm64.zip`**）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.5.2_universal.dmg`**（或 **`HelioVox-1.5.2-macOS-universal.zip`**）。
 2. 將 **HelioVox.app** 拖進 `/Applications` 並開啟。
 3. 打開 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`（若已透過 `gemini-api` CLI 存入 macOS 鑰匙圈將自動偵測）。
 4. 選用：到 **偏好設定 → MCP 與 AI 代理** 一鍵複製 `mcp_config.json` 貼入 Claude／Cursor／Antigravity！

@@ -96,7 +96,8 @@ pub async fn synthesize_line_wav(
     out_wav_path: &str,
 ) -> Result<(), String> {
     let client = crate::http::long_client();
-    let lang = detect_tts_language(tts_text);
+    let tts_clean = crate::seed_tts::sanitize_text_for_gemini(tts_text);
+    let lang = detect_tts_language(&tts_clean);
     let style_clean = if style.trim().is_empty() {
         if lang == "zh-TW" {
             "natural Taiwanese Mandarin podcast tone, warm and conversational, no mainland er-hua".to_string()
@@ -115,7 +116,7 @@ pub async fn synthesize_line_wav(
             "type": "user_input",
             "content": [{
                 "type": "text",
-                "text": tts_text,
+                "text": tts_clean,
                 "annotations": [{
                     "type": "speech_metadata",
                     "style": style_clean
