@@ -5,11 +5,11 @@
 # HelioVox
 
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
-**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria AI 음악 · 50개 실시간 MCP 도구**
+**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI 음악 · 50개 실시간 MCP 도구**
 
-[![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -33,6 +33,7 @@
 - **트랙별 멀티 엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**와 **ByteDance Seed TTS 3.0**을 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` 표시 및 인스펙터 자동 연동).
 - **Google Gemini 3.8 Flash TTS (30 보이스 · 24+ 언어)**: 공식 30종 다국어 보이스, 클라우드 보이스 클로닝, 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등).
 - **ByteDance Seed TTS 3.0 (공식 40 보이스 · BytePlus & Volcengine)**: 공식 `v3/tts/unidirectional` API, 40종 공식 보이스 + 커스텀 `SpeakerID`, **82종 공식 `[bracket]` 감정 태그**, Gemini `<tag>` ↔ Seed `[tag]` 양방향 자동 변환.
+- **Fish Audio S3 Pro (`s3-pro-free` 무료 API / `s3-pro` / `drama-3`)**: 68개 언어 S3 Pro 엔진, 수만 개 커뮤니티 보이스 실시간 검색·인기 차트·7개 카테고리 보이스 스튜디오 및 자동 태그 변환 지원.
 - **보이스 스튜디오 퀵슬롯 & 듀얼 텍스트**: 엔진별 최대 8개 즐겨찾기 퀵슬롯, 카드별 **`Apply ▾`** 트랙 바로 적용/새 트랙 생성, `display_text`/`tts_text` 분리 편집 및 한 줄/일괄 생성＋사전 비용 예측.
 
 ### ✨ 내장 Google Lyria AI 음악 생성기 & 로컬 라이브러리
@@ -52,7 +53,7 @@
 
 ## 빠른 시작 (macOS)
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.2_universal.dmg`** (또는 **`HelioVox-1.5.2-macOS-universal.zip`**) 다운로드.
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.3_universal.dmg`** (또는 **`HelioVox-1.5.3-macOS-universal.zip`**) 다운로드.
 2. **HelioVox.app**을 `/Applications`로 드래그 후 실행.
 3. **환경설정 (`Cmd+,`) → AI 엔진 & 키**에 `GEMINI_API_KEY` 입력.
 

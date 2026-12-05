@@ -702,6 +702,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     kind: req.kind,
                     voice_id: req.voice_id,
                     seed_voice_id: None,
+                    fish_voice_id: None,
                     tts_provider: None,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
                     volume: 1.0,

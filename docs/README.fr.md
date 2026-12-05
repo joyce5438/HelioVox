@@ -5,11 +5,11 @@
 # HelioVox
 
 ### Studio macOS natif multipiste de voix IA, musique et podcast
-**DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria · 50 outils MCP**
+**DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria · 50 outils MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -30,7 +30,7 @@
 - **Vos voix clonées dans toutes les langues** : Duplique le projet sans jamais écraser l'original, conserve toutes les voix (**y compris vos voix clonées**), pistes BGM/SFX et balises vocales (`<chuckle>`, `<short pause>`, etc.), et peut synthétiser tout l'épisode doublé + `.srt` en un clic.
 
 ### 🎙️ Studio TTS Multi-Moteur : Gemini 3.8 Flash TTS ＋ ByteDance Seed TTS 3.0 (70 voix officielles)
-- **Coexistence multi-moteur par piste** : Combinez **Google Gemini 3.8 Flash TTS** (30 voix · 24+ langues · clonage vocal cloud · 25 balises `<tag>`) et **ByteDance Seed TTS 3.0** (40 voix officielles · BytePlus & Volcengine · **82 balises `[bracket]`** · conversion bidirectionnelle des balises) sur différentes pistes du même projet (`[Gemini]` / `[Seed]`).
+- **Coexistence multi-moteur par piste** : Combinez **Google Gemini 3.8 Flash TTS** (30 voix · 24+ langues), **ByteDance Seed TTS 3.0** (40 voix · 82 balises `[bracket]`) et **Fish Audio S3 Pro** (`s3-pro-free` gratuit / `s3-pro` · recherche en direct parmi 50 000+ voix communautaires et tendances) sur différentes pistes du même projet (`[Gemini]` / `[Seed]` / `[Fish]`).
 - **Voice Studio, Quick-Slots & double texte** : Jusqu'à 8 favoris rapides par moteur, menu **`Apply ▾`** par carte pour assigner une voix à une piste ou en créer une nouvelle, architecture double texte (`display_text` / `tts_text`) et synthèse ligne par ligne ou par lot avec estimation de coût.
 
 ### ✨ Générateur musical IA Google Lyria & bibliothèque locale
@@ -50,7 +50,7 @@
 
 ## Démarrage rapide (macOS)
 
-1. Téléchargez **`HelioVox_1.5.2_universal.dmg`** (ou **`HelioVox-1.5.2-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Téléchargez **`HelioVox_1.5.3_universal.dmg`** (ou **`HelioVox-1.5.3-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Glissez **HelioVox.app** dans `/Applications` et lancez l'application.
 3. Saisissez votre `GEMINI_API_KEY` dans **Préférences (`Cmd+,`)**.
 

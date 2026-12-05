@@ -1,6 +1,6 @@
 {
   "app.tagline": "原生 macOS 多轨 AI 语音与播客广播制作工作室",
-  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 种多语种官方声线＋云端声线克隆）、25 种官方人声动作标签、多轨交错时间轴、日本 効果音ラボ 与 Mixkit 影视配乐库、-16 LUFS 母带与 SRT 导出，以及 50 项全功能 MCP 双向 AI 协作。",
+  "app.aboutDesc": "整合 Google Gemini 3.8 Flash TTS（30 官方声线＋云端克隆）、ByteDance Seed TTS 3.0（40 官方声线）、Fish Audio S3 Pro（免费／付费＋数万社群声线）、Lyria AI 配乐、多轨三引擎共存、-16 LUFS 母带与 SRT 导出，以及 50 项实时 MCP 双向 AI 协作。",
   "hub.title": "项目大厅",
   "hub.subtitle": "选择已有节目继续剪辑，或创建全新的多轨语音项目",
   "hub.newProject": "新建空白项目",
@@ -267,5 +267,20 @@
   "voices.localDesc": "预留供未来接入 Apple Silicon 本地语音模型（MLX Audio / Kokoro-82M / Fish Speech / CosyVoice）。",
   "voices.extTitle": "第三方云端语音 API（架构预留扩展槽）",
   "voices.extDesc": "未来可扩展 ElevenLabs、Cartesia、OpenAI TTS 等外部引擎，共用同一条多轨时间轴。",
-  "voices.newSpeakerTrack": "新建说话者轨道"
+  "voices.newSpeakerTrack": "新建说话者轨道",
+  "engine.switchedFish": "已切换默认模型为 Fish Audio S3 Pro",
+  "fish.ttsHeader": "① TTS 发音稿（Fish Audio S3 Pro 专属 [方括号] 标签）",
+  "fish.customNamePlaceholder": "显示名称（例如 我的旁白）",
+  "fish.customIdPlaceholder": "Fish 声线 Reference ID（例如 93356312...）",
+  "fish.catPresetFemale": "预设女声",
+  "fish.catPresetMale": "预设男声",
+  "fish.catCommunity": "社群声线",
+  "fish.catTrending": "热门声线",
+  "fish.searchPlaceholder": "搜索 Fish Audio 数万个社群声线（如：御姐、旁白、动漫、温柔…）",
+  "fish.searchBtn": "搜索",
+  "fish.tagNarration": "旁白",
+  "fish.tagAnime": "动漫",
+  "fish.tagCharacter": "角色",
+  "fish.needKeyHint": "请先至「偏好设置 → AI 引擎与密钥」填入 Fish Audio API Key。",
+  "fish.loadMore": "加载更多"
 }

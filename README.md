@@ -5,11 +5,11 @@
 # HelioVox
 
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
-**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8 TTS, Seed TTS 3.0 & Lyria AI Music · 50-Tool Live MCP Server**
+**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI Music · 50-Tool Live MCP Server**
 
-[![Version](https://img.shields.io/badge/release-v1.5.2-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%20TTS%203.0-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
+[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](LICENSE)
 
@@ -41,6 +41,7 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **Per-Track Multi-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS** and **ByteDance Seed TTS 3.0** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` track prefixes), with the Inspector engine bar and tag palette automatically following the selected line's track.
 - **Google Gemini 3.8 Flash TTS (30 Voices · 24+ Languages)**: All 30 official multilingual prebuilt voices (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) with automatic language detection, cloud **Voice Cloning** (20–25s sample + 5s consent), and all **25 official inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.).
 - **ByteDance Seed TTS 3.0 (40 Official Voices · BytePlus & Volcengine)**: Supports both **BytePlus (International)** and **Volcengine (China)** `v3/tts/unidirectional` APIs, 40 curated official voices + custom cloned `SpeakerID` slots, all **82 official `[bracket]` emotion/vocal tags**, and automatic bidirectional Gemini `<tag>` ↔ Seed `[tag]` conversion.
+- **Fish Audio S3 Pro (`s3-pro-free` Free API / `s3-pro` / `drama-3`)**: Direct integration with Fish Audio's 68-language S3 Pro engine (including free tier API), live online search & pagination across **50,000+ community voices**, trending charts, personal clones, 7-category Voice Studio (`All · Preset Female · Preset Male · Quick · Cloned · Community · Trending`), and automatic Gemini `<tag>` ↔ Fish `[bracket]` tag conversion.
 - **Voice Studio & Slim Quick-Slots**: Clean 4-field localized voice cards, instant `24+ Langs` hover tooltip, up to **8 Quick-Slot favorites** per engine, and per-card **`Apply ▾`** popover to assign any voice directly to an existing speaker track or create a **`+ New Speaker Track`**.
 - **Dual-Text Architecture (SRT vs. TTS) & Cost Guard**: Keep `display_text` crystal-clean for `.srt` subtitles while customizing `tts_text` and whole-line **Director Style** prompts; generate line-by-line (with **Take 1 / Take 2 / Take 3** history) or batch-generate **Missing** / **All** with real-time USD/TWD cost estimates.
 
@@ -81,7 +82,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox_1.5.2_universal.dmg`** (or **`HelioVox-1.5.2-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox_1.5.3_universal.dmg`** (or **`HelioVox-1.5.3-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

@@ -5,6 +5,7 @@ mod gemini;
 mod http;
 mod mcp_bridge;
 mod models;
+mod fish_tts;
 mod seed_tts;
 mod soundlib;
 mod storage;
@@ -216,6 +217,51 @@ fn list_seed_voices(state: State<'_, SharedState>) -> Vec<VoiceProfile> {
 }
 
 #[tauri::command]
+async fn test_fish_connection(
+    api_key: String,
+    model: Option<String>,
+) -> Result<String, String> {
+    fish_tts::test_fish_connection(&api_key, model.as_deref().unwrap_or("s3-pro-free")).await
+}
+
+#[tauri::command]
+fn list_fish_voices(state: State<'_, SharedState>) -> Vec<VoiceProfile> {
+    let mut list = fish_tts::prebuilt_fish_voices();
+    let custom = state.settings.lock().unwrap().fish_custom_voices.clone();
+    for v in custom {
+        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+            list.insert(0, v);
+        }
+    }
+    list
+}
+
+#[tauri::command]
+async fn sync_fish_voices(
+    state: State<'_, SharedState>,
+    page_number: Option<u32>,
+    page_size: Option<u32>,
+    sort_by: Option<String>,
+    self_only: Option<bool>,
+    query: Option<String>,
+    language: Option<String>,
+    tag: Option<String>,
+) -> Result<fish_tts::FishCatalogPage, String> {
+    let settings = state.settings.lock().unwrap().clone();
+    fish_tts::search_fish_catalog(
+        &settings.fish_api_key,
+        page_number.unwrap_or(1),
+        page_size.unwrap_or(24),
+        sort_by.as_deref().unwrap_or("task_count"),
+        self_only.unwrap_or(false),
+        query.as_deref(),
+        language.as_deref(),
+        tag.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn audition_voice(
     state: State<'_, SharedState>,
     google_voice_id: String,
@@ -223,12 +269,12 @@ async fn audition_voice(
     provider: Option<String>,
 ) -> Result<String, String> {
     let settings = state.settings.lock().unwrap().clone();
-    let use_seed = provider.as_deref().unwrap_or(&settings.tts_provider) == "seed";
+    let eff_provider = provider.as_deref().unwrap_or(&settings.tts_provider);
     let out_path = storage::app_support_dir()
         .join("voices")
         .join(format!("audition_{}.wav", uuid::Uuid::new_v4()));
     let out_str = out_path.to_string_lossy().to_string();
-    if use_seed {
+    if eff_provider == "seed" {
         seed_tts::synthesize_seed_wav(
             &settings.seed_api_key,
             &settings.seed_app_id,
@@ -237,6 +283,15 @@ async fn audition_voice(
             &google_voice_id,
             &sample_text,
             "",
+            &out_str,
+        )
+        .await?;
+    } else if eff_provider == "fish" {
+        fish_tts::synthesize_fish_wav(
+            &settings.fish_api_key,
+            &settings.fish_model,
+            &google_voice_id,
+            &sample_text,
             &out_str,
         )
         .await?;
@@ -289,7 +344,7 @@ fn estimate_generation_cost(
 pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Result<Project, String> {
     let settings = shared.settings.lock().unwrap().clone();
 
-    let (use_seed, voice_id, tts_text, style, audio_dir, take_num) = {
+    let (provider_id, voice_id, tts_text, style, audio_dir, take_num) = {
         let p = shared.project.lock().unwrap();
         let line = p
             .lines
@@ -301,17 +356,23 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             .iter()
             .find(|t| t.id == line.track_id)
             .ok_or_else(|| "找不到對應軌道".to_string())?;
-        let track_use_seed = track
+        let track_provider = track
             .tts_provider
             .as_deref()
             .unwrap_or(&settings.tts_provider)
-            == "seed";
-        let vid = if track_use_seed {
+            .to_string();
+        let vid = if track_provider == "seed" {
             track
                 .seed_voice_id
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "zh_female_vv_uranus_bigtts".to_string())
+        } else if track_provider == "fish" {
+            track
+                .fish_voice_id
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "default".to_string())
         } else {
             track
                 .voice_id
@@ -320,7 +381,7 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
                 .unwrap_or_else(|| "Kore".to_string())
         };
         (
-            track_use_seed,
+            track_provider,
             vid,
             line.tts_text.clone(),
             line.style.clone(),
@@ -329,9 +390,13 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
         )
     };
 
-    if use_seed {
+    if provider_id == "seed" {
         if settings.seed_api_key.trim().is_empty() {
             return Err("請先於偏好設定填入 Seed TTS 3.0 API Key".to_string());
+        }
+    } else if provider_id == "fish" {
+        if settings.fish_api_key.trim().is_empty() {
+            return Err("請先於偏好設定填入 Fish Audio API Key".to_string());
         }
     } else if settings.api_key.trim().is_empty() {
         return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
@@ -342,7 +407,7 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
     let out_wav = audio_dir.join(format!("{line_id}_t{take_num}_{}.wav", &take_id[5..11]));
     let out_str = out_wav.to_string_lossy().to_string();
 
-    if use_seed {
+    if provider_id == "seed" {
         seed_tts::synthesize_seed_wav(
             &settings.seed_api_key,
             &settings.seed_app_id,
@@ -351,6 +416,15 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             &voice_id,
             &tts_text,
             &style,
+            &out_str,
+        )
+        .await?;
+    } else if provider_id == "fish" {
+        fish_tts::synthesize_fish_wav(
+            &settings.fish_api_key,
+            &settings.fish_model,
+            &voice_id,
+            &tts_text,
             &out_str,
         )
         .await?;
@@ -369,8 +443,10 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
 
     let take = AudioTake {
         id: take_id.clone(),
-        label: if use_seed {
+        label: if provider_id == "seed" {
             format!("Take {take_num} · Seed 3.0")
+        } else if provider_id == "fish" {
+            format!("Take {take_num} · Fish S3")
         } else {
             format!("Take {take_num} · Gemini")
         },
@@ -380,7 +456,7 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
         style_used: style,
         tts_text_used: tts_text,
         created_at: format!("{take_num}"),
-        engine: Some(if use_seed { "seed" } else { "gemini" }.to_string()),
+        engine: Some(provider_id),
     };
 
     let updated = {
@@ -1179,6 +1255,9 @@ fn main() {
             test_api_connection,
             test_seed_connection,
             list_seed_voices,
+            test_fish_connection,
+            list_fish_voices,
+            sync_fish_voices,
             check_for_updates,
             open_external_url,
             get_mcp_binary_path,

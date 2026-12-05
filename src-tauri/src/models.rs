@@ -35,6 +35,18 @@ pub struct AppSettings {
     pub favorite_gemini_voices: Option<Vec<String>>,
     #[serde(default)]
     pub favorite_seed_voices: Option<Vec<String>>,
+    #[serde(default)]
+    pub fish_api_key: String,
+    #[serde(default = "default_fish_model")]
+    pub fish_model: String,
+    #[serde(default)]
+    pub fish_custom_voices: Vec<VoiceProfile>,
+    #[serde(default)]
+    pub favorite_fish_voices: Option<Vec<String>>,
+}
+
+fn default_fish_model() -> String {
+    "s3-pro-free".to_string()
 }
 
 fn default_tts_provider() -> String {
@@ -87,6 +99,10 @@ impl Default for AppSettings {
             seed_custom_voices: Vec::new(),
             favorite_gemini_voices: None,
             favorite_seed_voices: None,
+            fish_api_key: String::new(),
+            fish_model: default_fish_model(),
+            fish_custom_voices: Vec::new(),
+            favorite_fish_voices: None,
         }
     }
 }
@@ -150,6 +166,8 @@ pub struct Track {
     pub voice_id: Option<String>,
     #[serde(default)]
     pub seed_voice_id: Option<String>,
+    #[serde(default)]
+    pub fish_voice_id: Option<String>,
     #[serde(default)]
     pub tts_provider: Option<String>,
     pub color: String,

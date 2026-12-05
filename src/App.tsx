@@ -46,6 +46,7 @@ import { I18nProvider, SUPPORTED_LOCALES, useI18n, type LocaleCode } from "./i18
 import {
   DEFAULT_FAV_GEMINI_VOICES,
   DEFAULT_FAV_SEED_VOICES,
+  DEFAULT_FAV_FISH_VOICES,
   GEMINI_24_LANGS_TOOLTIP,
   getVoiceMeta,
 } from "./i18n/voicesMeta";
@@ -66,6 +67,8 @@ import type {
   Track,
   UpdateCheckResult,
   VoiceProfile,
+  FishCatalogVoice,
+  FishCatalogPage,
 } from "./types";
 
 // Official Gemini 3.8 Flash TTS Inline Vocal Tags (Point-in-time events inside transcript)
@@ -553,7 +556,7 @@ function HelioVoxInner({
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
 
   // Voice Studio Provider + Subtab + Filters + Quick-Slot Favorites
-  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "seed" | "local" | "external">("gemini");
+  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "seed" | "fish" | "local" | "external">("gemini");
   const [voiceSubTab, setVoiceSubTab] = useState<"browse" | "clone">("browse");
   const [voiceSearch, setVoiceSearch] = useState<string>("");
   const [voiceGenderFilter, setVoiceGenderFilter] = useState<"all" | "female" | "male" | "fav" | "cloned">("all");
@@ -561,12 +564,32 @@ function HelioVoxInner({
   const [voiceTargetTrackId, setVoiceTargetTrackId] = useState<string | null>(null);
   const [applyPopoverVoiceId, setApplyPopoverVoiceId] = useState<string | null>(null);
   const [seedVoices, setSeedVoices] = useState<VoiceProfile[]>([]);
+  const [fishVoices, setFishVoices] = useState<VoiceProfile[]>([]);
   const [seedTagGroupIdx, setSeedTagGroupIdx] = useState<number>(0);
   const [showSeedKey, setShowSeedKey] = useState<boolean>(false);
+  const [showFishKey, setShowFishKey] = useState<boolean>(false);
   const [newSeedSpeakerId, setNewSeedSpeakerId] = useState<string>("");
   const [newSeedSpeakerName, setNewSeedSpeakerName] = useState<string>("");
+  const [newFishVoiceId, setNewFishVoiceId] = useState<string>("");
+  const [newFishVoiceName, setNewFishVoiceName] = useState<string>("");
+  const [fishCategory, setFishCategory] = useState<
+    "all" | "preset_female" | "preset_male" | "fav" | "cloned" | "community" | "trending"
+  >("all");
+  const [fishCatalogItems, setFishCatalogItems] = useState<FishCatalogVoice[]>([]);
+  const [fishCatalogTotal, setFishCatalogTotal] = useState<number>(0);
+  const [fishCatalogPage, setFishCatalogPage] = useState<number>(1);
+  const [fishCatalogLoading, setFishCatalogLoading] = useState<boolean>(false);
+  const [fishQuery, setFishQuery] = useState<string>("");
+  const [fishLangFilter, setFishLangFilter] = useState<string>("all");
+  const [fishTagFilter, setFishTagFilter] = useState<string>("all");
+  const [fishClonedRemote, setFishClonedRemote] = useState<FishCatalogVoice[]>([]);
 
-  const activeTtsProvider: "gemini" | "seed" = settings.tts_provider === "seed" ? "seed" : "gemini";
+  const activeTtsProvider: "gemini" | "seed" | "fish" =
+    settings.tts_provider === "seed"
+      ? "seed"
+      : settings.tts_provider === "fish"
+      ? "fish"
+      : "gemini";
   const favGeminiIds = useMemo(
     () => (Array.isArray(settings.favorite_gemini_voices) ? settings.favorite_gemini_voices : DEFAULT_FAV_GEMINI_VOICES),
     [settings.favorite_gemini_voices]
@@ -575,10 +598,14 @@ function HelioVoxInner({
     () => (Array.isArray(settings.favorite_seed_voices) ? settings.favorite_seed_voices : DEFAULT_FAV_SEED_VOICES),
     [settings.favorite_seed_voices]
   );
+  const favFishIds = useMemo(
+    () => (Array.isArray(settings.favorite_fish_voices) ? settings.favorite_fish_voices : DEFAULT_FAV_FISH_VOICES),
+    [settings.favorite_fish_voices]
+  );
 
   const toggleFavVoice = useCallback(
-    async (provider: "gemini" | "seed", voiceId: string) => {
-      const cur = provider === "seed" ? favSeedIds : favGeminiIds;
+    async (provider: "gemini" | "seed" | "fish", voiceId: string) => {
+      const cur = provider === "seed" ? favSeedIds : provider === "fish" ? favFishIds : favGeminiIds;
       const exists = cur.includes(voiceId);
       if (!exists && cur.length >= 8) {
         setToast(t("voices.favLimitReached"));
@@ -589,11 +616,13 @@ function HelioVoxInner({
       const nextSettings: AppSettings =
         provider === "seed"
           ? { ...settings, favorite_seed_voices: nextList }
+          : provider === "fish"
+          ? { ...settings, favorite_fish_voices: nextList }
           : { ...settings, favorite_gemini_voices: nextList };
       setSettings(nextSettings);
       await invoke("update_settings", { settings: nextSettings }).catch(() => {});
     },
-    [favGeminiIds, favSeedIds, settings, setSettings, t]
+    [favGeminiIds, favSeedIds, favFishIds, settings, setSettings, t]
   );
 
   const loadSeedVoices = useCallback(async () => {
@@ -605,12 +634,102 @@ function HelioVoxInner({
     }
   }, []);
 
+  const loadFishVoices = useCallback(async () => {
+    try {
+      const list = await invoke<VoiceProfile[]>("list_fish_voices");
+      setFishVoices(list);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const fetchFishCatalog = useCallback(
+    async (opts: {
+      mode: "community" | "trending" | "cloned";
+      page?: number;
+      append?: boolean;
+      query?: string;
+      lang?: string;
+      tag?: string;
+    }) => {
+      if (!(settings.fish_api_key || "").trim()) return;
+      const page = opts.page ?? 1;
+      setFishCatalogLoading(true);
+      try {
+        const res = await invoke<FishCatalogPage>("sync_fish_voices", {
+          pageNumber: page,
+          pageSize: 24,
+          sortBy: opts.mode === "cloned" ? "created_at" : "task_count",
+          selfOnly: opts.mode === "cloned",
+          query: opts.mode === "community" ? (opts.query ?? fishQuery) : undefined,
+          language: opts.mode === "cloned" ? undefined : (opts.lang ?? fishLangFilter),
+          tag: opts.mode === "cloned" ? undefined : (opts.tag ?? fishTagFilter),
+        });
+        if (opts.mode === "cloned") {
+          setFishClonedRemote(res.items);
+        } else {
+          setFishCatalogTotal(res.total);
+          setFishCatalogPage(res.page_number);
+          setFishCatalogItems((prev) =>
+            opts.append
+              ? [
+                  ...prev,
+                  ...res.items.filter((x) => !prev.some((p) => p.id === x.id)),
+                ]
+              : res.items
+          );
+        }
+      } catch (e) {
+        setToast(String(e));
+        window.setTimeout(() => setToast(null), 2800);
+      } finally {
+        setFishCatalogLoading(false);
+      }
+    },
+    [settings.fish_api_key, fishQuery, fishLangFilter, fishTagFilter]
+  );
+
+  const ensureFishVoiceSaved = useCallback(
+    async (voiceId: string, title: string, lang: string) => {
+      if (fishVoices.some((v) => v.google_voice_id === voiceId)) return;
+      const item: VoiceProfile = {
+        id: `fish_saved_${voiceId}`,
+        display_name: title || voiceId,
+        kind: "fish_community",
+        google_voice_id: voiceId,
+        language_code: lang || "multi",
+      };
+      const nextCustom = [item, ...(settings.fish_custom_voices || [])];
+      const nextSettings: AppSettings = { ...settings, fish_custom_voices: nextCustom };
+      setSettings(nextSettings);
+      await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+      await loadFishVoices();
+    },
+    [fishVoices, settings, setSettings, loadFishVoices]
+  );
+
+  useEffect(() => {
+    if (activeModal === "voices" && voiceProvider === "fish" && (settings.fish_api_key || "").trim()) {
+      if (fishCategory === "trending") {
+        void fetchFishCatalog({ mode: "trending", page: 1, append: false, lang: fishLangFilter, tag: fishTagFilter });
+      } else if (fishCategory === "community") {
+        void fetchFishCatalog({ mode: "community", page: 1, append: false, query: fishQuery, lang: fishLangFilter, tag: fishTagFilter });
+      } else if (fishCategory === "cloned") {
+        void fetchFishCatalog({ mode: "cloned", page: 1, append: false });
+      }
+    }
+  }, [activeModal, voiceProvider, fishCategory, fishLangFilter, fishTagFilter, settings.fish_api_key]);
+
   useEffect(() => {
     void loadSeedVoices();
   }, [loadSeedVoices, settings.seed_custom_voices]);
 
+  useEffect(() => {
+    void loadFishVoices();
+  }, [loadFishVoices, settings.fish_custom_voices]);
+
   const switchTtsProvider = useCallback(
-    async (nextProvider: "gemini" | "seed") => {
+    async (nextProvider: "gemini" | "seed" | "fish") => {
       if (nextProvider === activeTtsProvider) return;
       const next: AppSettings = { ...settings, tts_provider: nextProvider };
       setSettings(next);
@@ -623,6 +742,8 @@ function HelioVoxInner({
       setToast(
         nextProvider === "seed"
           ? t("engine.switchedSeed")
+          : nextProvider === "fish"
+          ? t("engine.switchedFish")
           : t("engine.switchedGemini")
       );
       window.setTimeout(() => setToast(null), 2800);
@@ -1913,11 +2034,17 @@ function HelioVoxInner({
     }
   };
 
-  const handleAuditionVoice = async (googleVoiceId: string, provider?: "gemini" | "seed") => {
+  const handleAuditionVoice = async (googleVoiceId: string, provider?: "gemini" | "seed" | "fish") => {
     stopPreviewAudio();
     const reqId = ++previewReqIdRef.current;
     const prov = provider || activeTtsProvider;
-    setBusyMsg(prov === "seed" ? "正在用 Seed TTS 3.0 試唸..." : "正在用 Gemini 3.8 Flash TTS 試唸...");
+    setBusyMsg(
+      prov === "seed"
+        ? "正在用 Seed TTS 3.0 試唸..."
+        : prov === "fish"
+        ? "正在用 Fish Audio S3 Pro 試唸..."
+        : "正在用 Gemini 3.8 Flash TTS 試唸..."
+    );
     try {
       const wavPath = await invoke<string>("audition_voice", {
         googleVoiceId,
@@ -2166,7 +2293,7 @@ function HelioVoxInner({
     const speakerTracks = project ? project.tracks.filter((tr) => tr.kind === "speaker") : [];
 
     const applyVoiceToSpecificTrack = (
-      provider: "gemini" | "seed",
+      provider: "gemini" | "seed" | "fish",
       voiceId: string,
       label: string,
       trackId: string | "__NEW__"
@@ -2180,6 +2307,7 @@ function HelioVoxInner({
           kind: "speaker",
           voice_id: provider === "gemini" ? voiceId : "Kore",
           seed_voice_id: provider === "seed" ? voiceId : "zh_female_vv_uranus_bigtts",
+          fish_voice_id: provider === "fish" ? voiceId : "default",
           tts_provider: provider,
           color: colors[project.tracks.length % colors.length],
           volume: 1.0,
@@ -2194,6 +2322,8 @@ function HelioVoxInner({
           tr.id === trackId
             ? provider === "seed"
               ? { ...tr, tts_provider: "seed" as const, seed_voice_id: voiceId }
+              : provider === "fish"
+              ? { ...tr, tts_provider: "fish" as const, fish_voice_id: voiceId }
               : { ...tr, tts_provider: "gemini" as const, voice_id: voiceId }
             : tr
         );
@@ -2225,7 +2355,19 @@ function HelioVoxInner({
       return true;
     });
 
-    const renderApplyControl = (provider: "gemini" | "seed", voiceId: string, label: string) => {
+    const fishDisplayed = fishVoices.filter((v) => {
+      const meta = getVoiceMeta(v.google_voice_id, v.display_name, "fish", locale);
+      if (fishCategory === "preset_female") return v.kind === "fish_prebuilt" && meta.gender === "female";
+      if (fishCategory === "preset_male") return v.kind === "fish_prebuilt" && meta.gender === "male";
+      if (fishCategory === "fav") return favFishIds.includes(v.google_voice_id);
+      if (fishCategory === "cloned") return v.kind === "replicated";
+      return true;
+    });
+
+    const formatCount = (n: number) =>
+      n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+
+    const renderApplyControl = (provider: "gemini" | "seed" | "fish", voiceId: string, label: string) => {
       if (!project) return null;
       const key = `${provider}:${voiceId}`;
       const isOpen = applyPopoverVoiceId === key;
@@ -2243,7 +2385,11 @@ function HelioVoxInner({
                 const trProv = tr.tts_provider || activeTtsProvider;
                 const isSame =
                   trProv === provider &&
-                  (provider === "seed" ? tr.seed_voice_id === voiceId : tr.voice_id === voiceId);
+                  (provider === "seed"
+                    ? tr.seed_voice_id === voiceId
+                    : provider === "fish"
+                    ? tr.fish_voice_id === voiceId
+                    : tr.voice_id === voiceId);
                 return (
                   <button
                     key={tr.id}
@@ -2321,6 +2467,22 @@ function HelioVoxInner({
               >
                 <span>Seed TTS 3.0</span>
                 <span className="meta-pill seed-pill">{seedVoices.length}</span>
+              </button>
+              <button
+                className={`provider-item ${voiceProvider === "fish" ? "active" : ""}`}
+                onClick={() => {
+                  setVoiceProvider("fish");
+                  setVoiceGenderFilter("all");
+                  setApplyPopoverVoiceId(null);
+                  if ((settings.fish_api_key || "").trim() && fishCatalogItems.length === 0) {
+                    void fetchFishCatalog({ mode: "trending", page: 1, append: false });
+                  }
+                }}
+              >
+                <span>Fish Audio S3</span>
+                <span className="meta-pill fish-pill">
+                  {fishCatalogTotal > 0 ? formatCount(fishCatalogTotal) : fishVoices.length}
+                </span>
               </button>
               <button
                 className={`provider-item ${voiceProvider === "local" ? "active" : ""}`}
@@ -2631,6 +2793,376 @@ function HelioVoxInner({
                 </div>
               )}
 
+              {voiceProvider === "fish" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      className="text-input"
+                      value={auditionText}
+                      onChange={(e) => {
+                        setAuditionText(e.target.value);
+                        setAuditionEdited(e.target.value.trim().length > 0);
+                      }}
+                      placeholder={presets.auditionSample}
+                    />
+                  </div>
+
+                  {/* 7 Top-Level Categories: 全部 · 預設女聲 · 預設男聲 · 常用 · 克隆 · 社群聲線 · 熱門聲線 */}
+                  <div className="voice-filter-row">
+                    <div className="voice-filter-chips">
+                      {(
+                        [
+                          ["all", t("voices.filterAll")],
+                          ["preset_female", `♀ ${t("fish.catPresetFemale")}`],
+                          ["preset_male", `♂ ${t("fish.catPresetMale")}`],
+                          ["fav", `★ ${t("voices.filterFav")} (${favFishIds.length}/8)`],
+                          ["cloned", t("voices.filterCloned")],
+                          ["community", t("fish.catCommunity")],
+                          ["trending", t("fish.catTrending")],
+                        ] as const
+                      ).map(([cat, label]) => (
+                        <button
+                          key={cat}
+                          className={`tag-chip ${fishCategory === cat ? "btn-active" : ""}`}
+                          onClick={() => setFishCategory(cat)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Inside Sub-Filters ONLY for 社群聲線 & 熱門聲線 (keeps 預設女聲 / 預設男聲 100% pure) */}
+                  {(fishCategory === "community" || fishCategory === "trending") && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 7,
+                        padding: "8px 10px",
+                        borderRadius: 10,
+                        background: "rgba(2, 132, 199, 0.05)",
+                        border: "1px solid rgba(2, 132, 199, 0.22)",
+                      }}
+                    >
+                      {fishCategory === "community" && (
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <input
+                            className="text-input"
+                            style={{ fontSize: 12, padding: "5px 10px" }}
+                            value={fishQuery}
+                            onChange={(e) => setFishQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                void fetchFishCatalog({
+                                  mode: "community",
+                                  page: 1,
+                                  append: false,
+                                  query: fishQuery,
+                                  lang: fishLangFilter,
+                                  tag: fishTagFilter,
+                                });
+                              }
+                            }}
+                            placeholder={t("fish.searchPlaceholder")}
+                          />
+                          <button
+                            className="btn btn-sm btn-primary"
+                            disabled={fishCatalogLoading}
+                            onClick={() =>
+                              void fetchFishCatalog({
+                                mode: "community",
+                                page: 1,
+                                append: false,
+                                query: fishQuery,
+                                lang: fishLangFilter,
+                                tag: fishTagFilter,
+                              })
+                            }
+                          >
+                            <Search size={12} /> {t("fish.searchBtn")}
+                          </button>
+                        </div>
+                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <select
+                          className="select-input"
+                          style={{ width: "auto", minWidth: 112, fontSize: 11.5, padding: "3px 8px" }}
+                          value={fishLangFilter}
+                          onChange={(e) => setFishLangFilter(e.target.value)}
+                        >
+                          <option value="all">{t("voices.filterAll")} Lang</option>
+                          <option value="zh">中文 (ZH)</option>
+                          <option value="en">English (EN)</option>
+                          <option value="ja">日本語 (JA)</option>
+                          <option value="ko">한국어 (KO)</option>
+                          <option value="es">Español (ES)</option>
+                          <option value="fr">Français (FR)</option>
+                        </select>
+                        {(
+                          [
+                            ["all", t("voices.filterAll")],
+                            ["female", `♀ ${t("voices.filterFemale")}`],
+                            ["male", `♂ ${t("voices.filterMale")}`],
+                            ["narration", t("fish.tagNarration")],
+                            ["anime", t("fish.tagAnime")],
+                            ["character", t("fish.tagCharacter")],
+                            ["asmr", "ASMR"],
+                          ] as const
+                        ).map(([tg, label]) => (
+                          <button
+                            key={tg}
+                            className={`tag-chip ${fishTagFilter === tg ? "btn-active" : ""}`}
+                            onClick={() => setFishTagFilter(tg)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Custom Reference ID bar shown in 全部 & 克隆 */}
+                  {(fishCategory === "all" || fishCategory === "cloned") && (
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 6 }}>
+                      <input
+                        className="text-input"
+                        value={newFishVoiceName}
+                        onChange={(e) => setNewFishVoiceName(e.target.value)}
+                        placeholder={t("fish.customNamePlaceholder")}
+                      />
+                      <input
+                        className="text-input"
+                        value={newFishVoiceId}
+                        onChange={(e) => setNewFishVoiceId(e.target.value)}
+                        placeholder={t("fish.customIdPlaceholder")}
+                      />
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={async () => {
+                          const fid = newFishVoiceId.trim();
+                          if (!fid) return;
+                          const disp = newFishVoiceName.trim() || fid;
+                          const customItem: VoiceProfile = {
+                            id: `fish_custom_${Date.now()}`,
+                            display_name: disp,
+                            kind: "replicated",
+                            google_voice_id: fid,
+                            language_code: "multi",
+                          };
+                          const nextCustom = [customItem, ...(settings.fish_custom_voices || [])];
+                          const nextSettings: AppSettings = { ...settings, fish_custom_voices: nextCustom };
+                          setSettings(nextSettings);
+                          await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+                          setNewFishVoiceId("");
+                          setNewFishVoiceName("");
+                          await loadFishVoices();
+                          showToast(`★ ${disp}`);
+                        }}
+                      >
+                        <Plus size={12} /> {t("seed.addSpeakerBtn")}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Voice List: Online Community / Trending Catalog vs Local Presets / Fav / Cloned */}
+                  {fishCategory === "community" || fishCategory === "trending" ? (
+                    <div className="voice-card-list">
+                      {!(settings.fish_api_key || "").trim() ? (
+                        <div className="inspector-card" style={{ padding: 14, fontSize: 12, color: "var(--text-muted)" }}>
+                          {t("fish.needKeyHint")}
+                        </div>
+                      ) : fishCatalogLoading && fishCatalogItems.length === 0 ? (
+                        <div className="inspector-card" style={{ padding: 14, fontSize: 12, color: "var(--text-muted)" }}>
+                          Loading Fish Audio voices...
+                        </div>
+                      ) : (
+                        <>
+                          {fishCatalogItems.map((cv) => {
+                            const isFav = favFishIds.includes(cv.id);
+                            const langLabel = cv.languages.length > 0 ? cv.languages.join(" · ").toUpperCase() : "MULTI";
+                            const genderHint = cv.tags.some((x) => /female|女/i.test(x))
+                              ? "female"
+                              : cv.tags.some((x) => /male|男/i.test(x))
+                              ? "male"
+                              : "custom";
+                            return (
+                              <div key={cv.id} className="voice-item-card">
+                                <div className="voice-item-info">
+                                  <span className={`voice-gender-badge ${genderHint}`}>
+                                    {genderHint === "female" ? "♀" : genderHint === "male" ? "♂" : "★"}
+                                  </span>
+                                  <div style={{ minWidth: 0 }}>
+                                    <div className="voice-item-top">
+                                      <strong>{cv.title}</strong>
+                                      <span className="voice-lang-badge fish">{langLabel}</span>
+                                      {cv.task_count > 0 && (
+                                        <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                                          {formatCount(cv.task_count)}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="voice-item-desc">
+                                      {cv.description || cv.tags.join(" · ") || cv.id}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="voice-item-actions">
+                                  <button
+                                    className="btn btn-sm"
+                                    onClick={() => void handleAuditionVoice(cv.id, "fish")}
+                                  >
+                                    <Play size={11} /> {t("voices.audition")}
+                                  </button>
+                                  <button
+                                    className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                    title={t("voices.favTooltip")}
+                                    onClick={async () => {
+                                      await ensureFishVoiceSaved(cv.id, cv.title, cv.languages[0] || "multi");
+                                      await toggleFavVoice("fish", cv.id);
+                                    }}
+                                  >
+                                    <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                                  </button>
+                                  <div
+                                    onClick={() => {
+                                      void ensureFishVoiceSaved(cv.id, cv.title, cv.languages[0] || "multi");
+                                    }}
+                                  >
+                                    {renderApplyControl("fish", cv.id, cv.title)}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {fishCatalogItems.length < fishCatalogTotal && (
+                            <button
+                              className="btn btn-sm"
+                              style={{ alignSelf: "center", marginTop: 4 }}
+                              disabled={fishCatalogLoading}
+                              onClick={() =>
+                                void fetchFishCatalog({
+                                  mode: fishCategory,
+                                  page: fishCatalogPage + 1,
+                                  append: true,
+                                  query: fishQuery,
+                                  lang: fishLangFilter,
+                                  tag: fishTagFilter,
+                                })
+                              }
+                            >
+                              {fishCatalogLoading
+                                ? "Loading..."
+                                : `${t("fish.loadMore")} (${fishCatalogItems.length} / ${formatCount(fishCatalogTotal)})`}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="voice-card-list">
+                      {fishDisplayed.map((v) => {
+                        const meta = getVoiceMeta(v.google_voice_id, v.display_name, "fish", locale);
+                        const isFav = favFishIds.includes(v.google_voice_id);
+                        return (
+                          <div key={v.id} className="voice-item-card">
+                            <div className="voice-item-info">
+                              <span className={`voice-gender-badge ${meta.gender}`}>{meta.genderSymbol}</span>
+                              <div style={{ minWidth: 0 }}>
+                                <div className="voice-item-top">
+                                  <strong>{meta.name}</strong>
+                                  <span className="voice-lang-badge fish">
+                                    {v.language_code && v.language_code !== "multi" ? v.language_code.toUpperCase() : meta.langTag}
+                                  </span>
+                                </div>
+                                <div className="voice-item-desc">{meta.desc}</div>
+                              </div>
+                            </div>
+                            <div className="voice-item-actions">
+                              <button
+                                className="btn btn-sm"
+                                onClick={() => void handleAuditionVoice(v.google_voice_id, "fish")}
+                              >
+                                <Play size={11} /> {t("voices.audition")}
+                              </button>
+                              <button
+                                className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                title={t("voices.favTooltip")}
+                                onClick={() => void toggleFavVoice("fish", v.google_voice_id)}
+                              >
+                                <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                              </button>
+                              {renderApplyControl("fish", v.google_voice_id, meta.name)}
+                              {v.kind !== "fish_prebuilt" && (
+                                <button
+                                  className="btn btn-sm btn-icon"
+                                  onClick={async () => {
+                                    const nextCustom = (settings.fish_custom_voices || []).filter(
+                                      (c) => c.google_voice_id !== v.google_voice_id
+                                    );
+                                    const nextSettings: AppSettings = { ...settings, fish_custom_voices: nextCustom };
+                                    setSettings(nextSettings);
+                                    await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+                                    await loadFishVoices();
+                                  }}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {fishCategory === "cloned" &&
+                        fishClonedRemote
+                          .filter((cv) => !fishDisplayed.some((v) => v.google_voice_id === cv.id))
+                          .map((cv) => {
+                            const isFav = favFishIds.includes(cv.id);
+                            return (
+                              <div key={cv.id} className="voice-item-card">
+                                <div className="voice-item-info">
+                                  <span className="voice-gender-badge custom">★</span>
+                                  <div style={{ minWidth: 0 }}>
+                                    <div className="voice-item-top">
+                                      <strong>{cv.title}</strong>
+                                      <span className="voice-lang-badge fish">Cloned</span>
+                                    </div>
+                                    <div className="voice-item-desc">{cv.description || cv.id}</div>
+                                  </div>
+                                </div>
+                                <div className="voice-item-actions">
+                                  <button
+                                    className="btn btn-sm"
+                                    onClick={() => void handleAuditionVoice(cv.id, "fish")}
+                                  >
+                                    <Play size={11} /> {t("voices.audition")}
+                                  </button>
+                                  <button
+                                    className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                    title={t("voices.favTooltip")}
+                                    onClick={async () => {
+                                      await ensureFishVoiceSaved(cv.id, cv.title, cv.languages[0] || "multi");
+                                      await toggleFavVoice("fish", cv.id);
+                                    }}
+                                  >
+                                    <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                                  </button>
+                                  <div
+                                    onClick={() => {
+                                      void ensureFishVoiceSaved(cv.id, cv.title, cv.languages[0] || "multi");
+                                    }}
+                                  >
+                                    {renderApplyControl("fish", cv.id, cv.title)}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {voiceProvider === "local" && (
                 <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{t("voices.localTitle")}</div>
@@ -2872,7 +3404,7 @@ function HelioVoxInner({
   const renderAboutModal = () => (
     <AboutModal
       t={t}
-      version="1.5.1"
+      version="1.5.3"
       checkingUpdate={checkingUpdate}
       updateResult={updateResult}
       onCheckUpdates={() => void handleCheckUpdates()}
@@ -2998,11 +3530,12 @@ function HelioVoxInner({
                     className="select-input"
                     value={activeTtsProvider}
                     onChange={(e) =>
-                      setSettings({ ...settings, tts_provider: e.target.value as "gemini" | "seed" })
+                      setSettings({ ...settings, tts_provider: e.target.value as "gemini" | "seed" | "fish" })
                     }
                   >
                     <option value="gemini">Google Gemini 3.8 Flash TTS</option>
                     <option value="seed">ByteDance Seed TTS 3.0 (BytePlus / 火山引擎)</option>
+                    <option value="fish">Fish Audio S3 Pro (Free / Paid API)</option>
                   </select>
                 </div>
                 <div className="slider-row">
@@ -3129,6 +3662,66 @@ function HelioVoxInner({
                     </div>
                   </div>
                 </div>
+
+                <div
+                  className="inspector-card"
+                  style={{
+                    gap: 8,
+                    borderColor: "rgba(2, 132, 199, 0.35)",
+                    background: "rgba(2, 132, 199, 0.05)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5, color: "#0284c7" }}>
+                      Fish Audio S3 Pro（支援 S3 Pro Free 免費 API）
+                    </strong>
+                    <select
+                      className="select-input"
+                      style={{ width: 195, padding: "3px 7px", fontSize: 11.5 }}
+                      value={settings.fish_model || "s3-pro-free"}
+                      onChange={(e) => setSettings({ ...settings, fish_model: e.target.value })}
+                    >
+                      <option value="s3-pro-free">s3-pro-free（免費 Fair-Use）</option>
+                      <option value="s3-pro">s3-pro（付費正式版 $15/1M）</option>
+                      <option value="drama-3">drama-3（廣播劇專用）</option>
+                    </select>
+                  </div>
+                  <div className="slider-row">
+                    <span>Fish Audio API Key（Bearer Token · fish.audio）</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        type={showFishKey ? "text" : "password"}
+                        className="text-input"
+                        value={settings.fish_api_key || ""}
+                        onChange={(e) => setSettings({ ...settings, fish_api_key: e.target.value })}
+                        placeholder="貼上 Fish Audio API Key"
+                      />
+                      <button className="btn btn-sm" onClick={() => setShowFishKey((v) => !v)}>
+                        {showFishKey ? t("common.hide") : t("common.show")}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          setBusyMsg("正在測試 Fish Audio 連線...");
+                          try {
+                            const msg = await invoke<string>("test_fish_connection", {
+                              apiKey: settings.fish_api_key || "",
+                              model: settings.fish_model || "s3-pro-free",
+                            });
+                            showToast(msg);
+                          } catch (e) {
+                            showToast(String(e));
+                          } finally {
+                            setBusyMsg(null);
+                          }
+                        }}
+                      >
+                        測試連線
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="slider-row">
                   <span>Freesound API Key（選填；Internet Archive 免費庫已免金鑰）</span>
                   <input
@@ -3260,7 +3853,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.1</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.3</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -3760,7 +4353,7 @@ function HelioVoxInner({
           >
             <ArrowLeft size={13} /> {t("top.backToHub")}
           </button>
-          <div className="sunflower-badge" title="HelioVox 1.5.1">
+          <div className="sunflower-badge" title="HelioVox 1.5.3">
             <Sun size={18} strokeWidth={2.5} />
           </div>
           <input
@@ -4026,29 +4619,43 @@ function HelioVoxInner({
               (selectedLine ? project.tracks.find((tr) => tr.id === selectedLine.track_id) : null) ||
               project.tracks.find((tr) => tr.kind === "speaker") ||
               null;
-            const inspProv: "gemini" | "seed" =
-              (inspTrack?.tts_provider || activeTtsProvider) === "seed" ? "seed" : "gemini";
-            const setTrackProv = (nextProv: "gemini" | "seed") => {
+            const rawInspProv = inspTrack?.tts_provider || activeTtsProvider;
+            const inspProv: "gemini" | "seed" | "fish" =
+              rawInspProv === "seed" ? "seed" : rawInspProv === "fish" ? "fish" : "gemini";
+            const setTrackProv = (nextProv: "gemini" | "seed" | "fish") => {
               if (inspTrack) {
                 const tracks = project.tracks.map((tr) =>
                   tr.id === inspTrack.id ? { ...tr, tts_provider: nextProv } : tr
                 );
                 void commitProject({ ...project, tracks }, false);
                 showToast(
-                  `${inspTrack.name} → ${nextProv === "seed" ? "Seed TTS 3.0" : "Gemini 3.8 TTS"}`
+                  `${inspTrack.name} → ${
+                    nextProv === "seed"
+                      ? "Seed TTS 3.0"
+                      : nextProv === "fish"
+                      ? "Fish Audio S3"
+                      : "Gemini 3.8 TTS"
+                  }`
                 );
               } else {
                 void switchTtsProvider(nextProv);
               }
             };
+            const missingKey =
+              (inspProv === "seed" && !(settings.seed_api_key || "").trim()) ||
+              (inspProv === "fish" && !(settings.fish_api_key || "").trim());
             return (
-              <div className={`engine-switcher-bar ${inspProv === "seed" ? "is-seed" : "is-gemini"}`}>
+              <div
+                className={`engine-switcher-bar ${
+                  inspProv === "seed" ? "is-seed" : inspProv === "fish" ? "is-fish" : "is-gemini"
+                }`}
+              >
                 <div className="engine-switcher-head">
                   <span className="engine-switcher-label">
                     {t("engine.currentTitle")}
                     {inspTrack ? ` · ${inspTrack.name}` : ""}
                   </span>
-                  {inspProv === "seed" && !(settings.seed_api_key || "").trim() && (
+                  {missingKey && (
                     <button
                       className="engine-key-warn"
                       onClick={() => {
@@ -4065,13 +4672,19 @@ function HelioVoxInner({
                     className={`seg-btn ${inspProv === "gemini" ? "active" : ""}`}
                     onClick={() => setTrackProv("gemini")}
                   >
-                    Gemini 3.8 TTS
+                    Gemini 3.8
                   </button>
                   <button
                     className={`seg-btn ${inspProv === "seed" ? "active seed-seg-active" : ""}`}
                     onClick={() => setTrackProv("seed")}
                   >
-                    Seed TTS 3.0
+                    Seed 3.0
+                  </button>
+                  <button
+                    className={`seg-btn ${inspProv === "fish" ? "active fish-seg-active" : ""}`}
+                    onClick={() => setTrackProv("fish")}
+                  >
+                    Fish S3
                   </button>
                 </div>
               </div>
@@ -4098,26 +4711,47 @@ function HelioVoxInner({
               <div className="inspector-card">
                 {(() => {
                   const lineTrack = project.tracks.find((tr) => tr.id === selectedLine.track_id);
-                  const isSeedLine = (lineTrack?.tts_provider || activeTtsProvider) === "seed";
+                  const rawLineProv = lineTrack?.tts_provider || activeTtsProvider;
+                  const lineProv: "gemini" | "seed" | "fish" =
+                    rawLineProv === "seed" ? "seed" : rawLineProv === "fish" ? "fish" : "gemini";
+                  const isBracketLine = lineProv === "seed" || lineProv === "fish";
                   return (
                     <>
                 <div className="field-label">
-                  <span>{isSeedLine ? t("seed.ttsHeader") : t("inspector.ttsHeader")}</span>
+                  <span>
+                    {lineProv === "seed"
+                      ? t("seed.ttsHeader")
+                      : lineProv === "fish"
+                      ? t("fish.ttsHeader")
+                      : t("inspector.ttsHeader")}
+                  </span>
                 </div>
                 <textarea
                   className="textarea-input"
                   rows={4}
                   value={selectedLine.tts_text}
                   onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
-                  placeholder={isSeedLine ? t("seed.ttsHeader") : t("inspector.ttsHeader")}
+                  placeholder={
+                    lineProv === "seed"
+                      ? t("seed.ttsHeader")
+                      : lineProv === "fish"
+                      ? t("fish.ttsHeader")
+                      : t("inspector.ttsHeader")
+                  }
                 />
-                {isSeedLine ? (
+                {isBracketLine ? (
                   <>
                     <div className="segmented-control">
                       {SEED_TTS_TAG_GROUPS.map((g, idx) => (
                         <button
                           key={g.group}
-                          className={`seg-btn ${seedTagGroupIdx === idx ? "active seed-seg-active" : ""}`}
+                          className={`seg-btn ${
+                            seedTagGroupIdx === idx
+                              ? lineProv === "fish"
+                                ? "active fish-seg-active"
+                                : "active seed-seg-active"
+                              : ""
+                          }`}
                           onClick={() => setSeedTagGroupIdx(idx)}
                         >
                           {locale === "zh-TW" || locale === "zh-CN" ? g.zhLabel : g.group}
@@ -4128,7 +4762,7 @@ function HelioVoxInner({
                       {SEED_TTS_TAG_GROUPS[seedTagGroupIdx].tags.map((item) => (
                         <button
                           key={item.tag}
-                          className="tag-chip seed-tag-chip"
+                          className={`tag-chip ${lineProv === "fish" ? "fish-tag-chip" : "seed-tag-chip"}`}
                           title={item.tag}
                           onClick={() =>
                             updateLineField(selectedLine.id, {
@@ -4140,28 +4774,32 @@ function HelioVoxInner({
                         </button>
                       ))}
                     </div>
-                    <div className="field-label" style={{ marginTop: 6 }}>
-                      <span>{t("seed.contextHeader")}</span>
-                    </div>
-                    <textarea
-                      className="textarea-input"
-                      rows={2}
-                      value={selectedLine.style}
-                      onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
-                      placeholder={t("seed.contextPlaceholder")}
-                    />
-                    <div className="tag-bar">
-                      {SEED_CONTEXT_PRESETS.map((p) => (
-                        <button
-                          key={p.label}
-                          className="tag-chip seed-tag-chip"
-                          title={p.value}
-                          onClick={() => updateLineField(selectedLine.id, { style: p.value })}
-                        >
-                          {locale === "zh-TW" || locale === "zh-CN" ? p.zh : p.label}
-                        </button>
-                      ))}
-                    </div>
+                    {lineProv === "seed" && (
+                      <>
+                        <div className="field-label" style={{ marginTop: 6 }}>
+                          <span>{t("seed.contextHeader")}</span>
+                        </div>
+                        <textarea
+                          className="textarea-input"
+                          rows={2}
+                          value={selectedLine.style}
+                          onChange={(e) => updateLineField(selectedLine.id, { style: e.target.value })}
+                          placeholder={t("seed.contextPlaceholder")}
+                        />
+                        <div className="tag-bar">
+                          {SEED_CONTEXT_PRESETS.map((p) => (
+                            <button
+                              key={p.label}
+                              className="tag-chip seed-tag-chip"
+                              title={p.value}
+                              onClick={() => updateLineField(selectedLine.id, { style: p.value })}
+                            >
+                              {locale === "zh-TW" || locale === "zh-CN" ? p.zh : p.label}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
@@ -4735,30 +5373,41 @@ function HelioVoxInner({
                 </div>
 
                 {track.kind === "speaker" ? (() => {
-                  const isSeed = (track.tts_provider || activeTtsProvider) === "seed";
-                  const pool = isSeed ? seedVoices : voices;
-                  const favs = isSeed ? favSeedIds : favGeminiIds;
-                  const curVal = isSeed
-                    ? track.seed_voice_id || favSeedIds[0] || "zh_female_vv_uranus_bigtts"
-                    : track.voice_id || favGeminiIds[0] || "Kore";
+                  const rawProv = track.tts_provider || activeTtsProvider;
+                  const trProv: "gemini" | "seed" | "fish" =
+                    rawProv === "seed" ? "seed" : rawProv === "fish" ? "fish" : "gemini";
+                  const pool = trProv === "seed" ? seedVoices : trProv === "fish" ? fishVoices : voices;
+                  const favs = trProv === "seed" ? favSeedIds : trProv === "fish" ? favFishIds : favGeminiIds;
+                  const curVal =
+                    trProv === "seed"
+                      ? track.seed_voice_id || favSeedIds[0] || "zh_female_vv_uranus_bigtts"
+                      : trProv === "fish"
+                      ? track.fish_voice_id || favFishIds[0] || "default"
+                      : track.voice_id || favGeminiIds[0] || "Kore";
                   const quickVoices = pool.filter(
                     (v) =>
                       v.google_voice_id === curVal ||
                       favs.includes(v.google_voice_id) ||
                       v.kind === "replicated"
                   );
+                  const prefix = trProv === "seed" ? "[Seed] " : trProv === "fish" ? "[Fish] " : "[Gemini] ";
                   return (
                     <select
                       className="select-input"
                       style={{
                         fontSize: 11,
                         padding: "2px 6px",
-                        borderColor: isSeed ? "rgba(16, 185, 129, 0.55)" : undefined,
+                        borderColor:
+                          trProv === "seed"
+                            ? "rgba(16, 185, 129, 0.55)"
+                            : trProv === "fish"
+                            ? "rgba(2, 132, 199, 0.55)"
+                            : undefined,
                       }}
                       value={curVal}
                       onChange={(e) => {
                         if (e.target.value === "__OPEN_VOICE_STUDIO__") {
-                          setVoiceProvider(isSeed ? "seed" : "gemini");
+                          setVoiceProvider(trProv);
                           setVoiceSubTab("browse");
                           setVoiceTargetTrackId(track.id);
                           setApplyPopoverVoiceId(null);
@@ -4768,8 +5417,10 @@ function HelioVoxInner({
                         const val = e.target.value;
                         const tracks = project.tracks.map((tr) =>
                           tr.id === track.id
-                            ? isSeed
+                            ? trProv === "seed"
                               ? { ...tr, tts_provider: "seed" as const, seed_voice_id: val }
+                              : trProv === "fish"
+                              ? { ...tr, tts_provider: "fish" as const, fish_voice_id: val }
                               : { ...tr, tts_provider: "gemini" as const, voice_id: val }
                             : tr
                         );
@@ -4777,10 +5428,10 @@ function HelioVoxInner({
                       }}
                     >
                       {quickVoices.map((v) => {
-                        const meta = getVoiceMeta(v.google_voice_id, v.display_name, isSeed ? "seed" : "gemini", locale);
+                        const meta = getVoiceMeta(v.google_voice_id, v.display_name, trProv, locale);
                         return (
                           <option key={v.id} value={v.google_voice_id}>
-                            {isSeed ? "[Seed] " : "[Gemini] "}{meta.genderSymbol} {meta.name} · {meta.desc}
+                            {prefix}{meta.genderSymbol} {meta.name} · {meta.desc}
                           </option>
                         );
                       })}

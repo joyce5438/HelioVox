@@ -1,6 +1,6 @@
 {
   "app.tagline": "Studio macOS natif multipiste de voix IA et de production de podcast",
-  "app.aboutDesc": "Propulsé par Google Gemini 3.8 Flash TTS (30 voix officielles multilingues + clonage vocal), 25 balises vocales officielles, timeline multipiste, bibliothèques SoundEffect-Lab & Mixkit, mastering -16 LUFS + SRT et 50 outils MCP.",
+  "app.aboutDesc": "Intègre Google Gemini 3.8 Flash TTS (30 voix + clonage), ByteDance Seed TTS 3.0 (40 voix), Fish Audio S3 Pro (Gratuit/Payant + milliers de voix communautaires), Lyria AI Music, coexistence multi-moteur par piste, mastering -16 LUFS + SRT et 50 outils MCP.",
   "hub.title": "Centre de projets",
   "hub.subtitle": "Reprenez un épisode existant ou créez un nouveau projet vocal multipiste",
   "hub.newProject": "Nouveau projet vierge",
@@ -267,5 +267,20 @@
   "voices.localDesc": "Reserved for Apple Silicon local TTS engines (MLX Audio / Kokoro-82M / Fish Speech / CosyVoice) and local OpenAI-compatible endpoints.",
   "voices.extTitle": "3rd-Party Cloud TTS APIs (Architecture Slot)",
   "voices.extDesc": "Extensible provider layer for ElevenLabs, Cartesia, OpenAI TTS, or Fish Audio sharing the exact same multi-track timeline and -16 LUFS mastering.",
-  "voices.newSpeakerTrack": "Nouvelle piste vocale"
+  "voices.newSpeakerTrack": "Nouvelle piste vocale",
+  "engine.switchedFish": "Moteur TTS par défaut basculé sur Fish Audio S3 Pro",
+  "fish.ttsHeader": "① Script TTS (balises [crochets] Fish Audio S3 Pro)",
+  "fish.customNamePlaceholder": "Nom affiché (ex. Mon narrateur)",
+  "fish.customIdPlaceholder": "ID de référence Fish (ex. 93356312...)",
+  "fish.catPresetFemale": "Femme officielle",
+  "fish.catPresetMale": "Homme officiel",
+  "fish.catCommunity": "Communauté",
+  "fish.catTrending": "Tendances",
+  "fish.searchPlaceholder": "Rechercher des milliers de voix sur Fish Audio...",
+  "fish.searchBtn": "Rechercher",
+  "fish.tagNarration": "Narration",
+  "fish.tagAnime": "Anime",
+  "fish.tagCharacter": "Personnage",
+  "fish.needKeyHint": "Veuillez saisir votre clé API Fish Audio dans Préférences → Moteurs IA.",
+  "fish.loadMore": "Charger plus"
 }

@@ -1,6 +1,6 @@
 {
   "app.tagline": "네이티브 macOS 멀티트랙 AI 보이스 & 팟캐스트 방송 제작 스튜디오",
-  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(다국어 공식 30종 보이스 + 보이스 클로닝), 공식 25종 보컬 태그, 멀티트랙 타임라인, 일본 SoundEffect-Lab & Mixkit 영상 BGM·효과음 라이브러리, -16 LUFS 마스터링 & SRT 내보내기, 50개 풀기능 MCP 연동을 제공합니다.",
+  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(30 보이스+클로닝), ByteDance Seed TTS 3.0(40 보이스), Fish Audio S3 Pro(무료/유료+커뮤니티 보이스), Lyria AI 음악, 트랙별 멀티 엔진 공존, -16 LUFS 마스터링+SRT 및 50개 실시간 MCP 도구를 통합했습니다.",
   "hub.title": "프로젝트 허브",
   "hub.subtitle": "기존 에피소드를 이어서 편집하거나 새 멀티트랙 보이스 프로젝트를 만드세요",
   "hub.newProject": "새 빈 프로젝트",
@@ -267,5 +267,20 @@
   "voices.localDesc": "Reserved for Apple Silicon local TTS engines (MLX Audio / Kokoro-82M / Fish Speech / CosyVoice) and local OpenAI-compatible endpoints.",
   "voices.extTitle": "3rd-Party Cloud TTS APIs (Architecture Slot)",
   "voices.extDesc": "Extensible provider layer for ElevenLabs, Cartesia, OpenAI TTS, or Fish Audio sharing the exact same multi-track timeline and -16 LUFS mastering.",
-  "voices.newSpeakerTrack": "새 화자 트랙 추가"
+  "voices.newSpeakerTrack": "새 화자 트랙 추가",
+  "engine.switchedFish": "기본 TTS 엔진을 Fish Audio S3 Pro로 전환했습니다",
+  "fish.ttsHeader": "① TTS 발음 대본 (Fish Audio S3 Pro [대괄호] 태그)",
+  "fish.customNamePlaceholder": "표시 이름 (예: 내 나레이터)",
+  "fish.customIdPlaceholder": "Fish Reference ID (예: 93356312...)",
+  "fish.catPresetFemale": "기본 여성",
+  "fish.catPresetMale": "기본 남성",
+  "fish.catCommunity": "커뮤니티",
+  "fish.catTrending": "인기 보이스",
+  "fish.searchPlaceholder": "Fish Audio 커뮤니티 보이스 검색…",
+  "fish.searchBtn": "검색",
+  "fish.tagNarration": "내레이션",
+  "fish.tagAnime": "애니메이션",
+  "fish.tagCharacter": "캐릭터",
+  "fish.needKeyHint": "먼저 환경설정 → AI 엔진 및 키에서 Fish Audio API Key를 입력하세요.",
+  "fish.loadMore": "더 불러오기"
 }

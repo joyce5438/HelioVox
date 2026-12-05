@@ -10,7 +10,7 @@ export interface AppSettings {
   mcp_api_token: string;
   update_feed_url: string;
   favorite_sounds: SoundAsset[];
-  tts_provider?: "gemini" | "seed";
+  tts_provider?: "gemini" | "seed" | "fish";
   seed_api_key?: string;
   seed_region?: "byteplus" | "volcengine";
   seed_resource_id?: string;
@@ -18,6 +18,10 @@ export interface AppSettings {
   seed_custom_voices?: VoiceProfile[];
   favorite_gemini_voices?: string[] | null;
   favorite_seed_voices?: string[] | null;
+  fish_api_key?: string;
+  fish_model?: string;
+  fish_custom_voices?: VoiceProfile[];
+  favorite_fish_voices?: string[] | null;
 }
 
 export interface UpdateCheckResult {
@@ -53,7 +57,7 @@ export interface SoundAsset {
 export interface VoiceProfile {
   id: string;
   display_name: string;
-  kind: "prebuilt" | "replicated";
+  kind: "prebuilt" | "replicated" | "seed_prebuilt" | "fish_prebuilt" | "fish_community" | string;
   google_voice_id: string;
   language_code: string;
   source_audio_path?: string | null;
@@ -67,7 +71,8 @@ export interface Track {
   kind: "speaker" | "bgm" | "sfx";
   voice_id?: string | null;
   seed_voice_id?: string | null;
-  tts_provider?: "gemini" | "seed" | null;
+  fish_voice_id?: string | null;
+  tts_provider?: "gemini" | "seed" | "fish" | null;
   color: string;
   volume: number;
   speed?: number;
@@ -141,4 +146,22 @@ export interface ExportResult {
   srt_path?: string | null;
   stem_paths: string[];
   total_duration_sec: number;
+}
+
+export interface FishCatalogVoice {
+  id: string;
+  title: string;
+  description: string;
+  languages: string[];
+  tags: string[];
+  task_count: number;
+  like_count: number;
+  is_self: boolean;
+}
+
+export interface FishCatalogPage {
+  total: number;
+  page_number: number;
+  page_size: number;
+  items: FishCatalogVoice[];
 }

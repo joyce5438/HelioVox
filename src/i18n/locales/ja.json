@@ -1,6 +1,6 @@
 {
   "app.tagline": "ネイティブ macOS マルチトラック AI 音声・ポッドキャスト制作スタジオ",
-  "app.aboutDesc": "Google Gemini 3.8 Flash TTS（多言語対応30種の公式ボイス＋ボイスクローン）、公式25種の音声タグ、マルチトラック・タイムライン、効果音ラボ＆Mixkit映像用BGM・効果音ライブラリ、-16 LUFSマスタリング＆SRT書き出し、50種のフル機能MCP連携を搭載。",
+  "app.aboutDesc": "Google Gemini 3.8 Flash TTS（30ボイス＋クローン）、ByteDance Seed TTS 3.0（40ボイス）、Fish Audio S3 Pro（無料／有料＋数万コミュニティボイス）、Lyria AI 音楽、マルチエンジン共存、-16 LUFS マスタリング＆SRT出力、50個のリアルタイム MCP ツールを統合。",
   "hub.title": "プロジェクトハブ",
   "hub.subtitle": "既存のエピソードを開くか、新しいマルチトラック音声プロジェクトを作成します",
   "hub.newProject": "新規プロジェクトを作成",
@@ -267,5 +267,20 @@
   "voices.localDesc": "Reserved for Apple Silicon local TTS engines (MLX Audio / Kokoro-82M / Fish Speech / CosyVoice) and local OpenAI-compatible endpoints.",
   "voices.extTitle": "3rd-Party Cloud TTS APIs (Architecture Slot)",
   "voices.extDesc": "Extensible provider layer for ElevenLabs, Cartesia, OpenAI TTS, or Fish Audio sharing the exact same multi-track timeline and -16 LUFS mastering.",
-  "voices.newSpeakerTrack": "新しい話者トラック"
+  "voices.newSpeakerTrack": "新しい話者トラック",
+  "engine.switchedFish": "デフォルトエンジンを Fish Audio S3 Pro に切替ました",
+  "fish.ttsHeader": "① TTS 読み上げ原稿（Fish Audio S3 Pro [角括弧] タグ）",
+  "fish.customNamePlaceholder": "表示名（例：ナレーター）",
+  "fish.customIdPlaceholder": "Fish Reference ID（例：93356312...）",
+  "fish.catPresetFemale": "公式女性",
+  "fish.catPresetMale": "公式男性",
+  "fish.catCommunity": "コミュニティ",
+  "fish.catTrending": "人気ランキング",
+  "fish.searchPlaceholder": "Fish Audio の数万のコミュニティボイスを検索…",
+  "fish.searchBtn": "検索",
+  "fish.tagNarration": "ナレーション",
+  "fish.tagAnime": "アニメ",
+  "fish.tagCharacter": "キャラクター",
+  "fish.needKeyHint": "先に環境設定 → AI エンジン＆キーで Fish Audio API Key を設定してください。",
+  "fish.loadMore": "もっと読み込む"
 }

@@ -1,6 +1,6 @@
 {
   "app.tagline": "Native macOS Multi-Track AI Voice & Podcast Broadcast Studio",
-  "app.aboutDesc": "Powered by Google Gemini 3.8 Flash TTS (30 multilingual prebuilt voices + voice cloning), 25 official inline vocal tags, multi-track staggered timeline, Japan SoundEffect-Lab & Envato Mixkit stock music/SFX, -16 LUFS mastering + SRT export, and 50 full-parity MCP tools.",
+  "app.aboutDesc": "Integrates Google Gemini 3.8 Flash TTS (30 voices + cloud cloning), ByteDance Seed TTS 3.0 (40 voices), Fish Audio S3 Pro (Free/Paid + 50,000+ community voices), Lyria AI Music, per-track multi-engine coexistence, -16 LUFS mastering + SRT export, and 50 live MCP tools.",
   "hub.title": "Project Hub",
   "hub.subtitle": "Resume an existing episode or create a new multi-track voice project",
   "hub.newProject": "New Blank Project",
@@ -267,5 +267,20 @@
   "voices.localDesc": "Reserved for Apple Silicon local TTS engines (MLX Audio / Kokoro-82M / Fish Speech / CosyVoice) and local OpenAI-compatible endpoints.",
   "voices.extTitle": "3rd-Party Cloud TTS APIs (Architecture Slot)",
   "voices.extDesc": "Extensible provider layer for ElevenLabs, Cartesia, OpenAI TTS, or Fish Audio sharing the exact same multi-track timeline and -16 LUFS mastering.",
-  "voices.newSpeakerTrack": "New Speaker Track"
+  "voices.newSpeakerTrack": "New Speaker Track",
+  "engine.switchedFish": "Switched default TTS engine to Fish Audio S3 Pro",
+  "fish.ttsHeader": "① TTS Script (Fish Audio S3 Pro [bracket] tags)",
+  "fish.customNamePlaceholder": "Display Name (e.g. My Narrator)",
+  "fish.customIdPlaceholder": "Fish Reference ID (e.g. 93356312...)",
+  "fish.catPresetFemale": "Preset Female",
+  "fish.catPresetMale": "Preset Male",
+  "fish.catCommunity": "Community",
+  "fish.catTrending": "Trending",
+  "fish.searchPlaceholder": "Search 50,000+ Fish Audio community voices (e.g. anime, narrator, warm)...",
+  "fish.searchBtn": "Search",
+  "fish.tagNarration": "Narration",
+  "fish.tagAnime": "Anime",
+  "fish.tagCharacter": "Character",
+  "fish.needKeyHint": "Please enter your Fish Audio API Key in Preferences → AI Engines & Keys first.",
+  "fish.loadMore": "Load More"
 }

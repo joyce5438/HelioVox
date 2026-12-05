@@ -733,7 +733,7 @@ pub async fn search_openverse(query: &str, category: &str) -> Result<Vec<SoundAs
 
     let resp = client
         .get("https://api.openverse.org/v1/audio/")
-        .header("User-Agent", "HelioVox/1.5.1 (https://github.com/joyce5438/HelioVox)")
+        .header("User-Agent", "HelioVox/1.5.3 (https://github.com/joyce5438/HelioVox)")
         .query(&params)
         .send()
         .await

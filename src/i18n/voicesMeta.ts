@@ -17,6 +17,12 @@ export const DEFAULT_FAV_SEED_VOICES = [
   "multi_male_alex_v3_uranus_bigtts",
   "zh_male_taocheng_uranus_bigtts",
 ];
+export const DEFAULT_FAV_FISH_VOICES = [
+  "default",
+  "933563129e564b19a115bedd57b7406a",
+  "802e3bc2b27e49c2995d23ef70e6ac89",
+  "7f92f8afb8ec43bf81429cc1c9199cb1",
+];
 
 export const GEMINI_VOICE_META: Record<string, VoiceMeta> = {
   Zephyr: { name: "Zephyr", gender: "female", langTag: "24+ Langs", langGroup: "multi", descEn: "Bright & Lively", descZh: "明亮活潑" },
@@ -96,13 +102,22 @@ export const SEED_VOICE_META: Record<string, VoiceMeta> = {
   en_female_dacey_conversation_wvae_bigtts: { name: "Dacey", gender: "female", langTag: "EN · US", langGroup: "en", descEn: "Conversational US Female", descZh: "美式口語自然女聲" },
 };
 
+export const FISH_VOICE_META: Record<string, VoiceMeta> = {
+  default: { name: "S3 Pro Default", gender: "female", langTag: "68 Langs · Free", langGroup: "multi", descEn: "Adaptive Multilingual Voice", descZh: "官方預設多語聲線" },
+  "933563129e564b19a115bedd57b7406a": { name: "Sarah (Fish)", gender: "female", langTag: "EN · Multi", langGroup: "en", descEn: "Warm Conversational Female", descZh: "溫暖自然美式女聲" },
+  "802e3bc2b27e49c2995d23ef70e6ac89": { name: "Energetic Male", gender: "male", langTag: "EN · Multi", langGroup: "en", descEn: "Dynamic Studio Host", descZh: "活力播客男聲" },
+  "54e3a85ac9594ffa83264b8a494b901b": { name: "SpongeBob Style", gender: "male", langTag: "EN · Role", langGroup: "en", descEn: "Playful Cartoon Character", descZh: "趣味卡通角色音" },
+  "7f92f8afb8ec43bf81429cc1c9199cb1": { name: "AD Host (ZH)", gender: "male", langTag: "ZH · Multi", langGroup: "zh", descEn: "Crisp Broadcast Narrator", descZh: "磁性專業播報男聲" },
+  "e58b0d7efca34eb38d5c4985e378abcb": { name: "Gentle Narrator", gender: "female", langTag: "ZH · Multi", langGroup: "zh", descEn: "Soft Audiobook Female", descZh: "溫柔有聲書女聲" },
+};
+
 export function getVoiceMeta(
   voiceId: string,
   fallbackName: string,
-  provider: "gemini" | "seed",
+  provider: "gemini" | "seed" | "fish",
   locale: string
 ): { name: string; genderSymbol: string; gender: "female" | "male" | "custom"; langTag: string; langGroup: "multi" | "zh" | "en"; desc: string } {
-  const dict = provider === "seed" ? SEED_VOICE_META : GEMINI_VOICE_META;
+  const dict = provider === "seed" ? SEED_VOICE_META : provider === "fish" ? FISH_VOICE_META : GEMINI_VOICE_META;
   const m = dict[voiceId];
   const isZh = locale === "zh-TW" || locale === "zh-CN";
   if (m) {
@@ -119,7 +134,7 @@ export function getVoiceMeta(
     name: fallbackName || voiceId,
     genderSymbol: "★",
     gender: "custom",
-    langTag: provider === "seed" ? "Custom ID" : "Cloned",
+    langTag: provider === "seed" ? "Custom ID" : provider === "fish" ? "Fish ID" : "Cloned",
     langGroup: "multi",
     desc: voiceId,
   };
