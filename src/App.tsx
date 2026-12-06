@@ -50,6 +50,8 @@ import {
   GEMINI_24_LANGS_TOOLTIP,
   getVoiceMeta,
 } from "./i18n/voicesMeta";
+import { EngineRail } from "./EngineRail";
+import { CustomEngineStudio } from "./components/CustomEngineStudio";
 import { AboutModal } from "./components/AboutModal";
 import { CostEstimateModal } from "./components/CostEstimateModal";
 import { ExportModal } from "./components/ExportModal";
@@ -556,7 +558,7 @@ function HelioVoxInner({
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
 
   // Voice Studio Provider + Subtab + Filters + Quick-Slot Favorites
-  const [voiceProvider, setVoiceProvider] = useState<"gemini" | "seed" | "fish" | "local" | "external">("gemini");
+  const [voiceProvider, setVoiceProvider] = useState<string>("gemini");
   const [voiceSubTab, setVoiceSubTab] = useState<"browse" | "clone">("browse");
   const [voiceSearch, setVoiceSearch] = useState<string>("");
   const [voiceGenderFilter, setVoiceGenderFilter] = useState<"all" | "female" | "male" | "fav" | "cloned">("all");
@@ -2034,12 +2036,12 @@ function HelioVoxInner({
     }
   };
 
-  const handleAuditionVoice = async (googleVoiceId: string, provider?: "gemini" | "seed" | "fish") => {
+  const handleAuditionVoice = async (googleVoiceId: string, provider?: string) => {
     stopPreviewAudio();
     const reqId = ++previewReqIdRef.current;
     const prov = provider || activeTtsProvider;
     setBusyMsg(
-      prov === "seed"
+      prov.startsWith("custom:") ? t("engines.working") : prov === "seed"
         ? "正在用 Seed TTS 3.0 試唸..."
         : prov === "fish"
         ? "正在用 Fish Audio S3 Pro 試唸..."
@@ -2058,9 +2060,9 @@ function HelioVoxInner({
       };
       previewAudioRef.current = a;
       await a.play();
-      showToast("正在播放試聽");
+      showToast(prov.startsWith("custom:") ? t("engines.previewPlaying") : "正在播放試聽");
     } catch (e) {
-      showToast(`試聽失敗：${String(e)}`);
+      showToast(prov.startsWith("custom:") ? t("engines.previewFailed", {error:String(e)}) : `試聽失敗：${String(e)}`);
     } finally {
       setBusyMsg(null);
     }
@@ -2484,20 +2486,8 @@ function HelioVoxInner({
                   {fishCatalogTotal > 0 ? formatCount(fishCatalogTotal) : fishVoices.length}
                 </span>
               </button>
-              <button
-                className={`provider-item ${voiceProvider === "local" ? "active" : ""}`}
-                onClick={() => setVoiceProvider("local")}
-              >
-                <span>{t("voices.providerLocal")}</span>
-                <span className="meta-pill">{t("voices.slotBadge")}</span>
-              </button>
-              <button
-                className={`provider-item ${voiceProvider === "external" ? "active" : ""}`}
-                onClick={() => setVoiceProvider("external")}
-              >
-                <span>{t("voices.providerExternal")}</span>
-                <span className="meta-pill">{t("voices.slotBadge")}</span>
-              </button>
+              {(settings.custom_engines || []).map(engine => <button key={engine.id} className={`provider-item ${voiceProvider === `custom:${engine.id}` ? "active" : ""}`} onClick={() => setVoiceProvider(`custom:${engine.id}`)}><span>{engine.name}</span><span className="meta-pill">{t(`engines.${engine.location}`)}</span></button>)}
+              <button className={`provider-item provider-add-engine ${voiceProvider === "add-engine" ? "active" : ""}`} onClick={() => setVoiceProvider("add-engine")}><Plus size={14}/><span>{t("engines.add")}</span></button>
             </nav>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
@@ -3163,23 +3153,74 @@ function HelioVoxInner({
                 </div>
               )}
 
-              {voiceProvider === "local" && (
-                <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{t("voices.localTitle")}</div>
-                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-                    {t("voices.localDesc")}
-                  </div>
-                </div>
+              {(voiceProvider === "add-engine" || voiceProvider.startsWith("custom:")) && (
+                <CustomEngineStudio
+                  key={voiceProvider}
+                  engine={(settings.custom_engines || []).find(
+                    (engine) => `custom:${engine.id}` === voiceProvider
+                  )}
+                  tracks={speakerTracks}
+                  auditionText={auditionText}
+                  auditionPlaceholder={presets.auditionSample}
+                  onAuditionTextChange={(text) => {
+                    setAuditionText(text);
+                    setAuditionEdited(text.trim().length > 0);
+                  }}
+                  onSave={async (engine) => {
+                    const prev = settings.custom_engines || [];
+                    const exists = prev.some((item) => item.id === engine.id);
+                    const custom_engines = exists
+                      ? prev.map((item) => (item.id === engine.id ? engine : item))
+                      : [...prev, engine];
+                    const next = { ...settings, custom_engines };
+                    const saved = await invoke<AppSettings>("update_settings", { settings: next });
+                    setSettings(saved);
+                    setVoiceProvider(`custom:${engine.id}`);
+                  }}
+                  onDelete={async (id) => {
+                    const next = {
+                      ...settings,
+                      custom_engines: (settings.custom_engines || []).filter((item) => item.id !== id),
+                    };
+                    const saved = await invoke<AppSettings>("update_settings", { settings: next });
+                    setSettings(saved);
+                    setVoiceProvider("add-engine");
+                  }}
+                  onAudition={(id, provider) => void handleAuditionVoice(id, provider)}
+                  onApply={(engine, voice, targetId) => {
+                    if (!project) return;
+                    const provider = `custom:${engine.id}` as const;
+                    const tracks: Track[] =
+                      targetId === "__NEW__"
+                        ? [
+                            ...project.tracks,
+                            {
+                              id: crypto.randomUUID(),
+                              name: voice.name,
+                              kind: "speaker",
+                              tts_provider: provider,
+                              custom_voice_id: voice.id,
+                              color: "#8B5CF6",
+                              volume: 1,
+                              muted: false,
+                              solo: false,
+                            },
+                          ]
+                        : project.tracks.map((tr) =>
+                            tr.id === targetId
+                              ? { ...tr, tts_provider: provider, custom_voice_id: voice.id }
+                              : tr
+                          );
+                    void commitProject({ ...project, tracks }, targetId === "__NEW__");
+                    showToast(t("engines.applied"));
+                    if (voiceTargetTrackId) {
+                      setVoiceTargetTrackId(null);
+                      setActiveModal(null);
+                    }
+                  }}
+                />
               )}
 
-              {voiceProvider === "external" && (
-                <div className="inspector-card" style={{ gap: 10, padding: 18 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{t("voices.extTitle")}</div>
-                  <div style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-                    {t("voices.extDesc")}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -3404,7 +3445,7 @@ function HelioVoxInner({
   const renderAboutModal = () => (
     <AboutModal
       t={t}
-      version="1.5.3"
+      version="1.5.4"
       checkingUpdate={checkingUpdate}
       updateResult={updateResult}
       onCheckUpdates={() => void handleCheckUpdates()}
@@ -3853,7 +3894,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.3</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.4</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -4353,7 +4394,7 @@ function HelioVoxInner({
           >
             <ArrowLeft size={13} /> {t("top.backToHub")}
           </button>
-          <div className="sunflower-badge" title="HelioVox 1.5.3">
+          <div className="sunflower-badge" title="HelioVox 1.5.4">
             <Sun size={18} strokeWidth={2.5} />
           </div>
           <input
@@ -4619,25 +4660,24 @@ function HelioVoxInner({
               (selectedLine ? project.tracks.find((tr) => tr.id === selectedLine.track_id) : null) ||
               project.tracks.find((tr) => tr.kind === "speaker") ||
               null;
-            const rawInspProv = inspTrack?.tts_provider || activeTtsProvider;
-            const inspProv: "gemini" | "seed" | "fish" =
-              rawInspProv === "seed" ? "seed" : rawInspProv === "fish" ? "fish" : "gemini";
-            const setTrackProv = (nextProv: "gemini" | "seed" | "fish") => {
+            const inspProv = inspTrack?.tts_provider || activeTtsProvider;
+            const customEngine = settings.custom_engines?.find((engine) => `custom:${engine.id}` === inspProv);
+            const isCustom = inspProv.startsWith("custom:");
+            const engineOptions = [
+              { id: "gemini", name: "Gemini 3.8" },
+              { id: "seed", name: "Seed 3.0" },
+              { id: "fish", name: "Fish S3" },
+              ...(settings.custom_engines || []).map((engine) => ({ id: `custom:${engine.id}`, name: engine.name, disabled: !inspTrack })),
+              ...(isCustom && !customEngine ? [{ id: inspProv, name: t("engines.missing") }] : []),
+            ];
+            const setTrackProv = (nextProv: string) => {
               if (inspTrack) {
                 const tracks = project.tracks.map((tr) =>
-                  tr.id === inspTrack.id ? { ...tr, tts_provider: nextProv } : tr
+                  tr.id === inspTrack.id ? { ...tr, tts_provider: nextProv as Track["tts_provider"], ...(nextProv.startsWith("custom:") && nextProv !== inspProv ? { custom_voice_id: (() => { const engine = settings.custom_engines?.find(item => `custom:${item.id}` === nextProv); return engine?.favorite_voice_ids?.[0] || engine?.voices?.[0]?.id || null; })() } : {}) } : tr
                 );
                 void commitProject({ ...project, tracks }, false);
-                showToast(
-                  `${inspTrack.name} → ${
-                    nextProv === "seed"
-                      ? "Seed TTS 3.0"
-                      : nextProv === "fish"
-                      ? "Fish Audio S3"
-                      : "Gemini 3.8 TTS"
-                  }`
-                );
-              } else {
+                showToast(`${inspTrack.name} → ${engineOptions.find((engine) => engine.id === nextProv)?.name || nextProv}`);
+              } else if (nextProv === "gemini" || nextProv === "seed" || nextProv === "fish") {
                 void switchTtsProvider(nextProv);
               }
             };
@@ -4645,53 +4685,33 @@ function HelioVoxInner({
               (inspProv === "seed" && !(settings.seed_api_key || "").trim()) ||
               (inspProv === "fish" && !(settings.fish_api_key || "").trim());
             return (
-              <div
-                className={`engine-switcher-bar ${
-                  inspProv === "seed" ? "is-seed" : inspProv === "fish" ? "is-fish" : "is-gemini"
-                }`}
-              >
+              <div className={`engine-switcher-bar ${
+                isCustom ? `is-custom ${customEngine?.location === "local" ? "is-custom-local" : ""}` :
+                inspProv === "seed" ? "is-seed" : inspProv === "fish" ? "is-fish" : "is-gemini"
+              }`}>
                 <div className="engine-switcher-head">
                   <span className="engine-switcher-label">
-                    {t("engine.currentTitle")}
-                    {inspTrack ? ` · ${inspTrack.name}` : ""}
+                    {t("engine.currentTitle")}{inspTrack ? ` · ${inspTrack.name}` : ""}
                   </span>
-                  {missingKey && (
-                    <button
-                      className="engine-key-warn"
-                      onClick={() => {
-                        setSettingsTab("ai");
-                        setActiveModal("settings");
-                      }}
-                    >
-                      {t("engine.needSeedKey")}
-                    </button>
-                  )}
+                  <span className="engine-location-badge">
+                    {isCustom && !customEngine ? t("engines.missing") : customEngine ? (customEngine.location === "local" ? t("engines.local") : `${t("engines.custom")} API`) : inspProv === "seed" ? (locale === "zh-TW" || locale === "zh-CN" ? "BytePlus / 火山" : "BytePlus / Volcengine") : inspProv === "fish" ? "S3 Pro Free" : "Cloud API"}
+                  </span>
                 </div>
-                <div className="segmented-control engine-seg">
-                  <button
-                    className={`seg-btn ${inspProv === "gemini" ? "active" : ""}`}
-                    onClick={() => setTrackProv("gemini")}
-                  >
-                    Gemini 3.8
-                  </button>
-                  <button
-                    className={`seg-btn ${inspProv === "seed" ? "active seed-seg-active" : ""}`}
-                    onClick={() => setTrackProv("seed")}
-                  >
-                    Seed 3.0
-                  </button>
-                  <button
-                    className={`seg-btn ${inspProv === "fish" ? "active fish-seg-active" : ""}`}
-                    onClick={() => setTrackProv("fish")}
-                  >
-                    Fish S3
-                  </button>
-                </div>
+                <EngineRail
+                  engines={engineOptions}
+                  value={inspProv}
+                  onChange={setTrackProv}
+                  label={t("engine.currentTitle")}
+                  previousLabel={t("engines.scrollPrevious")}
+                  nextLabel={t("engines.scrollNext")}
+                />
+                {missingKey && <button className="engine-key-warn" onClick={() => { setSettingsTab("ai"); setActiveModal("settings"); }}>{t("engine.needSeedKey")}</button>}
+                {isCustom && !customEngine && <span className="engine-missing-note">{t("engines.missingHint")}</span>}
               </div>
             );
           })()}
 
-          <div className="segmented-control">
+          <div className="segmented-control inspector-mode-tabs">
             <button
               className={`seg-btn ${inspectorTab === "director" ? "active" : ""}`}
               onClick={() => setInspectorTab("director")}
@@ -4712,14 +4732,14 @@ function HelioVoxInner({
                 {(() => {
                   const lineTrack = project.tracks.find((tr) => tr.id === selectedLine.track_id);
                   const rawLineProv = lineTrack?.tts_provider || activeTtsProvider;
-                  const lineProv: "gemini" | "seed" | "fish" =
-                    rawLineProv === "seed" ? "seed" : rawLineProv === "fish" ? "fish" : "gemini";
+                  const lineProv = rawLineProv;
+                  const isCustomLine = lineProv.startsWith("custom:");
                   const isBracketLine = lineProv === "seed" || lineProv === "fish";
                   return (
                     <>
                 <div className="field-label">
                   <span>
-                    {lineProv === "seed"
+                    {isCustomLine ? t("engines.script") : lineProv === "seed"
                       ? t("seed.ttsHeader")
                       : lineProv === "fish"
                       ? t("fish.ttsHeader")
@@ -4732,14 +4752,16 @@ function HelioVoxInner({
                   value={selectedLine.tts_text}
                   onChange={(e) => updateLineField(selectedLine.id, { tts_text: e.target.value })}
                   placeholder={
-                    lineProv === "seed"
+                    isCustomLine ? t("engines.script") : lineProv === "seed"
                       ? t("seed.ttsHeader")
                       : lineProv === "fish"
                       ? t("fish.ttsHeader")
                       : t("inspector.ttsHeader")
                   }
                 />
-                {isBracketLine ? (
+                {isCustomLine ? (
+                  <p className="engine-plain-text-hint">{t("engines.plainTextHint")}</p>
+                ) : isBracketLine ? (
                   <>
                     <div className="segmented-control">
                       {SEED_TTS_TAG_GROUPS.map((g, idx) => (
@@ -5374,6 +5396,59 @@ function HelioVoxInner({
 
                 {track.kind === "speaker" ? (() => {
                   const rawProv = track.tts_provider || activeTtsProvider;
+                  if (rawProv.startsWith("custom:")) {
+                    const engine = settings.custom_engines?.find((item) => `custom:${item.id}` === rawProv);
+                    const currentVoice = track.custom_voice_id || "";
+                    const allVoices = engine?.voices || [];
+                    const favIds = engine?.favorite_voice_ids || [];
+                    const quickCustomVoices =
+                      favIds.length > 0
+                        ? allVoices.filter((v) => v.id === currentVoice || favIds.includes(v.id))
+                        : allVoices.slice(0, 8);
+                    const missingVoice = currentVoice && !quickCustomVoices.some((voice) => voice.id === currentVoice);
+                    return (
+                      <select
+                        className="select-input"
+                        aria-label={engine?.name || t("engines.missing")}
+                        style={{
+                          fontSize: 11,
+                          padding: "2px 6px",
+                          borderColor:
+                            engine?.location === "local"
+                              ? "rgba(124, 58, 237, 0.5)"
+                              : "rgba(100, 116, 139, 0.5)",
+                        }}
+                        value={currentVoice}
+                        onChange={(event) => {
+                          if (event.target.value === "__OPEN_VOICE_STUDIO__") {
+                            setVoiceProvider(rawProv);
+                            setVoiceSubTab("browse");
+                            setVoiceTargetTrackId(track.id);
+                            setApplyPopoverVoiceId(null);
+                            setActiveModal("voices");
+                            return;
+                          }
+                          const tracks = project.tracks.map((item) =>
+                            item.id === track.id
+                              ? { ...item, custom_voice_id: event.target.value }
+                              : item
+                          );
+                          void commitProject({ ...project, tracks }, false);
+                        }}
+                      >
+                        {!engine ? (
+                          <option value={currentVoice}>{t("engines.missing")} · {rawProv.slice(7)}</option>
+                        ) : !currentVoice ? (
+                          <option value="">[{engine.name}] {t("engines.noVoices")}</option>
+                        ) : null}
+                        {engine && missingVoice && <option value={currentVoice}>[{engine.name}] {currentVoice}</option>}
+                        {quickCustomVoices.map((voice) => (
+                          <option key={voice.id} value={voice.id}>[{engine?.name}] {voice.name}</option>
+                        ))}
+                        <option value="__OPEN_VOICE_STUDIO__">＋ {t("voices.manageQuickSlots")}</option>
+                      </select>
+                    );
+                  }
                   const trProv: "gemini" | "seed" | "fish" =
                     rawProv === "seed" ? "seed" : rawProv === "fish" ? "fish" : "gemini";
                   const pool = trProv === "seed" ? seedVoices : trProv === "fish" ? fishVoices : voices;

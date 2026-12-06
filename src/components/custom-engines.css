@@ -1,0 +1,212 @@
+.custom-engine-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px;
+}
+.custom-engine-studio h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.custom-engine-studio p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.engine-heading,
+.engine-actions,
+.engine-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.engine-heading {
+  justify-content: space-between;
+}
+.engine-actions {
+  flex-wrap: wrap;
+}
+.engine-actions .text-input {
+  flex: 1;
+  min-width: 130px;
+}
+.custom-engine-studio .engine-template-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.custom-engine-studio .engine-template {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 90px;
+  height: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--glass-stroke);
+  border-radius: 12px;
+  background: var(--glass-subtle);
+  color: var(--text-primary);
+  font: inherit;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+.custom-engine-studio .engine-template:hover {
+  border-color: var(--accent-strong);
+  background: var(--glass-bg);
+}
+.custom-engine-studio .engine-template-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.custom-engine-studio .engine-template strong {
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.custom-engine-studio .engine-template > span {
+  display: block;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.custom-engine-studio .engine-template .engine-template-badge {
+  flex: 0 0 auto;
+  border: 1px solid var(--glass-stroke);
+  border-radius: 5px;
+  padding: 1px 5px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.provider-sidebar .provider-add-engine {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.provider-sidebar .provider-add-engine svg {
+  flex: 0 0 auto;
+}
+.engine-connection {
+  border: 1px solid var(--glass-stroke);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.engine-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.engine-fields label,
+.engine-target {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.engine-fields input,
+.engine-fields select {
+  width: 100%;
+  box-sizing: border-box;
+}
+.engine-wide {
+  grid-column: 1/-1;
+}
+.engine-target {
+  max-width: 300px;
+}
+.engine-voice-list {
+  display: flex;
+  flex-direction: column;
+}
+.engine-voice-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--glass-stroke);
+}
+.engine-voice-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.engine-voice-name span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.engine-status {
+  padding: 10px;
+  border: 1px solid var(--glass-stroke);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.custom-engine-studio button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .engine-fields,
+  .engine-template-list {
+    grid-template-columns: 1fr;
+  }
+  .engine-voice-row {
+    flex-wrap: wrap;
+  }
+}
+
+.engine-apply {
+  position: relative;
+}
+.engine-apply summary {
+  list-style: none;
+  cursor: pointer;
+}
+.engine-apply summary::-webkit-details-marker {
+  display: none;
+}
+.engine-apply-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 20;
+  width: 220px;
+  max-height: 250px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  padding: 8px;
+  border-radius: 9px;
+  backdrop-filter: blur(24px);
+}
+.engine-apply-menu .btn {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}

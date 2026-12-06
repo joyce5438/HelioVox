@@ -1,4 +1,9 @@
+export type TtsProvider = "gemini" | "seed" | "fish" | `custom:${string}`;
+export interface CustomVoice { id: string; name: string; }
+export interface CustomEngine { id: string; name: string; template: "kokoro" | "mlx" | "openai" | "custom"; location: "local" | "cloud"; base_url: string; api_key: string; model: string; voices: CustomVoice[]; favorite_voice_ids: string[]; }
+
 export interface AppSettings {
+  custom_engines?: CustomEngine[];
   api_key: string;
   tts_model: string;
   default_gap_sec: number;
@@ -72,7 +77,8 @@ export interface Track {
   voice_id?: string | null;
   seed_voice_id?: string | null;
   fish_voice_id?: string | null;
-  tts_provider?: "gemini" | "seed" | "fish" | null;
+  tts_provider?: TtsProvider | null;
+  custom_voice_id?: string | null;
   color: string;
   volume: number;
   speed?: number;

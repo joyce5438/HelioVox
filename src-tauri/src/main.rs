@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod custom_tts;
 mod gemini;
 mod http;
 mod mcp_bridge;
@@ -11,7 +12,7 @@ mod soundlib;
 mod storage;
 
 use models::{
-    AppSettings, AudioTake, CostEstimate, ExportRequest, ExportResult, Project, ProjectSummary,
+    AppSettings, AudioTake, CustomEngine, CustomVoice, CostEstimate, ExportRequest, ExportResult, Project, ProjectSummary,
     ScriptLine, SoundAsset, TimelineClip, UpdateCheckResult, VoiceProfile,
 };
 use serde_json::Value;
@@ -225,6 +226,16 @@ async fn test_fish_connection(
 }
 
 #[tauri::command]
+async fn custom_engine_test(engine: CustomEngine) -> Result<String, String> {
+    custom_tts::test_connection(&engine).await
+}
+
+#[tauri::command]
+async fn custom_engine_voices(engine: CustomEngine) -> Result<Vec<CustomVoice>, String> {
+    custom_tts::discover_voices(&engine).await
+}
+
+#[tauri::command]
 fn list_fish_voices(state: State<'_, SharedState>) -> Vec<VoiceProfile> {
     let mut list = fish_tts::prebuilt_fish_voices();
     let custom = state.settings.lock().unwrap().fish_custom_voices.clone();
@@ -268,13 +279,26 @@ async fn audition_voice(
     sample_text: String,
     provider: Option<String>,
 ) -> Result<String, String> {
-    let settings = state.settings.lock().unwrap().clone();
-    let eff_provider = provider.as_deref().unwrap_or(&settings.tts_provider);
+    run_audition_voice(&state, &google_voice_id, &sample_text, provider.as_deref()).await
+}
+
+pub(crate) async fn run_audition_voice(
+    shared: &SharedState,
+    google_voice_id: &str,
+    sample_text: &str,
+    provider: Option<&str>,
+) -> Result<String, String> {
+    let settings = shared.settings.lock().unwrap().clone();
+    let eff_provider = provider.unwrap_or(&settings.tts_provider);
+    custom_tts::validate_provider(&settings, eff_provider)?;
     let out_path = storage::app_support_dir()
         .join("voices")
         .join(format!("audition_{}.wav", uuid::Uuid::new_v4()));
     let out_str = out_path.to_string_lossy().to_string();
-    if eff_provider == "seed" {
+    if eff_provider.starts_with("custom:") {
+        let engine = custom_tts::resolve(&settings, eff_provider)?;
+        custom_tts::synthesize_wav(engine, google_voice_id, sample_text, &out_str).await?;
+    } else if eff_provider == "seed" {
         seed_tts::synthesize_seed_wav(
             &settings.seed_api_key,
             &settings.seed_app_id,
@@ -361,7 +385,12 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             .as_deref()
             .unwrap_or(&settings.tts_provider)
             .to_string();
-        let vid = if track_provider == "seed" {
+        custom_tts::validate_provider(&settings, &track_provider)?;
+        let vid = if track_provider.starts_with("custom:") {
+            custom_tts::resolve(&settings, &track_provider)?;
+            track.custom_voice_id.clone().filter(|id| !id.trim().is_empty())
+                .ok_or_else(|| "Choose a custom engine voice ID for this track".to_string())?
+        } else if track_provider == "seed" {
             track
                 .seed_voice_id
                 .clone()
@@ -398,7 +427,7 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
         if settings.fish_api_key.trim().is_empty() {
             return Err("請先於偏好設定填入 Fish Audio API Key".to_string());
         }
-    } else if settings.api_key.trim().is_empty() {
+    } else if !provider_id.starts_with("custom:") && settings.api_key.trim().is_empty() {
         return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
     }
 
@@ -407,7 +436,10 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
     let out_wav = audio_dir.join(format!("{line_id}_t{take_num}_{}.wav", &take_id[5..11]));
     let out_str = out_wav.to_string_lossy().to_string();
 
-    if provider_id == "seed" {
+    if provider_id.starts_with("custom:") {
+        let engine = custom_tts::resolve(&settings, &provider_id)?;
+        custom_tts::synthesize_wav(engine, &voice_id, &tts_text, &out_str).await?;
+    } else if provider_id == "seed" {
         seed_tts::synthesize_seed_wav(
             &settings.seed_api_key,
             &settings.seed_app_id,
@@ -443,7 +475,9 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
 
     let take = AudioTake {
         id: take_id.clone(),
-        label: if provider_id == "seed" {
+        label: if provider_id.starts_with("custom:") {
+            format!("Take {take_num} · {}", custom_tts::resolve(&settings, &provider_id)?.name)
+        } else if provider_id == "seed" {
             format!("Take {take_num} · Seed 3.0")
         } else if provider_id == "fish" {
             format!("Take {take_num} · Fish S3")
@@ -1260,6 +1294,8 @@ fn main() {
             create_voice,
             sync_voices,
             audition_voice,
+            custom_engine_test,
+            custom_engine_voices,
             import_script_text,
             estimate_generation_cost,
             generate_line_audio,

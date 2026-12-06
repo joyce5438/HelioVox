@@ -89,6 +89,8 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "tts_model": { "type": "string", "enum": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] },
+                    "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
+                    "custom_engines": { "type": "array", "items": { "type": "object" }, "description": "Replace engine definitions. Use settings_get summaries; omitted api_key preserves an existing engine key by ID, explicit empty api_key clears it." },
                     "default_gap_sec": { "type": "number" },
                     "theme": { "type": "string", "enum": ["light", "dark"] },
                     "locale": { "type": "string", "enum": ["en", "zh-TW", "zh-CN", "ja", "ko", "es", "fr"] },
@@ -129,7 +131,8 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "voice_id": { "type": "string" },
-                    "sample_text": { "type": "string" }
+                    "sample_text": { "type": "string" },
+                    "provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" }
                 },
                 "required": ["voice_id", "sample_text"]
             }
@@ -211,6 +214,8 @@ fn tool_definitions() -> Value {
                     "name": { "type": "string" },
                     "kind": { "type": "string", "enum": ["speaker", "bgm", "sfx"] },
                     "voice_id": { "type": "string" },
+                    "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
+                    "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" }
                 },
                 "required": ["name", "kind"]
@@ -225,6 +230,8 @@ fn tool_definitions() -> Value {
                     "track_id": { "type": "string" },
                     "name": { "type": "string" },
                     "voice_id": { "type": "string" },
+                    "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
+                    "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" },
                     "volume": { "type": "number" },
                     "speed": { "type": "number", "description": "Whole-track pitch-preserved playback speed (0.5 to 2.0, default 1.0)" },

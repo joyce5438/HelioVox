@@ -7,7 +7,7 @@
 ### Studio macOS natif multipiste de voix IA, musique et podcast
 **DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria · 50 outils MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -31,6 +31,7 @@
 
 ### 🎙️ Studio TTS 3 Moteurs : Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
 - **Coexistence multi-moteur par piste** : Combinez **Google Gemini 3.8 Flash TTS** (30 voix · 24+ langues), **ByteDance Seed TTS 3.0** (40 voix · 82 balises `[bracket]`) et **Fish Audio S3 Pro** (`s3-pro-free` gratuit / `s3-pro` · recherche en direct parmi 50 000+ voix communautaires et tendances) sur différentes pistes du même projet (`[Gemini]` / `[Seed]` / `[Fish]`).
+- **Moteurs personnalisés extensibles (`+ Ajouter un moteur`)** : Ajoutez à la demande des serveurs locaux ou cloud compatibles OpenAI `/v1/audio/speech` (**Kokoro-FastAPI**, **MLX-Audio**, **OpenAI TTS** ou endpoint personnalisé) avec barre défilable horizontalement et Quick-Slots.
 - **Voice Studio, Quick-Slots & double texte** : Jusqu'à 8 favoris rapides par moteur, menu **`Apply ▾`** par carte pour assigner une voix à une piste ou en créer une nouvelle, architecture double texte (`display_text` / `tts_text`) et synthèse ligne par ligne ou par lot avec estimation de coût.
 
 ### ✨ Générateur musical IA Google Lyria & bibliothèque locale
@@ -50,7 +51,7 @@
 
 ## Démarrage rapide (macOS)
 
-1. Téléchargez **`HelioVox_1.5.3_universal.dmg`** (ou **`HelioVox-1.5.3-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Téléchargez **`HelioVox_1.5.4_universal.dmg`** (ou **`HelioVox-1.5.4-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Glissez **HelioVox.app** dans `/Applications` et lancez l'application.
 3. Saisissez votre `GEMINI_API_KEY` dans **Préférences (`Cmd+,`)**.
 

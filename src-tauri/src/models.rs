@@ -43,6 +43,8 @@ pub struct AppSettings {
     pub fish_custom_voices: Vec<VoiceProfile>,
     #[serde(default)]
     pub favorite_fish_voices: Option<Vec<String>>,
+    #[serde(default)]
+    pub custom_engines: Vec<CustomEngine>,
 }
 
 fn default_fish_model() -> String {
@@ -103,8 +105,31 @@ impl Default for AppSettings {
             fish_model: default_fish_model(),
             fish_custom_voices: Vec::new(),
             favorite_fish_voices: None,
+            custom_engines: Vec::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomVoice {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomEngine {
+    pub id: String,
+    pub name: String,
+    pub template: String, // kokoro | mlx | openai | custom
+    pub location: String, // local | cloud
+    pub base_url: String, // API root, including /v1 where required
+    #[serde(default)]
+    pub api_key: String,
+    pub model: String,
+    #[serde(default)]
+    pub voices: Vec<CustomVoice>,
+    #[serde(default)]
+    pub favorite_voice_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -168,6 +193,8 @@ pub struct Track {
     pub seed_voice_id: Option<String>,
     #[serde(default)]
     pub fish_voice_id: Option<String>,
+    #[serde(default)]
+    pub custom_voice_id: Option<String>,
     #[serde(default)]
     pub tts_provider: Option<String>,
     pub color: String,

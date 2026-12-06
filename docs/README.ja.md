@@ -7,7 +7,7 @@
 ### ネイティブ macOS マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
 **13 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 音楽 · 50 ツール MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -42,6 +42,7 @@
 - **Google Gemini 3.8 Flash TTS（30 ボイス · 24+ 言語）**：公式 30 種の多言語ボイス、クラウド・ボイスクローン、25 種の公式感情タグ（`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` など）。
 - **ByteDance Seed TTS 3.0（公式 40 ボイス · BytePlus & Volcengine）**：公式 `v3/tts/unidirectional` API、40 種の公式ボイス＋カスタム `SpeakerID`、**82 種の公式 `[bracket]` 感情タグ**、および Gemini `<tag>` ↔ Seed `[tag]` 双方向自動変換に対応。
 - **Fish Audio S3 Pro（`s3-pro-free` 無料 API / `s3-pro` / `drama-3`）**：68 言語対応 S3 Pro エンジン、数万のコミュニティボイス検索・人気ランキング・ページネーション対応の 7 カテゴリ Voice Studio、および自動タグ変換を搭載。
+- **拡張可能なカスタムエンジン（`＋ エンジン追加`）**：3大主力に加え、ローカル／クラウドの OpenAI 互換 `/v1/audio/speech` サーバー（**Kokoro-FastAPI**、**MLX-Audio**、**OpenAI TTS** 等）を自由に追加でき、横スクロール対応モデルバーとクイックスロットで操作可能。
 - **ボイススタジオ＆クイックスロット**：4 項目カード、`24+ Langs` 即時ホバー表示、各エンジン最大 8 個のクイックスロット、各カードからの **`Apply ▾`** トラック直接適用・新規トラック作成に対応。デュアルテキスト設計（`display_text` vs `tts_text`）＋1行生成／一括生成＆コスト事前見積付き。
 
 ### ✨ Google Lyria AI 音楽生成＆ローカルライブラリ
@@ -62,7 +63,7 @@
 
 ## クイックスタート（macOS）
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.3_universal.dmg`**（または **`HelioVox-1.5.3-macOS-universal.zip`**）をダウンロード。
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.4_universal.dmg`**（または **`HelioVox-1.5.4-macOS-universal.zip`**）をダウンロード。
 2. **HelioVox.app** を `/Applications` にドラッグして起動。
 3. **環境設定（`Cmd+,`）→ AI エンジン＆キー** で `GEMINI_API_KEY` を設定。
 

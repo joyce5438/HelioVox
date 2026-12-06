@@ -7,7 +7,7 @@
 ### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
 **13 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配樂 · 50 項即時 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.5.3-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20聲線%20%C2%B7%20Lyria%20配樂-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-50%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -42,6 +42,7 @@
 - **Google Gemini 3.8 Flash TTS（30 聲線 · 24+ 語言）**：全部 30 款官方多語內建聲線（自動偵測語種絕不誤譯）、雲端 **聲線克隆**（20–25 秒樣本＋5 秒授權），以及全部 **25 種官方情緒標籤**（`<chuckle>`、`<laugh>`、`<short pause>`、`<sigh>` 等）。
 - **ByteDance Seed TTS 3.0（40 官方聲線 · BytePlus 國際版 & 火山引擎中國版）**：完整支援 `v3/tts/unidirectional` API、40 款官方音色與自訂克隆 `SpeakerID`、全部 **82 種官方 `[bracket]` 情緒／人聲標籤**，並支援 Gemini `<tag>` ↔ Seed `[tag]` 雙向自動轉換。
 - **Fish Audio S3 Pro（`s3-pro-free` 免費 API / `s3-pro` / `drama-3`）**：直連 Fish Audio 68 國語言 S3 Pro 引擎（預設支援免費 Fair-Use API），內建 7 大分類聲線庫（全部／預設女聲／預設男聲／常用／克隆／社群聲線／熱門聲線）、即時線上搜尋官網數萬個社群音色＋翻頁載入，並自動與 Gemini／Seed 雙向轉換情緒標籤。
+- **可擴充自訂引擎（`＋ 新增引擎`）**：除三大主力外，可依需求自行新增本機或雲端 OpenAI 相容 `/v1/audio/speech` 引擎（**Kokoro-FastAPI**、**MLX-Audio**、**OpenAI TTS** 或任意自訂伺服器），搭配可橫向觸控板滑動的右側模型列、各引擎常用快捷與安全標籤過濾。
 - **多引擎聲線庫與常用快捷槽**：統一 4 欄位多語音色卡、80ms 即時 `24+ Langs` 懸停清單、每引擎最多 **8 組常用快捷**，以及每張卡片自帶 **`Apply ▾`** 選單直接套用到指定軌道或新建軌道。
 - **雙文本分離架構（字幕 vs. 配音）＋ 費用預估**：`display_text` 專供 `.srt` 字幕、`tts_text` 專供發音與導演語氣微調；支援逐句生成／重抽（Take 歷史）與一鍵批次生成。
 
@@ -81,7 +82,7 @@
 
 ## 快速開始（macOS）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.5.3_universal.dmg`**（或 **`HelioVox-1.5.3-macOS-universal.zip`**）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.5.4_universal.dmg`**（或 **`HelioVox-1.5.4-macOS-universal.zip`**）。
 2. 將 **HelioVox.app** 拖進 `/Applications` 並開啟。
 3. 打開 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`（若已透過 `gemini-api` CLI 存入 macOS 鑰匙圈將自動偵測）。
 4. 選用：到 **偏好設定 → MCP 與 AI 代理** 一鍵複製 `mcp_config.json` 貼入 Claude／Cursor／Antigravity！

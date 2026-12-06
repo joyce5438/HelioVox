@@ -1,12 +1,12 @@
 use crate::audio;
 use crate::gemini;
 use crate::models::{
-    AudioTake, CostEstimate, ExportRequest, ScriptLine, SoundAsset, TimelineClip, Track,
+    AudioTake, CostEstimate, CustomEngine, ExportRequest, ScriptLine, SoundAsset, TimelineClip, Track,
 };
 use crate::soundlib;
 use crate::storage;
 use crate::{
-    run_ai_music_generation, run_generate_line, run_update_check, SharedState, APP_VERSION,
+    run_ai_music_generation, run_audition_voice, run_generate_line, run_update_check, SharedState, APP_VERSION,
 };
 use axum::extract::State as AxumState;
 use axum::http::{HeaderMap, StatusCode};
@@ -71,8 +71,36 @@ struct McpProjectMetaReq {
     ripple_edit: Option<bool>,
 }
 
+// Return usable definitions without exposing secrets. Omitted keys in a subsequent
+// array update preserve the existing secret by stable engine ID; an explicit empty
+// api_key clears it. This makes settings GET → edit → UPDATE round trips safe.
+fn custom_engine_summaries(engines: &[CustomEngine]) -> Vec<Value> {
+    engines.iter().map(|engine| {
+        let mut value = serde_json::to_value(engine).expect("custom engine serialization");
+        let object = value.as_object_mut().unwrap();
+        object.remove("api_key");
+        object.insert("has_api_key".into(), json!(!engine.api_key.trim().is_empty()));
+        value
+    }).collect()
+}
+
+fn custom_engine_update(mut values: Vec<Value>, existing: &[CustomEngine]) -> Result<Vec<CustomEngine>, String> {
+    for value in &mut values {
+        let object = value.as_object_mut().ok_or("Custom engine must be an object")?;
+        if !object.contains_key("api_key") {
+            let key = object.get("id").and_then(Value::as_str)
+                .and_then(|id| existing.iter().find(|engine| engine.id == id))
+                .map(|engine| engine.api_key.as_str()).unwrap_or("");
+            object.insert("api_key".into(), json!(key));
+        }
+    }
+    serde_json::from_value(json!(values)).map_err(|_| "Invalid custom engine definition".to_string())
+}
+
 #[derive(Deserialize)]
 struct McpSettingsPatchReq {
+    tts_provider: Option<String>,
+    custom_engines: Option<Vec<Value>>,
     tts_model: Option<String>,
     default_gap_sec: Option<f64>,
     theme: Option<String>,
@@ -92,6 +120,8 @@ struct McpTrackAddReq {
     name: String,
     kind: String,
     voice_id: Option<String>,
+    tts_provider: Option<String>,
+    custom_voice_id: Option<String>,
     color: Option<String>,
 }
 
@@ -100,6 +130,8 @@ struct McpTrackUpdateReq {
     track_id: String,
     name: Option<String>,
     voice_id: Option<String>,
+    tts_provider: Option<String>,
+    custom_voice_id: Option<String>,
     color: Option<String>,
     volume: Option<f64>,
     speed: Option<f64>,
@@ -211,6 +243,7 @@ struct McpVoiceCreateReq {
 
 #[derive(Deserialize)]
 struct McpVoiceAuditionReq {
+    provider: Option<String>,
     voice_id: String,
     sample_text: String,
 }
@@ -455,6 +488,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 let s = st.settings.lock().unwrap().clone();
                 (StatusCode::OK, Json(json!({
                     "tts_model": s.tts_model,
+                    "tts_provider": s.tts_provider,
+                    "custom_engines": custom_engine_summaries(&s.custom_engines),
                     "default_gap_sec": s.default_gap_sec,
                     "theme": s.theme,
                     "locale": s.locale,
@@ -470,6 +505,18 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     return e;
                 }
                 let mut s = st.settings.lock().unwrap().clone();
+                if let Some(values) = req.custom_engines {
+                    match custom_engine_update(values, &s.custom_engines) {
+                        Ok(engines) => s.custom_engines = engines,
+                        Err(error) => return (StatusCode::BAD_REQUEST, Json(json!({"ok":false,"error":error}))),
+                    }
+                }
+                if let Some(provider) = req.tts_provider {
+                    if let Err(error) = crate::custom_tts::validate_provider(&s, &provider) {
+                        return (StatusCode::BAD_REQUEST, Json(json!({"ok":false,"error":error})));
+                    }
+                    s.tts_provider = provider;
+                }
                 if let Some(m) = req.tts_model { s.tts_model = m; }
                 if let Some(g) = req.default_gap_sec { s.default_gap_sec = g; }
                 if let Some(t) = req.theme { s.theme = t; }
@@ -550,22 +597,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Err(e) = check_mcp_access(&st, &headers) {
                     return e;
                 }
-                let settings = st.settings.lock().unwrap().clone();
-                let out_path = storage::app_support_dir()
-                    .join("voices")
-                    .join(format!("audition_{}.wav", uuid::Uuid::new_v4()));
-                let out_str = out_path.to_string_lossy().to_string();
-                match gemini::synthesize_line_wav(
-                    &settings.api_key,
-                    &settings.tts_model,
-                    &req.voice_id,
-                    &req.sample_text,
-                    "natural, warm, clear broadcast podcast host tone matching the language of the text",
-                    &out_str,
-                )
-                .await
-                {
-                    Ok(()) => (StatusCode::OK, Json(json!({"ok": true, "audio_path": out_str}))),
+                match run_audition_voice(&st, &req.voice_id, &req.sample_text, req.provider.as_deref()).await {
+                    Ok(out_str) => (StatusCode::OK, Json(json!({"ok": true, "audio_path": out_str}))),
                     Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
                 }
             }),
@@ -703,7 +736,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     voice_id: req.voice_id,
                     seed_voice_id: None,
                     fish_voice_id: None,
-                    tts_provider: None,
+                    custom_voice_id: req.custom_voice_id,
+                    tts_provider: req.tts_provider,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
                     volume: 1.0,
                     speed: 1.0,
@@ -727,6 +761,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Some(tr) = p.tracks.iter_mut().find(|t| t.id == req.track_id) {
                     if let Some(n) = req.name { tr.name = n; }
                     if let Some(v) = req.voice_id { tr.voice_id = Some(v); }
+                    if let Some(v) = req.tts_provider { tr.tts_provider = Some(v); }
+                    if let Some(v) = req.custom_voice_id { tr.custom_voice_id = Some(v); }
                     if let Some(c) = req.color { tr.color = c; }
                     if let Some(vol) = req.volume { tr.volume = vol.clamp(0.0, 2.0); }
                     if let Some(spd) = req.speed { tr.speed = spd.clamp(0.5, 2.0); }
@@ -1502,3 +1538,28 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
     }
 }
 
+
+#[cfg(test)]
+mod custom_engine_settings_tests {
+    use super::*;
+    #[test]
+    fn summaries_hide_keys_and_array_roundtrip_preserves_or_clears_them() {
+        let existing: Vec<CustomEngine> = serde_json::from_value(json!([{
+            "id":"stable", "name":"Engine", "template":"custom", "location":"cloud",
+            "base_url":"https://example.com/v1", "api_key":"test-secret", "model":"tts",
+            "voices":[{"id":"voice", "name":"Voice"}], "favorite_voice_ids":["voice"]
+        }])).unwrap();
+        let mut summaries = custom_engine_summaries(&existing);
+        assert!(summaries[0].get("api_key").is_none());
+        assert_eq!(summaries[0]["has_api_key"],true);
+        summaries[0]["name"] = json!("Renamed");
+        let updated = custom_engine_update(summaries.clone(), &existing).unwrap();
+        assert_eq!(updated[0].api_key,"test-secret");
+        assert_eq!(updated[0].name,"Renamed");
+        assert_eq!(updated[0].favorite_voice_ids,vec!["voice"]);
+        summaries[0]["api_key"] = json!("");
+        assert!(custom_engine_update(summaries, &existing).unwrap()[0].api_key.is_empty());
+        assert!(custom_engine_update(vec![], &existing).unwrap().is_empty());
+        assert!(custom_engine_update(vec![json!(42)], &existing).is_err());
+    }
+}
