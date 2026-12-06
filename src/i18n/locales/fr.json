@@ -1,6 +1,6 @@
 {
   "app.tagline": "Studio macOS natif multipiste de voix IA et de production de podcast",
-  "app.aboutDesc": "Propulsé par Google Gemini 3.8 Flash TTS (30 voix + clonage), ByteDance Seed TTS 3.0 (40 voix) et Fish Audio S3 Pro (Gratuit/Payant + milliers de voix communautaires), plus des moteurs personnalisés locaux et cloud (Kokoro, MLX-Audio, API compatible OpenAI), Lyria AI Music, mastering -16 LUFS + SRT et 50 outils MCP.",
+  "app.aboutDesc": "Propulsé par Google Gemini 3.8 Flash TTS (30 voix + clonage), ByteDance Seed TTS 3.0 (40 voix) et Fish Audio S3 Pro (Gratuit/Payant + milliers de voix communautaires), plus des moteurs personnalisés locaux et cloud (Kokoro, MLX-Audio, API compatible OpenAI), Lyria AI Music, mastering -16 LUFS + SRT et 52 outils MCP.",
   "hub.title": "Centre de projets",
   "hub.subtitle": "Reprenez un épisode existant ou créez un nouveau projet vocal multipiste",
   "hub.newProject": "Nouveau projet vierge",

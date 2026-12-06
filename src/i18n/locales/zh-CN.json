@@ -1,6 +1,6 @@
 {
   "app.tagline": "原生 macOS 多轨 AI 语音与播客广播制作工作室",
-  "app.aboutDesc": "主力整合 Google Gemini 3.8 Flash TTS（30 官方声线＋云端克隆）、ByteDance Seed TTS 3.0（40 官方声线）与 Fish Audio S3 Pro（免费／付费＋数万社群声线），并支持自由扩展本机与第三方自定义引擎（Kokoro、MLX-Audio、OpenAI 兼容 API）、Lyria AI 配乐、-16 LUFS 母带与 SRT 导出，以及 50 项实时 MCP 双向协作。",
+  "app.aboutDesc": "主力整合 Google Gemini 3.8 Flash TTS（30 官方声线＋云端克隆）、ByteDance Seed TTS 3.0（40 官方声线）与 Fish Audio S3 Pro（免费／付费＋数万社群声线），并支持自由扩展本机与第三方自定义引擎（Kokoro、MLX-Audio、OpenAI 兼容 API）、Lyria AI 配乐、-16 LUFS 母带与 SRT 导出，以及 52 项实时 MCP 双向协作。",
   "hub.title": "项目大厅",
   "hub.subtitle": "选择已有节目继续剪辑，或创建全新的多轨语音项目",
   "hub.newProject": "新建空白项目",

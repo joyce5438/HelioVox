@@ -1,6 +1,6 @@
 {
   "app.tagline": "Native macOS Multi-Track AI Voice & Podcast Broadcast Studio",
-  "app.aboutDesc": "Powered by Google Gemini 3.8 Flash TTS (30 voices + cloud cloning), ByteDance Seed TTS 3.0 (40 voices), and Fish Audio S3 Pro (Free/Paid + 50,000+ community voices) — plus extensible Custom Local & Cloud Engines (Kokoro, MLX-Audio, OpenAI-compatible APIs), Lyria AI Music, -16 LUFS mastering + SRT export, and 50 live MCP tools.",
+  "app.aboutDesc": "Powered by Google Gemini 3.8 Flash TTS (30 voices + cloud cloning), ByteDance Seed TTS 3.0 (40 voices), and Fish Audio S3 Pro (Free/Paid + 50,000+ community voices) — plus extensible Custom Local & Cloud Engines (Kokoro, MLX-Audio, OpenAI-compatible APIs), Lyria AI Music, -16 LUFS mastering + SRT export, and 52 live MCP tools.",
   "hub.title": "Project Hub",
   "hub.subtitle": "Resume an existing episode or create a new multi-track voice project",
   "hub.newProject": "New Blank Project",

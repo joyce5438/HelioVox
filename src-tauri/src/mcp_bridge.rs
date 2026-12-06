@@ -8,7 +8,7 @@ use crate::storage;
 use crate::{
     run_ai_music_generation, run_audition_voice, run_generate_line, run_update_check, SharedState, APP_VERSION,
 };
-use axum::extract::State as AxumState;
+use axum::extract::{Query, State as AxumState};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -102,11 +102,30 @@ struct McpSettingsPatchReq {
     tts_provider: Option<String>,
     custom_engines: Option<Vec<Value>>,
     tts_model: Option<String>,
+    seed_region: Option<String>,
+    seed_resource_id: Option<String>,
+    fish_model: Option<String>,
     default_gap_sec: Option<f64>,
     theme: Option<String>,
     locale: Option<String>,
     freesound_api_key: Option<String>,
     update_feed_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct McpVoiceListQuery {
+    provider: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct McpFishSearchReq {
+    query: Option<String>,
+    language: Option<String>,
+    tag: Option<String>,
+    self_only: Option<bool>,
+    page_number: Option<u32>,
+    page_size: Option<u32>,
+    sort_by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -120,6 +139,8 @@ struct McpTrackAddReq {
     name: String,
     kind: String,
     voice_id: Option<String>,
+    seed_voice_id: Option<String>,
+    fish_voice_id: Option<String>,
     tts_provider: Option<String>,
     custom_voice_id: Option<String>,
     color: Option<String>,
@@ -130,6 +151,8 @@ struct McpTrackUpdateReq {
     track_id: String,
     name: Option<String>,
     voice_id: Option<String>,
+    seed_voice_id: Option<String>,
+    fish_voice_id: Option<String>,
     tts_provider: Option<String>,
     custom_voice_id: Option<String>,
     color: Option<String>,
@@ -489,6 +512,9 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 (StatusCode::OK, Json(json!({
                     "tts_model": s.tts_model,
                     "tts_provider": s.tts_provider,
+                    "seed_region": s.seed_region,
+                    "seed_resource_id": s.seed_resource_id,
+                    "fish_model": s.fish_model,
                     "custom_engines": custom_engine_summaries(&s.custom_engines),
                     "default_gap_sec": s.default_gap_sec,
                     "theme": s.theme,
@@ -496,6 +522,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     "mcp_enabled": s.mcp_enabled,
                     "mcp_port": s.mcp_port,
                     "has_gemini_api_key": !s.api_key.trim().is_empty(),
+                    "has_seed_api_key": !s.seed_api_key.trim().is_empty(),
+                    "has_fish_api_key": !s.fish_api_key.trim().is_empty(),
                     "has_freesound_api_key": !s.freesound_api_key.trim().is_empty(),
                     "update_feed_url": s.update_feed_url
                 })))
@@ -518,6 +546,9 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     s.tts_provider = provider;
                 }
                 if let Some(m) = req.tts_model { s.tts_model = m; }
+                if let Some(r) = req.seed_region { s.seed_region = r; }
+                if let Some(rid) = req.seed_resource_id { s.seed_resource_id = rid; }
+                if let Some(fm) = req.fish_model { s.fish_model = fm; }
                 if let Some(g) = req.default_gap_sec { s.default_gap_sec = g; }
                 if let Some(t) = req.theme { s.theme = t; }
                 if let Some(l) = req.locale { s.locale = l; }
@@ -526,17 +557,85 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 let _ = storage::save_settings(&s);
                 *st.settings.lock().unwrap() = s.clone();
                 st.emit_settings();
-                (StatusCode::OK, Json(json!({"ok": true, "tts_model": s.tts_model, "theme": s.theme, "locale": s.locale})))
+                (StatusCode::OK, Json(json!({
+                    "ok": true,
+                    "tts_provider": s.tts_provider,
+                    "tts_model": s.tts_model,
+                    "seed_region": s.seed_region,
+                    "fish_model": s.fish_model,
+                    "theme": s.theme,
+                    "locale": s.locale
+                })))
             }),
         )
         // --- Voices ---
         .route(
             "/api/voices",
-            get(|AxumState(st): AxumState<SharedState>, headers: HeaderMap| async move {
+            get(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Query(q): Query<McpVoiceListQuery>| async move {
                 if let Err(e) = check_mcp_access(&st, &headers) {
                     return e;
                 }
-                (StatusCode::OK, Json(json!(st.voices.lock().unwrap().clone())))
+                let prov = q.provider.as_deref().unwrap_or("gemini");
+                let settings = st.settings.lock().unwrap().clone();
+                let seed_list = {
+                    let mut list = crate::seed_tts::prebuilt_seed_voices();
+                    for v in &settings.seed_custom_voices {
+                        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+                            list.insert(0, v.clone());
+                        }
+                    }
+                    list
+                };
+                let fish_list = {
+                    let mut list = crate::fish_tts::prebuilt_fish_voices();
+                    for v in &settings.fish_custom_voices {
+                        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+                            list.insert(0, v.clone());
+                        }
+                    }
+                    list
+                };
+                match prov {
+                    "seed" => (StatusCode::OK, Json(json!(seed_list))),
+                    "fish" => (StatusCode::OK, Json(json!(fish_list))),
+                    "all" => (StatusCode::OK, Json(json!({
+                        "gemini": st.voices.lock().unwrap().clone(),
+                        "seed": seed_list,
+                        "fish": fish_list,
+                        "custom": custom_engine_summaries(&settings.custom_engines),
+                    }))),
+                    p if p.starts_with("custom:") => {
+                        match crate::custom_tts::resolve(&settings, p) {
+                            Ok(eng) => (StatusCode::OK, Json(json!(eng.voices))),
+                            Err(err) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": err}))),
+                        }
+                    }
+                    _ => (StatusCode::OK, Json(json!(st.voices.lock().unwrap().clone()))),
+                }
+            }),
+        )
+        .route(
+            "/api/voices/fish/search",
+            post(|AxumState(st): AxumState<SharedState>, headers: HeaderMap, Json(req): Json<McpFishSearchReq>| async move {
+                if let Err(e) = check_mcp_access(&st, &headers) {
+                    return e;
+                }
+                let api_key = st.settings.lock().unwrap().fish_api_key.clone();
+                match crate::fish_tts::search_fish_catalog(
+                    &api_key,
+                    req.page_number.unwrap_or(1),
+                    req.page_size.unwrap_or(20),
+                    req.sort_by.as_deref().unwrap_or("task_count"),
+                    req.self_only.unwrap_or(false),
+                    req.query.as_deref(),
+                    req.language.as_deref(),
+                    req.tag.as_deref(),
+                )
+                .await
+                {
+                    Ok(page) => (StatusCode::OK, Json(json!({"ok": true, "page": page}))),
+                    Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
+                }
             }),
         )
         .route(
@@ -734,8 +833,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     name: req.name,
                     kind: req.kind,
                     voice_id: req.voice_id,
-                    seed_voice_id: None,
-                    fish_voice_id: None,
+                    seed_voice_id: req.seed_voice_id,
+                    fish_voice_id: req.fish_voice_id,
                     custom_voice_id: req.custom_voice_id,
                     tts_provider: req.tts_provider,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
@@ -761,6 +860,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Some(tr) = p.tracks.iter_mut().find(|t| t.id == req.track_id) {
                     if let Some(n) = req.name { tr.name = n; }
                     if let Some(v) = req.voice_id { tr.voice_id = Some(v); }
+                    if let Some(v) = req.seed_voice_id { tr.seed_voice_id = Some(v); }
+                    if let Some(v) = req.fish_voice_id { tr.fish_voice_id = Some(v); }
                     if let Some(v) = req.tts_provider { tr.tts_provider = Some(v); }
                     if let Some(v) = req.custom_voice_id { tr.custom_voice_id = Some(v); }
                     if let Some(c) = req.color { tr.color = c; }

@@ -90,6 +90,9 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "tts_model": { "type": "string", "enum": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] },
                     "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
+                    "seed_region": { "type": "string", "enum": ["byteplus", "volcengine"] },
+                    "seed_resource_id": { "type": "string", "description": "e.g. seed-tts-3.0" },
+                    "fish_model": { "type": "string", "description": "s3-pro-free, s3-pro, or drama-3" },
                     "custom_engines": { "type": "array", "items": { "type": "object" }, "description": "Replace engine definitions. Use settings_get summaries; omitted api_key preserves an existing engine key by ID, explicit empty api_key clears it." },
                     "default_gap_sec": { "type": "number" },
                     "theme": { "type": "string", "enum": ["light", "dark"] },
@@ -102,8 +105,29 @@ fn tool_definitions() -> Value {
         // --- Voices ---
         {
             "name": "heliovox_voice_list",
-            "description": "List all 30 official Gemini 3.8 Flash TTS prebuilt voices and any cloud-replicated voices in HelioVox's Voice Library.",
-            "inputSchema": { "type": "object", "properties": {} }
+            "description": "List available TTS voices. Pass provider='all' to inspect Gemini (30), Seed TTS 3.0 (40), Fish Audio S3, and all configured custom engines, or filter by 'gemini' | 'seed' | 'fish' | 'custom:<id>'.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "provider": { "type": "string", "description": "gemini (default), seed, fish, custom:<engine-id>, or all" }
+                }
+            }
+        },
+        {
+            "name": "heliovox_fish_voices_search",
+            "description": "Search 50,000+ Fish Audio community voices, trending charts, or your own cloned Fish voices via the live Fish Audio catalog API.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "Optional search keyword (e.g. narrator, anime, warm)" },
+                    "language": { "type": "string", "description": "Optional language filter (zh, en, ja, ko, es, fr)" },
+                    "tag": { "type": "string", "description": "Optional tag filter (female, male, narration, anime, character, asmr)" },
+                    "self_only": { "type": "boolean", "description": "Set true to list only your own cloned Fish Audio voices" },
+                    "page_number": { "type": "integer" },
+                    "page_size": { "type": "integer" },
+                    "sort_by": { "type": "string", "enum": ["task_count", "created_at"] }
+                }
+            }
         },
         {
             "name": "heliovox_voice_sync",
@@ -213,7 +237,9 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "name": { "type": "string" },
                     "kind": { "type": "string", "enum": ["speaker", "bgm", "sfx"] },
-                    "voice_id": { "type": "string" },
+                    "voice_id": { "type": "string", "description": "Gemini voice ID" },
+                    "seed_voice_id": { "type": "string", "description": "ByteDance Seed TTS 3.0 speaker ID" },
+                    "fish_voice_id": { "type": "string", "description": "Fish Audio S3 reference_id (or 'default')" },
                     "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
                     "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" }
@@ -229,7 +255,9 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "track_id": { "type": "string" },
                     "name": { "type": "string" },
-                    "voice_id": { "type": "string" },
+                    "voice_id": { "type": "string", "description": "Gemini voice ID" },
+                    "seed_voice_id": { "type": "string", "description": "ByteDance Seed TTS 3.0 speaker ID" },
+                    "fish_voice_id": { "type": "string", "description": "Fish Audio S3 reference_id (or 'default')" },
                     "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
                     "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" },
@@ -573,6 +601,20 @@ fn tool_definitions() -> Value {
             }
         },
         {
+            "name": "heliovox_project_translate",
+            "description": "Duplicate the active project and translate all script lines into a target language using Gemini 3.8 Flash while preserving speaker voices, cloned voices, BGM/SFX tracks, and inline vocal tags. Optionally batch-synthesizes all translated lines.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target_language_code": { "type": "string", "description": "e.g. en, ja, ko, es, fr, zh-TW, zh-CN" },
+                    "target_language_name": { "type": "string", "description": "e.g. English, Japanese, Korean" },
+                    "new_project_name": { "type": "string", "description": "Optional name for the duplicated translated project" },
+                    "auto_synthesize": { "type": "boolean", "description": "If true, automatically synthesizes all translated lines after translation" }
+                },
+                "required": ["target_language_code", "target_language_name"]
+            }
+        },
+        {
             "name": "heliovox_check_updates",
             "description": "Check whether a newer release of HelioVox is available from the configured update feed URL.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -615,7 +657,12 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
         "heliovox_project_update_meta" => send_req(client, "POST", "/api/project/update_meta", Some(args)).await,
         "heliovox_settings_get" => send_req(client, "GET", "/api/settings", None).await,
         "heliovox_settings_update" => send_req(client, "POST", "/api/settings", Some(args)).await,
-        "heliovox_voice_list" => send_req(client, "GET", "/api/voices", None).await,
+        "heliovox_voice_list" => {
+            let prov = args.get("provider").and_then(|v| v.as_str()).unwrap_or("gemini");
+            let path = format!("/api/voices?provider={prov}");
+            send_req(client, "GET", &path, None).await
+        }
+        "heliovox_fish_voices_search" => send_req(client, "POST", "/api/voices/fish/search", Some(args)).await,
         "heliovox_voice_sync" => send_req(client, "POST", "/api/voices/sync", Some(&json!({}))).await,
         "heliovox_voice_create" => send_req(client, "POST", "/api/voices/create", Some(args)).await,
         "heliovox_voice_audition" => send_req(client, "POST", "/api/voices/audition", Some(args)).await,
@@ -664,6 +711,7 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
             });
             send_req(client, "POST", "/api/export", Some(&body)).await
         }
+        "heliovox_project_translate" => send_req(client, "POST", "/api/project/translate", Some(args)).await,
         "heliovox_check_updates" => send_req(client, "GET", "/api/updates/check", None).await,
         _ => Err(format!("Unknown tool: {name}")),
     }

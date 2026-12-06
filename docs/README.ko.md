@@ -5,12 +5,12 @@
 # HelioVox
 
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
-**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI 음악 · 50개 실시간 MCP 도구**
+**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI 음악 · 52개 실시간 MCP 도구**
 
 [![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md)
@@ -47,8 +47,8 @@
 ### 🎵 API 키 없는 무료 효과음 & BGM 라이브러리
 - **내장 64종 CC0**, **🇯🇵 일본 효과음 연구소(200+)**, **🎬 Envato Mixkit**, **🎧 Unminus**, **🌐 Openverse CC0** 무료 제공.
 
-### 🤖 50개 실시간 MCP 도구 & 라이브 AI Co-Pilot
-- `HelioVox.app`에 네이티브 Rust **`heliovox-mcp`** 내장. Claude·Antigravity·Cursor·Codex에서 50개 도구를 실시간 제어하며, 편집 시 상단 **`✦ AI Co-Pilot`** 알림과 1.4초 골드 글로우가 표시됩니다.
+### 🤖 52개 실시간 MCP 도구 & 라이브 AI Co-Pilot
+- `HelioVox.app`에 네이티브 Rust **`heliovox-mcp`** 내장. Claude·Antigravity·Cursor·Codex에서 52개 도구를 실시간 제어하며, 편집 시 상단 **`✦ AI Co-Pilot`** 알림과 1.4초 골드 글로우가 표시됩니다.
 
 ---
 

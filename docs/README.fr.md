@@ -5,12 +5,12 @@
 # HelioVox
 
 ### Studio macOS natif multipiste de voix IA, musique et podcast
-**DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria · 50 outils MCP**
+**DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria · 52 outils MCP**
 
 [![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-50%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-52%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Français**
@@ -44,7 +44,7 @@
 ### 🎵 Immense bibliothèque SFX & BGM gratuite sans clé API
 - **64 sons CC0 intégrés**, **🇯🇵 SoundEffect-Lab (200+)**, **🎬 Envato Mixkit**, **🎧 Unminus** et **🌐 Openverse CC0** sans aucune clé API.
 
-### 🤖 50 outils MCP en direct & présence AI Co-Pilot
+### 🤖 52 outils MCP en direct & présence AI Co-Pilot
 - Binaire natif Rust **`heliovox-mcp`** intégré dans `HelioVox.app` pour un pilotage temps réel par Claude, Antigravity, Cursor ou Codex, avec pastille **`✦ AI Co-Pilot`** et halo doré sur les éléments modifiés.
 
 ---

@@ -5,12 +5,12 @@
 # HelioVox
 
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
-**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI Music · 50-Tool Live MCP Server**
+**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI Music · 52-Tool Live MCP Server**
 
 [![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-50%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](LICENSE)
 
 **English** · [繁體中文](docs/README.zh-TW.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Español](docs/README.es.md) · [Français](docs/README.fr.md)
@@ -70,9 +70,9 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **🌐 Openverse (Official WordPress Audio API)**: Thousands of CC0 / Public Domain music & SFX via official public REST API — **zero API key**.
 - **Freesound CC0**: Optional free API key expansion.
 
-### 🤖 100% AI-Operable via Built-in MCP Server (50 Live Tools)
+### 🤖 100% AI-Operable via Built-in MCP Server (52 Live Tools)
 - Ships with a native Rust **`heliovox-mcp`** binary bundled inside `HelioVox.app` (`Contents/MacOS/heliovox-mcp`).
-- **50 Full-Parity MCP Tools + 2 Resources + 2 Prompts**: Every project, track, clip, voice, free SFX search, **Lyria AI music generation**, **Auto-Trim Silence**, **Smart Auto-Ducking**, **Live Playback Control**, preference, and export action can be driven by **Claude Desktop, Antigravity, Cursor, Windsurf, or Codex** with **real-time UI sync**.
+- **52 Full-Parity MCP Tools + 2 Resources + 2 Prompts**: Every project, track, clip, voice, free SFX search, **Lyria AI music generation**, **Auto-Trim Silence**, **Smart Auto-Ducking**, **Live Playback Control**, preference, and export action can be driven by **Claude Desktop, Antigravity, Cursor, Windsurf, or Codex** with **real-time UI sync**.
 - **✦ Live AI Co-Pilot Presence**: Whenever an external AI edits your timeline via MCP, a top-center Liquid Glass pill (`✦ AI Co-Pilot`) slides in and the touched clip or script line pulses with a 1.4s golden shimmer ring.
 - Built-in **MCP Connection Center** in Preferences (`Cmd+,`): toggle server on/off, configure optional Bearer Token security, and one-click copy client JSON or a localized universal AI prompt.
 

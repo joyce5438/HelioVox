@@ -5,12 +5,12 @@
 # HelioVox
 
 ### 原生 macOS 多轨 AI 语音、配乐与播客广播制作工作室
-**13 MB Universal macOS 安装包 · 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配乐 · 50 项实时 MCP 工具**
+**13 MB Universal macOS 安装包 · 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配乐 · 52 项实时 MCP 工具**
 
 [![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20声线%20%C2%B7%20Lyria%20配乐-4285F4?style=for-the-badge)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-50%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-52%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授权-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md)
@@ -65,9 +65,9 @@
 - **🇯🇵 日本 効果音ラボ（SoundEffect-Lab）**：6 大分类 200+ 款商用免费日系音效 —— **免 API Key**。
 - **🎬 Envato Mixkit 视频配乐与音效**、**🎧 Unminus 精选免费配乐**、**🌐 Openverse CC0 官方音频 API** —— **全部免 API Key**，另支持选填 Freesound。
 
-### 🤖 内置 50 项实时 MCP 工具，100% AI 可操作
+### 🤖 内置 52 项实时 MCP 工具，100% AI 可操作
 - 内置原生 Rust **`heliovox-mcp`** 二进制（`HelioVox.app/Contents/MacOS/heliovox-mcp`）。
-- **50 项全功能 MCP 工具 ＋ 2 项资源 ＋ 2 组提示词模板**：项目、轨道、片段、声线、免费音效、**Lyria AI 配乐**、**自动去空白**、**智能压低 BGM**、**实时播放控制**与导出均可由 **Claude Desktop、Antigravity、Cursor、Windsurf 或 Codex** 实时驱动。
+- **52 项全功能 MCP 工具 ＋ 2 项资源 ＋ 2 组提示词模板**：项目、轨道、片段、声线、免费音效、**Lyria AI 配乐**、**自动去空白**、**智能压低 BGM**、**实时播放控制**与导出均可由 **Claude Desktop、Antigravity、Cursor、Windsurf 或 Codex** 实时驱动。
 - **✦ Live AI Co-Pilot 实时光晕追踪**：外部 AI 通过 MCP 编辑时间轴时，顶部滑出毛玻璃 `✦ AI Co-Pilot` 提示，同时被编辑的片段或台词卡片闪烁 1.4 秒金色流光边框。
 
 ### 🌍 原生 7 国语言界面

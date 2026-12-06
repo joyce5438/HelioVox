@@ -1,6 +1,6 @@
 {
   "app.tagline": "네이티브 macOS 멀티트랙 AI 보이스 & 팟캐스트 방송 제작 스튜디오",
-  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(30 보이스+클로닝), ByteDance Seed TTS 3.0(40 보이스), Fish Audio S3 Pro(무료/유료+커뮤니티 보이스) 3대 메인 엔진에 더해 사용자 정의 로컬/클라우드 엔진(Kokoro, MLX-Audio, OpenAI 호환 API), Lyria AI 음악, -16 LUFS 마스터링+SRT 및 50개 실시간 MCP 도구를 통합했습니다.",
+  "app.aboutDesc": "Google Gemini 3.8 Flash TTS(30 보이스+클로닝), ByteDance Seed TTS 3.0(40 보이스), Fish Audio S3 Pro(무료/유료+커뮤니티 보이스) 3대 메인 엔진에 더해 사용자 정의 로컬/클라우드 엔진(Kokoro, MLX-Audio, OpenAI 호환 API), Lyria AI 음악, -16 LUFS 마스터링+SRT 및 52개 실시간 MCP 도구를 통합했습니다.",
   "hub.title": "프로젝트 허브",
   "hub.subtitle": "기존 에피소드를 이어서 편집하거나 새 멀티트랙 보이스 프로젝트를 만드세요",
   "hub.newProject": "새 빈 프로젝트",

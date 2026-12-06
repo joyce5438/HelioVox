@@ -1,45 +1,46 @@
 # HelioVox — AI Agent Operating Guide (`AGENTS.md`)
 
-**HelioVox** is a native macOS multi-track AI voice & Podcast broadcast studio (`原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室`) with 100% live-synced MCP operability.
+**HelioVox** (`v1.5.4`) is a native macOS multi-track AI voice, music & Podcast broadcast studio (`原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室`) with **100% live-synced 52-tool MCP operability**.
 
 Whenever an AI agent (Antigravity, Claude Desktop, Claude Code, Cursor, Codex, Gemini CLI, etc.) connects to `heliovox-mcp` or opens this repository, follow these rules.
 
 ## 1. Core Architectural Concept (Never Confuse These Three Fields)
 
 Every script line in HelioVox separates **three distinct concerns**:
-1. **`display_text` (原文字幕 / SRT)**: Clean, properly spelled text used for `.srt` subtitle export. **Never put `<chuckle>` or phonetic replacement hacks here.**
-2. **`tts_text` (TTS 發音稿)**: Sent to Google Gemini 3.8 Flash TTS. May contain phonetic replacements AND **official point-in-time inline vocal tags** (inserted at the exact word where the sound happens).
-3. **`style` (導演語氣)**: Turn-level acting direction controlling the **entire line's** mood, pacing, and persona (e.g., `"溫暖微笑、輕鬆自然的 Podcast 主持人"`).
+1. **`display_text` (原文字幕 / SRT)**: Clean, properly spelled text used for `.srt` subtitle export. **Never put `<chuckle>`, `[laughs]`, or phonetic replacement hacks here.**
+2. **`tts_text` (TTS 發音稿)**: Sent to the line's track TTS engine. May contain phonetic replacements AND **point-in-time inline vocal/emotion tags** (automatically converted between Gemini `<tags>`, Seed/Fish `[brackets]`, or stripped safely for Custom OpenAI-compatible engines without modifying the stored script).
+3. **`style` (導演語氣 / Context)**: Turn-level acting direction controlling the **entire line's** mood, pacing, and persona (Gemini Director Style or Seed TTS 3.0 Context).
 
-## 2. All 25 Official Gemini 3.8 Flash TTS Inline Vocal Tags
+## 2. Multi-Engine TTS Architecture (Per-Track Coexistence)
 
-- **Laughter**: `<chuckle>`, `<laugh>`, `<giggle>`, `<snicker>`, `<cheer>`
-- **Pauses & Breath**: `<short pause>`, `<long pause>`, `<breath>`, `<heavy breath>`, `<exhales>`, `<sigh>`, `<phew>`, `<yawn>`
-- **Emotional Reactions**: `<gasp>`, `<tsk>`, `<pff>`, `<groan>`, `<grunt>`, `<cry>`
-- **Throat & Volume**: `<cough>`, `<throat clearing>`, `<sniff>`, `<sneeze>`, `<whisper>`, `<shout>`
+Every speaker track carries its own `tts_provider` (`"gemini"` | `"seed"` | `"fish"` | `"custom:<engine-id>"`) and engine-specific voice ID (`voice_id`, `seed_voice_id`, `fish_voice_id`, `custom_voice_id`), so multiple engines coexist in the same project:
+- **Google Gemini 3.8 Flash TTS (`"gemini"`)**: 30 multilingual prebuilt voices (24+ languages) + cloud voice cloning + **25 official `<angle>` inline vocal tags** (`<chuckle>`, `<laugh>`, `<giggle>`, `<snicker>`, `<cheer>`, `<short pause>`, `<long pause>`, `<breath>`, `<heavy breath>`, `<exhales>`, `<sigh>`, `<phew>`, `<yawn>`, `<gasp>`, `<tsk>`, `<pff>`, `<groan>`, `<grunt>`, `<cry>`, `<cough>`, `<throat clearing>`, `<sniff>`, `<sneeze>`, `<whisper>`, `<shout>`).
+- **ByteDance Seed TTS 3.0 (`"seed"`)**: BytePlus (International) & Volcengine (China) `v3/tts/unidirectional` API, 40 official voices (`uranus_bigtts`, `mars_bigtts`, `moon_bigtts`, `wvae_bigtts`) + custom SpeakerIDs + **82 official `[bracket]` tags** + automatic `X-Api-Resource-Id` routing.
+- **Fish Audio S3 Pro (`"fish"`)**: `s3-pro-free` (free Fair-Use API), `s3-pro`, and `drama-3` via `POST /v1/tts`, 68 languages, `[bracket]` natural-language tags, and live search across **50,000+ community voices** (`heliovox_fish_voices_search`).
+- **Extensible Custom Engines (`"custom:<id>"`)**: User-configured local or cloud OpenAI-compatible `/v1/audio/speech` endpoints (Kokoro-FastAPI, MLX-Audio, OpenAI TTS, or custom servers). Output is normalized to 24kHz mono PCM16 WAV; built-in tags are stripped safely before synthesis.
 
-## 3. Full 36-Tool MCP Surface (100% UI Feature Parity)
+## 3. Full 52-Tool MCP Surface (100% UI Feature Parity)
 
-Every button, panel, and preference in HelioVox has a matching MCP tool (all changes live-sync to the macOS UI immediately):
+Every button, panel, engine, and preference in HelioVox has a matching MCP tool (all changes live-sync to the macOS UI immediately with a golden `✦ AI Co-Pilot` shimmer):
 - **Onboarding**: `heliovox_capabilities`, MCP resources `heliovox://guide/capabilities` & `heliovox://state/project`
-- **Projects**: `heliovox_projects_list`, `heliovox_project_get`, `heliovox_project_new`, `heliovox_project_open`, `heliovox_project_delete`, `heliovox_project_update_meta`
-- **Preferences**: `heliovox_settings_get`, `heliovox_settings_update`
-- **Voice Studio (30 Official + Replicated)**: `heliovox_voice_list`, `heliovox_voice_sync`, `heliovox_voice_create`, `heliovox_voice_audition`
-- **Script & Takes**: `heliovox_script_import` (`both` | `tts_only` | `display_only`), `heliovox_line_add`, `heliovox_line_update`, `heliovox_line_delete`, `heliovox_line_select_take`
-- **Tracks**: `heliovox_track_add`, `heliovox_track_update`, `heliovox_track_delete`
-- **Timeline Editing**: `heliovox_clip_move`, `heliovox_clip_update`, `heliovox_clip_split`, `heliovox_clip_delete`, `heliovox_clip_add_local`, `heliovox_timeline_restagger`
+- **Projects & Translation**: `heliovox_projects_list`, `heliovox_project_get`, `heliovox_project_new`, `heliovox_project_open`, `heliovox_project_delete`, `heliovox_project_update_meta`, `heliovox_project_translate`
+- **Preferences & Engines**: `heliovox_settings_get`, `heliovox_settings_update` (`tts_provider`, `tts_model`, `seed_region`, `seed_resource_id`, `fish_model`, `custom_engines` with redacted API keys)
+- **Voice Studio (All Engines)**: `heliovox_voice_list` (`provider`: `gemini` | `seed` | `fish` | `custom:<id>` | `all`), `heliovox_voice_sync`, `heliovox_voice_create`, `heliovox_voice_audition`, `heliovox_fish_voices_search`
+- **Script & Takes**: `heliovox_script_import` (`both` | `tts_only` | `display_only`), `heliovox_line_add`, `heliovox_line_update`, `heliovox_line_delete`, `heliovox_line_reorder`, `heliovox_line_select_take`
+- **Tracks**: `heliovox_track_add`, `heliovox_track_update` (`tts_provider`, `voice_id`, `seed_voice_id`, `fish_voice_id`, `custom_voice_id`), `heliovox_track_delete`, `heliovox_track_reorder`
+- **Timeline, Smart Edit & Playback**: `heliovox_clip_move`, `heliovox_clip_update`, `heliovox_clip_split`, `heliovox_clip_duplicate`, `heliovox_clip_delete`, `heliovox_clip_add_local`, `heliovox_clip_trim_silence`, `heliovox_timeline_restagger`, `heliovox_timeline_auto_duck`, `heliovox_playback_control`
 - **TTS & Cost Guard**: `heliovox_tts_estimate`, `heliovox_tts_generate_line`, `heliovox_tts_generate_all`
-- **Sound & BGM Library**: `heliovox_sounds_builtin`, `heliovox_sounds_search_archive` (**zero API key!**), `heliovox_sounds_search_freesound`, `heliovox_sounds_insert`
+- **AI Music (Lyria) & Free Sound Library**: `heliovox_ai_music_list`, `heliovox_ai_music_generate`, `heliovox_ai_music_rename`, `heliovox_ai_music_delete`, `heliovox_sounds_builtin`, `heliovox_sounds_browse_jp`, `heliovox_sounds_search_mixkit`, `heliovox_sounds_search_unminus`, `heliovox_sounds_search_openverse`, `heliovox_sounds_search_freesound`, `heliovox_sounds_favorites`, `heliovox_sounds_insert`
 - **Master Export & Updates**: `heliovox_export_master`, `heliovox_check_updates`
 
 ## 4. Recommended End-to-End Agent Workflow
 
 1. Call `heliovox_capabilities` and `heliovox_project_get` first.
-2. Confirm voice assignments via `heliovox_voice_list` + `heliovox_track_update`.
+2. Inspect voices across engines with `heliovox_voice_list(provider="all")` (or `heliovox_fish_voices_search`) and assign per-track engines/voices via `heliovox_track_update`.
 3. Import or edit lines (`heliovox_script_import` / `heliovox_line_update`), keeping `display_text` clean.
 4. **Always call `heliovox_tts_estimate` before batch generation** (`heliovox_tts_generate_all`) so the user knows the estimated USD/TWD cost.
-5. Add intro/BGM/SFX via `heliovox_sounds_builtin` or `heliovox_sounds_search_archive` -> `heliovox_sounds_insert`, setting BGM gain around `0.25–0.45` with smooth fades.
-6. Export final `-16 LUFS` master + aligned `.srt` + optional stems via `heliovox_export_master`.
+5. Add intro/BGM/SFX via `heliovox_ai_music_generate` or zero-API-key libraries (`heliovox_sounds_builtin`, `heliovox_sounds_browse_jp`, `heliovox_sounds_search_mixkit`, `heliovox_sounds_search_unminus`, `heliovox_sounds_search_openverse`) -> `heliovox_sounds_insert`, then apply `heliovox_timeline_auto_duck` and `heliovox_clip_trim_silence`.
+6. Export final `-16 LUFS` master + aligned `.srt` + optional stems via `heliovox_export_master`, or create dubbed editions via `heliovox_project_translate`.
 
 ## 5. Authentication & Connection
 

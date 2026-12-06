@@ -5,12 +5,12 @@
 # HelioVox
 
 ### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
-**13 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配樂 · 50 項即時 MCP 工具**
+**13 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配樂 · 52 項即時 MCP 工具**
 
 [![Version](https://img.shields.io/badge/release-v1.5.4-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20聲線%20%C2%B7%20Lyria%20配樂-4285F4?style=for-the-badge)](https://ai.google.dev/)
-[![MCP](https://img.shields.io/badge/MCP%20Server-50%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
+[![MCP](https://img.shields.io/badge/MCP%20Server-52%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授權-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
 
 [English](../README.md) · **繁體中文** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md)
@@ -69,9 +69,9 @@
 - **🌐 Openverse（WordPress 官方音訊 API）**：數千款 CC0／公有領域配樂與音效 —— **免 API Key**。
 - **Freesound CC0**：支援選填免費 API Key 擴充。
 
-### 🤖 內建 50 項即時 MCP 工具，100% AI 可操作
+### 🤖 內建 52 項即時 MCP 工具，100% AI 可操作
 - 內建原生 Rust **`heliovox-mcp`** 執行檔，直接封裝於 `HelioVox.app` 內（`Contents/MacOS/heliovox-mcp`）。
-- **50 項全功能 MCP 工具 ＋ 2 項資源 ＋ 2 組提示詞範本**：專案、軌道、片段、聲線、免費音效搜尋、**Lyria AI 配樂生成**、**自動去句首尾空白**、**智慧壓低 BGM**、**即時播放控制**與匯出皆可由 **Claude Desktop、Antigravity、Cursor、Windsurf 或 Codex** 即時驅動同步。
+- **52 項全功能 MCP 工具 ＋ 2 項資源 ＋ 2 組提示詞範本**：專案、軌道、片段、聲線、免費音效搜尋、**Lyria AI 配樂生成**、**自動去句首尾空白**、**智慧壓低 BGM**、**即時播放控制**與匯出皆可由 **Claude Desktop、Antigravity、Cursor、Windsurf 或 Codex** 即時驅動同步。
 - **✦ Live AI Co-Pilot 即時光暈追蹤**：每當外部 AI 透過 MCP 操作時間軸時，視窗頂部會滑出毛玻璃 `✦ AI Co-Pilot` 提示，同時被編輯的片段或台詞卡片會閃過 1.4 秒金色流光邊框。
 - 內建 **MCP 連線中心**（`Cmd+,`）：一鍵開關伺服器、設定選用 Bearer Token、並一鍵複製設定 JSON 或通用 AI 連接提示語。
 
