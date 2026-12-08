@@ -7,7 +7,7 @@
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
 **13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI Music · 52-Tool Live MCP Server**
 
-[![Version](https://img.shields.io/badge/release-v1.5.5-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
@@ -83,7 +83,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox_1.5.5_universal.dmg`** (or **`HelioVox-1.5.5-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox_1.5.6_universal.dmg`** (or **`HelioVox-1.5.6-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

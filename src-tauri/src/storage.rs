@@ -2,7 +2,40 @@ use crate::models::{
     AppSettings, CostEstimate, Project, ProjectSummary, ScriptLine, TimelineClip, Track,
     VoiceProfile,
 };
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// Crash-safe atomic file write: writes to a unique sibling `.tmp` file, flushes to disk,
+/// then atomically renames over `path` so a crash or power loss can never truncate JSON data.
+pub fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("data");
+    let tmp_path = path.with_file_name(format!(
+        ".{}.{}.tmp",
+        file_name,
+        &uuid::Uuid::new_v4().to_string()[..8]
+    ));
+    let write_res = (|| -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(contents)?;
+        let _ = f.sync_all();
+        Ok(())
+    })();
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(e.to_string());
+    }
+    if let Err(e) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(e.to_string());
+    }
+    Ok(())
+}
 
 pub fn app_support_dir() -> PathBuf {
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("/tmp"));
@@ -40,7 +73,7 @@ pub fn load_settings() -> AppSettings {
 
 pub fn save_settings(s: &AppSettings) -> Result<(), String> {
     let txt = serde_json::to_string_pretty(s).map_err(|e| e.to_string())?;
-    std::fs::write(settings_path(), txt).map_err(|e| e.to_string())
+    atomic_write(&settings_path(), txt.as_bytes())
 }
 
 pub fn prebuilt_voices() -> Vec<VoiceProfile> {
@@ -258,7 +291,36 @@ pub fn save_project(project: &Project) -> Result<(), String> {
     let dir = PathBuf::from(&project.project_dir);
     std::fs::create_dir_all(dir.join("audio")).map_err(|e| e.to_string())?;
     let txt = serde_json::to_string_pretty(project).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("project.json"), txt).map_err(|e| e.to_string())
+    atomic_write(&dir.join("project.json"), txt.as_bytes())
+}
+
+fn default_speed_one() -> f64 {
+    1.0
+}
+
+#[derive(serde::Deserialize)]
+struct ClipDurationLite {
+    #[serde(default)]
+    start_sec: f64,
+    #[serde(default)]
+    source_duration_sec: f64,
+    #[serde(default)]
+    trim_start_sec: f64,
+    #[serde(default)]
+    trim_end_sec: f64,
+    #[serde(default = "default_speed_one")]
+    speed: f64,
+}
+
+#[derive(serde::Deserialize)]
+struct ProjectMetaLite {
+    id: String,
+    name: String,
+    project_dir: String,
+    #[serde(default)]
+    lines: Vec<serde::de::IgnoredAny>,
+    #[serde(default)]
+    clips: Vec<ClipDurationLite>,
 }
 
 pub fn list_projects() -> Vec<ProjectSummary> {
@@ -268,7 +330,7 @@ pub fn list_projects() -> Vec<ProjectSummary> {
         for entry in entries.flatten() {
             let pfile = entry.path().join("project.json");
             if let Ok(txt) = std::fs::read_to_string(&pfile) {
-                if let Ok(p) = serde_json::from_str::<Project>(&txt) {
+                if let Ok(p) = serde_json::from_str::<ProjectMetaLite>(&txt) {
                     let updated_at = std::fs::metadata(&pfile)
                         .and_then(|m| m.modified())
                         .ok()
@@ -681,5 +743,57 @@ pub fn estimate_cost(lines: &[&ScriptLine], model: &str) -> CostEstimate {
         est_usd,
         est_twd: est_usd * 32.0,
         model: model.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_write_replaces_file_without_leaving_tmp() {
+        let dir = std::env::temp_dir().join(format!("hvox_atomic_{}", uuid::Uuid::new_v4()));
+        let target = dir.join("project.json");
+        atomic_write(&target, br#"{"v":1}"#).unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), r#"{"v":1}"#);
+        atomic_write(&target, br#"{"v":2}"#).unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), r#"{"v":2}"#);
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .collect();
+        assert_eq!(entries.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_meta_lite_skips_peaks_and_matches_counts() {
+        let json = r#"{
+            "id": "proj-1",
+            "name": "Demo",
+            "project_dir": "/tmp/proj-1",
+            "lines": [
+                {"id": "l1", "takes": [{"peaks": [0.1, 0.2, 0.3]}]},
+                {"id": "l2", "takes": []}
+            ],
+            "clips": [
+                {
+                    "id": "c1",
+                    "start_sec": 1.0,
+                    "source_duration_sec": 10.0,
+                    "trim_start_sec": 1.0,
+                    "trim_end_sec": 1.0,
+                    "speed": 2.0,
+                    "peaks": [0.5, 0.6, 0.7]
+                }
+            ]
+        }"#;
+        let meta: ProjectMetaLite = serde_json::from_str(json).unwrap();
+        assert_eq!(meta.id, "proj-1");
+        assert_eq!(meta.lines.len(), 2);
+        assert_eq!(meta.clips.len(), 1);
+        let c = &meta.clips[0];
+        let end = c.start_sec + ((c.source_duration_sec - c.trim_start_sec - c.trim_end_sec) / c.speed);
+        assert!((end - 5.0).abs() < 1e-6);
     }
 }

@@ -286,18 +286,24 @@ pub async fn synthesize_wav(
     if bytes.is_empty() {
         return Err("Custom engine returned empty audio".into());
     }
-    let output_path = std::path::Path::new(output);
-    if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let source = output_path.with_file_name(format!("custom-source-{}.wav", uuid::Uuid::new_v4()));
-    std::fs::write(&source, &bytes).map_err(|e| e.to_string())?;
-    let result = crate::audio::convert_to_24k_mono_wav(&source.to_string_lossy(), output);
-    let _ = std::fs::remove_file(source);
-    if result.is_err() {
-        let _ = std::fs::remove_file(output);
-    }
-    result
+    let out_owned = output.to_string();
+    let bytes_vec = bytes.to_vec();
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let output_path = std::path::Path::new(&out_owned);
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let source = output_path.with_file_name(format!("custom-source-{}.wav", uuid::Uuid::new_v4()));
+        std::fs::write(&source, &bytes_vec).map_err(|e| e.to_string())?;
+        let result = crate::audio::convert_to_24k_mono_wav(&source.to_string_lossy(), &out_owned);
+        let _ = std::fs::remove_file(source);
+        if result.is_err() {
+            let _ = std::fs::remove_file(&out_owned);
+        }
+        result
+    })
+    .await
+    .map_err(|e| format!("Custom engine conversion task failed: {e}"))?
 }
 
 #[cfg(test)]

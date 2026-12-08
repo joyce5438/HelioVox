@@ -1107,21 +1107,35 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     return e;
                 }
                 let only_missing = req.only_missing.unwrap_or(true);
-                let ids: Vec<String> = {
-                    let p = st.project.lock().unwrap();
-                    p.lines
-                        .iter()
-                        .filter(|l| !only_missing || l.takes.is_empty())
-                        .map(|l| l.id.clone())
-                        .collect()
-                };
-                for lid in &ids {
-                    if let Err(e) = run_generate_line(&st, lid).await {
-                        return (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e, "failed_line_id": lid})));
-                    }
+                let outcome = crate::run_generate_all_lines(&st, only_missing).await;
+                let failure_items: Vec<Value> = outcome
+                    .failures
+                    .iter()
+                    .map(|(lid, err)| json!({"line_id": lid, "error": err}))
+                    .collect();
+                if outcome.succeeded == 0 && !outcome.failures.is_empty() {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({
+                            "ok": false,
+                            "generated_count": 0,
+                            "failed_count": outcome.failures.len(),
+                            "failures": failure_items,
+                            "error": outcome.failures[0].1
+                        })),
+                    );
                 }
-                let p = st.project.lock().unwrap().clone();
-                (StatusCode::OK, Json(json!({"ok": true, "generated_count": ids.len(), "clips": p.clips.len()})))
+                (
+                    StatusCode::OK,
+                    Json(json!({
+                        "ok": outcome.failures.is_empty(),
+                        "generated_count": outcome.succeeded,
+                        "total_targeted": outcome.total_targeted,
+                        "failed_count": outcome.failures.len(),
+                        "failures": failure_items,
+                        "clips": outcome.project.clips.len()
+                    })),
+                )
             }),
         )
         // --- Sound & BGM Library ---
@@ -1616,7 +1630,11 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     return e;
                 }
                 let p = st.project.lock().unwrap().clone();
-                match audio::export_project(&p, &req) {
+                let res = tokio::task::spawn_blocking(move || audio::export_project(&p, &req))
+                    .await
+                    .map_err(|e| format!("Export task failed: {e}"))
+                    .and_then(|r| r);
+                match res {
                     Ok(res) => (StatusCode::OK, Json(json!({"ok": true, "result": res}))),
                     Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": e}))),
                 }

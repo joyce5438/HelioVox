@@ -317,57 +317,62 @@ pub async fn generate_lyria_music(
         .decode(b64_audio)
         .map_err(|e| format!("Lyria 音訊解碼失敗: {e}"))?;
 
-    if let Some(parent) = Path::new(out_mp3_path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
+    let out_owned = out_mp3_path.to_string();
+    tokio::task::spawn_blocking(move || -> Result<f64, String> {
+        if let Some(parent) = Path::new(&out_owned).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
 
-    let raw_tmp = format!("{out_mp3_path}.raw.mp3");
-    std::fs::write(&raw_tmp, &raw_bytes).map_err(|e| format!("寫入暫存音訊失敗: {e}"))?;
+        let raw_tmp = format!("{out_owned}.raw.mp3");
+        std::fs::write(&raw_tmp, &raw_bytes).map_err(|e| format!("寫入暫存音訊失敗: {e}"))?;
 
-    let raw_dur = probe_media_duration_sec(&raw_tmp).unwrap_or(30.0);
-    let mut final_dur = raw_dur;
+        let raw_dur = probe_media_duration_sec(&raw_tmp).unwrap_or(30.0);
+        let mut final_dur = raw_dur;
 
-    if let Some(target) = target_duration_sec {
-        let clamped = target.clamp(2.0, 300.0);
-        if raw_dur > clamped + 0.4 {
-            let fade_d = (clamped * 0.14).clamp(0.4, 1.5);
-            let fade_st = (clamped - fade_d).max(0.0);
-            let af = format!("afade=t=out:st={fade_st:.3}:d={fade_d:.3}");
-            let out = Command::new(crate::audio::ffmpeg_bin())
-                .args([
-                    "-y",
-                    "-i",
-                    &raw_tmp,
-                    "-t",
-                    &format!("{clamped:.3}"),
-                    "-af",
-                    &af,
-                    "-c:a",
-                    "libmp3lame",
-                    "-b:a",
-                    "192k",
-                    out_mp3_path,
-                ])
-                .output();
-            if let Ok(res) = out {
-                if res.status.success() {
-                    let _ = std::fs::remove_file(&raw_tmp);
-                    final_dur = probe_media_duration_sec(out_mp3_path).unwrap_or(clamped);
-                    return Ok(final_dur);
+        if let Some(target) = target_duration_sec {
+            let clamped = target.clamp(2.0, 300.0);
+            if raw_dur > clamped + 0.4 {
+                let fade_d = (clamped * 0.14).clamp(0.4, 1.5);
+                let fade_st = (clamped - fade_d).max(0.0);
+                let af = format!("afade=t=out:st={fade_st:.3}:d={fade_d:.3}");
+                let out = Command::new(crate::audio::ffmpeg_bin())
+                    .args([
+                        "-y",
+                        "-i",
+                        &raw_tmp,
+                        "-t",
+                        &format!("{clamped:.3}"),
+                        "-af",
+                        &af,
+                        "-c:a",
+                        "libmp3lame",
+                        "-b:a",
+                        "192k",
+                        &out_owned,
+                    ])
+                    .output();
+                if let Ok(res) = out {
+                    if res.status.success() {
+                        let _ = std::fs::remove_file(&raw_tmp);
+                        final_dur = probe_media_duration_sec(&out_owned).unwrap_or(clamped);
+                        return Ok(final_dur);
+                    }
                 }
             }
         }
-    }
 
-    std::fs::rename(&raw_tmp, out_mp3_path)
-        .or_else(|_| {
-            std::fs::copy(&raw_tmp, out_mp3_path)?;
-            let _ = std::fs::remove_file(&raw_tmp);
-            Ok::<(), std::io::Error>(())
-        })
-        .map_err(|e| format!("儲存 AI 配樂檔案失敗: {e}"))?;
+        std::fs::rename(&raw_tmp, &out_owned)
+            .or_else(|_| {
+                std::fs::copy(&raw_tmp, &out_owned)?;
+                let _ = std::fs::remove_file(&raw_tmp);
+                Ok::<(), std::io::Error>(())
+            })
+            .map_err(|e| format!("儲存 AI 配樂檔案失敗: {e}"))?;
 
-    Ok(final_dur)
+        Ok(final_dur)
+    })
+    .await
+    .map_err(|e| format!("Lyria 轉檔任務異常: {e}"))?
 }
 
 fn write_pcm16_wav(path: &str, pcm: &[u8], sample_rate: u32) -> Result<(), String> {

@@ -7,7 +7,7 @@
 ### ネイティブ macOS マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
 **13 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 音楽 · 52 ツール MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.5-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -63,7 +63,7 @@
 
 ## クイックスタート（macOS）
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.5_universal.dmg`**（または **`HelioVox-1.5.5-macOS-universal.zip`**）をダウンロード。
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.6_universal.dmg`**（または **`HelioVox-1.5.6-macOS-universal.zip`**）をダウンロード。
 2. **HelioVox.app** を `/Applications` にドラッグして起動。
 3. **環境設定（`Cmd+,`）→ AI エンジン＆キー** で `GEMINI_API_KEY` を設定。
 

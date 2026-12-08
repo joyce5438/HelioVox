@@ -471,7 +471,10 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
         )
         .await?;
     }
-    let (dur, peaks) = audio::analyze_wav(&out_str, 64)?;
+    let out_for_analyze = out_str.clone();
+    let (dur, peaks) = tokio::task::spawn_blocking(move || audio::analyze_wav(&out_for_analyze, 64))
+        .await
+        .map_err(|e| format!("音訊分析任務異常: {e}"))??;
 
     let take = AudioTake {
         id: take_id.clone(),
@@ -515,23 +518,94 @@ async fn generate_line_audio(
     run_generate_line(&state, &line_id).await
 }
 
-#[tauri::command]
-async fn generate_all_lines(
-    state: State<'_, SharedState>,
+pub(crate) struct BatchGenerateOutcome {
+    pub(crate) project: Project,
+    pub(crate) total_targeted: usize,
+    pub(crate) succeeded: usize,
+    pub(crate) failures: Vec<(String, String)>,
+}
+
+/// Generates all targeted lines with bounded concurrency (3 parallel workers) and
+/// per-line fault isolation so a single transient API timeout never aborts the whole batch.
+pub(crate) async fn run_generate_all_lines(
+    shared: &SharedState,
     only_missing: bool,
-) -> Result<Project, String> {
+) -> BatchGenerateOutcome {
+    const MAX_CONCURRENCY: usize = 3;
     let ids: Vec<String> = {
-        let p = state.project.lock().unwrap();
+        let p = shared.project.lock().unwrap();
         p.lines
             .iter()
             .filter(|l| !only_missing || l.takes.is_empty())
             .map(|l| l.id.clone())
             .collect()
     };
-    for id in ids {
-        run_generate_line(&state, &id).await?;
+    let total_targeted = ids.len();
+    if total_targeted == 0 {
+        return BatchGenerateOutcome {
+            project: shared.project.lock().unwrap().clone(),
+            total_targeted: 0,
+            succeeded: 0,
+            failures: Vec::new(),
+        };
     }
-    Ok(state.project.lock().unwrap().clone())
+
+    let sem = Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENCY));
+    let mut join_set = tokio::task::JoinSet::new();
+    for id in ids {
+        let st = shared.clone();
+        let sem_clone = Arc::clone(&sem);
+        join_set.spawn(async move {
+            let _permit = sem_clone
+                .acquire_owned()
+                .await
+                .map_err(|e| (id.clone(), format!("並行排程異常: {e}")))?;
+            match run_generate_line(&st, &id).await {
+                Ok(_) => Ok(id),
+                Err(e) => Err((id, e)),
+            }
+        });
+    }
+
+    let mut succeeded = 0usize;
+    let mut failures = Vec::new();
+    while let Some(res) = join_set.join_next().await {
+        match res {
+            Ok(Ok(_)) => succeeded += 1,
+            Ok(Err((lid, err))) => failures.push((lid, err)),
+            Err(join_err) => failures.push(("unknown".to_string(), format!("任務異常中止: {join_err}"))),
+        }
+    }
+
+    let project = shared.project.lock().unwrap().clone();
+    BatchGenerateOutcome {
+        project,
+        total_targeted,
+        succeeded,
+        failures,
+    }
+}
+
+#[tauri::command]
+async fn generate_all_lines(
+    state: State<'_, SharedState>,
+    only_missing: bool,
+) -> Result<Project, String> {
+    let outcome = run_generate_all_lines(&state, only_missing).await;
+    if outcome.failures.is_empty() {
+        return Ok(outcome.project);
+    }
+    let sample = &outcome.failures[0].1;
+    if outcome.succeeded == 0 {
+        return Err(sample.clone());
+    }
+    Err(format!(
+        "已完成 {}/{} 句，{} 句失敗（已完成句子已自動保留；首個錯誤：{}）",
+        outcome.succeeded,
+        outcome.total_targeted,
+        outcome.failures.len(),
+        sample
+    ))
 }
 
 #[tauri::command]
@@ -962,9 +1036,11 @@ fn auto_duck_bgm(
 }
 
 #[tauri::command]
-fn export_master(state: State<'_, SharedState>, req: ExportRequest) -> Result<ExportResult, String> {
-    let p = state.project.lock().unwrap();
-    audio::export_project(&p, &req)
+async fn export_master(state: State<'_, SharedState>, req: ExportRequest) -> Result<ExportResult, String> {
+    let p = state.project.lock().unwrap().clone();
+    tokio::task::spawn_blocking(move || audio::export_project(&p, &req))
+        .await
+        .map_err(|e| format!("匯出母帶任務異常: {e}"))?
 }
 
 // ---------- Software Update Check & System Helpers ----------

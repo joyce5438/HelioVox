@@ -255,35 +255,41 @@ pub async fn synthesize_fish_wav(
         return Err("Fish Audio 未回傳有效音訊資料".to_string());
     }
 
-    if let Some(parent) = std::path::Path::new(out_wav_path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let tmp_in = format!("{out_wav_path}.fish_raw.wav");
-    std::fs::write(&tmp_in, &wav_bytes).map_err(|e| e.to_string())?;
+    let out_owned = out_wav_path.to_string();
+    let wav_vec = wav_bytes.to_vec();
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        if let Some(parent) = std::path::Path::new(&out_owned).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let tmp_in = format!("{out_owned}.fish_raw.wav");
+        std::fs::write(&tmp_in, &wav_vec).map_err(|e| e.to_string())?;
 
-    let ff = Command::new(crate::audio::ffmpeg_bin())
-        .args([
-            "-y",
-            "-i",
-            &tmp_in,
-            "-ar",
-            "24000",
-            "-ac",
-            "1",
-            "-c:a",
-            "pcm_s16le",
-            out_wav_path,
-        ])
-        .output()
-        .map_err(|e| format!("ffmpeg 轉換 Fish Audio 音訊失敗: {e}"))?;
-    let _ = std::fs::remove_file(&tmp_in);
-    if !ff.status.success() {
-        return Err(format!(
-            "ffmpeg 轉換失敗: {}",
-            String::from_utf8_lossy(&ff.stderr)
-        ));
-    }
-    Ok(())
+        let ff = Command::new(crate::audio::ffmpeg_bin())
+            .args([
+                "-y",
+                "-i",
+                &tmp_in,
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                "-c:a",
+                "pcm_s16le",
+                &out_owned,
+            ])
+            .output()
+            .map_err(|e| format!("ffmpeg 轉換 Fish Audio 音訊失敗: {e}"))?;
+        let _ = std::fs::remove_file(&tmp_in);
+        if !ff.status.success() {
+            return Err(format!(
+                "ffmpeg 轉換失敗: {}",
+                String::from_utf8_lossy(&ff.stderr)
+            ));
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Fish Audio 轉檔任務異常: {e}"))?
 }
 
 pub async fn test_fish_connection(api_key: &str, model: &str) -> Result<String, String> {

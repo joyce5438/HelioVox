@@ -282,20 +282,25 @@ pub async fn synthesize_seed_wav(
         }));
     }
 
-    let tmp_mp3 = format!("{out_wav_path}.seed.mp3");
-    std::fs::write(&tmp_mp3, &mp3_bytes).map_err(|e| format!("寫入暫存 MP3 失敗: {e}"))?;
-    let status_ff = Command::new(crate::audio::ffmpeg_bin())
-        .args(["-y", "-i", &tmp_mp3, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", out_wav_path])
-        .output()
-        .map_err(|e| format!("FFmpeg 轉檔失敗: {e}"))?;
-    let _ = std::fs::remove_file(&tmp_mp3);
-    if !status_ff.status.success() {
-        return Err(format!(
-            "FFmpeg 轉檔 WAV 失敗: {}",
-            String::from_utf8_lossy(&status_ff.stderr)
-        ));
-    }
-    Ok(())
+    let out_owned = out_wav_path.to_string();
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let tmp_mp3 = format!("{out_owned}.seed.mp3");
+        std::fs::write(&tmp_mp3, &mp3_bytes).map_err(|e| format!("寫入暫存 MP3 失敗: {e}"))?;
+        let status_ff = Command::new(crate::audio::ffmpeg_bin())
+            .args(["-y", "-i", &tmp_mp3, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", &out_owned])
+            .output()
+            .map_err(|e| format!("FFmpeg 轉檔失敗: {e}"))?;
+        let _ = std::fs::remove_file(&tmp_mp3);
+        if !status_ff.status.success() {
+            return Err(format!(
+                "FFmpeg 轉檔 WAV 失敗: {}",
+                String::from_utf8_lossy(&status_ff.stderr)
+            ));
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Seed TTS 轉檔任務異常: {e}"))?
 }
 
 pub async fn test_seed_connection(

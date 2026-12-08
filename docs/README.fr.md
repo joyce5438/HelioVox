@@ -7,7 +7,7 @@
 ### Studio macOS natif multipiste de voix IA, musique et podcast
 **DMG Universal macOS 13 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria · 52 outils MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.5-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
@@ -51,7 +51,7 @@
 
 ## Démarrage rapide (macOS)
 
-1. Téléchargez **`HelioVox_1.5.5_universal.dmg`** (ou **`HelioVox-1.5.5-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Téléchargez **`HelioVox_1.5.6_universal.dmg`** (ou **`HelioVox-1.5.6-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Glissez **HelioVox.app** dans `/Applications` et lancez l'application.
 3. Saisissez votre `GEMINI_API_KEY` dans **Préférences (`Cmd+,`)**.
 
