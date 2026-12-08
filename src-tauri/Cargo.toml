@@ -1,6 +1,6 @@
 [package]
 name = "heliovox"
-version = "1.5.6"
+version = "1.5.7"
 description = "HelioVox — Native macOS Multi-Track AI Voice & Podcast Broadcast Studio"
 authors = ["Austin <https://x.com/austinsayhi>"]
 edition = "2021"

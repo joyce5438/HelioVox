@@ -5,10 +5,10 @@
 # HelioVox
 
 ### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
-**13 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI 음악 · 52개 실시간 MCP 도구**
+**14 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria AI 음악 · 52개 실시간 MCP 도구**
 
-[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -29,12 +29,13 @@
 - **원클릭 다국어 프로젝트 변환**: 스튜디오 또는 프로젝트 허브에서 **`🌐 다국어 변환`** 클릭 한 번으로 기존 `GEMINI_API_KEY`와 **Gemini 3.8 Flash**를 통해 전체 대본을 **24+ Gemini TTS 언어**로 자연스럽게 번역합니다.
 - **동일한 복제 보이스로 다국어 더빙**: 원본을 덮어쓰지 않고 새 프로젝트로 복제하며, 기존 화자 보이스(**복제 보이스 포함**)·BGM/효과음 트랙·`<chuckle>` 등 감정 태그를 모두 유지하고 원클릭 일괄 더빙＋`.srt` 자막까지 생성합니다.
 
-### 🎙️ 3엔진 TTS 스튜디오: Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
-- **트랙별 3엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**를 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` / `[Fish]` 표시 및 인스펙터 자동 연동).
+### 🎙️ 4대 메인 TTS 스튜디오: Gemini 3.8 ＋ Seed TTS 3.0 ＋ Fish Audio S3 ＋ ElevenLabs
+- **트랙별 4엔진 공존**: 한 프로젝트 안에서 **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **ElevenLabs**를 화자 트랙별로 동시 혼합 사용(`[Gemini]` / `[Seed]` / `[Fish]` / `[EL]` 표시 및 인스펙터 자동 연동).
 - **Google Gemini 3.8 Flash TTS (30 보이스 · 24+ 언어)**: 공식 30종 다국어 보이스, 클라우드 보이스 클로닝, 25종 감정 태그(`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` 등).
 - **ByteDance Seed TTS 3.0 (공식 40 보이스 · BytePlus & Volcengine)**: 공식 `v3/tts/unidirectional` API, 40종 공식 보이스 + 커스텀 `SpeakerID`, **82종 공식 `[bracket]` 감정 태그**, Gemini `<tag>` ↔ Seed `[tag]` 양방향 자동 변환.
 - **Fish Audio S3 Pro (`s3-pro-free` 무료 API / `s3-pro` / `drama-3`)**: 68개 언어 S3 Pro 엔진, 수만 개 커뮤니티 보이스 실시간 검색·인기 차트·7개 카테고리 보이스 스튜디오 및 자동 태그 변환 지원.
-- **확장 가능한 사용자 정의 엔진 (`＋ 엔진 추가`)**: 3대 메인 엔진 외에 로컬/클라우드 OpenAI 호환 `/v1/audio/speech` 서버(**Kokoro-FastAPI**, **MLX-Audio**, **OpenAI TTS** 등)를 자유롭게 추가하고 가로 스크롤 모델 바 및 퀵슬롯으로 관리할 수 있습니다.
+- **ElevenLabs (`eleven_v3` / `eleven_multilingual_v2` / `eleven_flash_v2_5` / `eleven_turbo_v2_5`)**: 공식 프리셋 **12종 보이스**, 내 클론 보이스 동기화(`/v1/voices`), 커뮤니티 보이스 라이브러리 검색(`/v1/shared-voices`), **Eleven v3 `[bracket]` 오디오 태그** 및 모델별 Voice Settings 지원.
+- **확장 가능한 로컬/클라우드 엔진 (`＋ 엔진 추가`)**: **Kokoro-FastAPI**, **MLX-Audio (IndexTTS 2.5 지원)**, **Qwen TTS Flash (Alibaba Cloud DashScope 네이티브 · 싱가포르/베이징 리전 전환)** 및 OpenAI 호환 `/v1/audio/speech` 서버를 자유롭게 추가할 수 있습니다.
 - **보이스 스튜디오 퀵슬롯 & 듀얼 텍스트**: 엔진별 최대 8개 즐겨찾기 퀵슬롯, 카드별 **`Apply ▾`** 트랙 바로 적용/새 트랙 생성, `display_text`/`tts_text` 분리 편집 및 한 줄/일괄 생성＋사전 비용 예측.
 
 ### ✨ 내장 Google Lyria AI 음악 생성기 & 로컬 라이브러리
@@ -54,7 +55,7 @@
 
 ## 빠른 시작 (macOS)
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.6_universal.dmg`** (또는 **`HelioVox-1.5.6-macOS-universal.zip`**) 다운로드.
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.7_universal.dmg`** (또는 **`HelioVox-1.5.7-macOS-universal.zip`**) 다운로드.
 2. **HelioVox.app**을 `/Applications`로 드래그 후 실행.
 3. **환경설정 (`Cmd+,`) → AI 엔진 & 키**에 `GEMINI_API_KEY` 입력.
 

@@ -332,5 +332,6 @@
   "engines.plainTextHint": "Les balises vocales reconnues que ce moteur ne prend pas en charge sont omises uniquement lors de la synthèse. Le script enregistré est conservé.",
   "engines.voice": "Voix",
   "engines.previewPlaying": "Lecture de l’aperçu vocal",
-  "engines.previewFailed": "Échec de l’aperçu vocal : {error}"
+  "engines.previewFailed": "Échec de l’aperçu vocal : {error}",
+  "engines.template.qwen": "Qwen3-TTS Flash natif d’Alibaba Cloud DashScope avec 7 voix multilingues et dialectales (points de terminaison Singapour international et Pékin)."
 }

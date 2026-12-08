@@ -240,6 +240,7 @@ fn tool_definitions() -> Value {
                     "voice_id": { "type": "string", "description": "Gemini voice ID" },
                     "seed_voice_id": { "type": "string", "description": "ByteDance Seed TTS 3.0 speaker ID" },
                     "fish_voice_id": { "type": "string", "description": "Fish Audio S3 reference_id (or 'default')" },
+                    "elevenlabs_voice_id": { "type": "string", "description": "ElevenLabs voice_id (e.g. EXAVITQu4vr4xnSDxMaL)" },
                     "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
                     "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" }
@@ -258,6 +259,7 @@ fn tool_definitions() -> Value {
                     "voice_id": { "type": "string", "description": "Gemini voice ID" },
                     "seed_voice_id": { "type": "string", "description": "ByteDance Seed TTS 3.0 speaker ID" },
                     "fish_voice_id": { "type": "string", "description": "Fish Audio S3 reference_id (or 'default')" },
+                    "elevenlabs_voice_id": { "type": "string", "description": "ElevenLabs voice_id (e.g. EXAVITQu4vr4xnSDxMaL)" },
                     "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
                     "custom_voice_id": { "type": "string" },
                     "color": { "type": "string" },

@@ -5,11 +5,11 @@
 # HelioVox
 
 ### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
-**13 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3 & Lyria AI Music · 52-Tool Live MCP Server**
+**14 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria AI Music · 52-Tool Live MCP Server**
 
-[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
+[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/4%20Flagship%20TTS%20Engines-Gemini%20%C2%B7%20Seed%20%C2%B7%20Fish%20%C2%B7%20ElevenLabs-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](LICENSE)
 
@@ -27,7 +27,7 @@
 
 Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't mean juggling raw API scripts, messy WAV folders, and broken subtitles.
 
-**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
+**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **ElevenLabs**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
 
 ---
 
@@ -37,12 +37,14 @@ Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't me
 - **One Script → 24+ Languages in the Exact Same Voices**: Click **`🌐 Translate`** from any project in the **Studio** or **Project Hub** to translate your entire podcast script into **24+ Gemini TTS languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, Thai, Vietnamese, and more) via **Gemini 3.8 Flash** using your same `GEMINI_API_KEY`.
 - **Same Cloned Voices Across Languages**: Automatically duplicates your project (never overwriting the original), preserves all speaker voices — **including your cloned voices** — plus BGM & SFX tracks, keeps inline vocal tags (`<chuckle>`, `<short pause>`, etc.) intact, and optionally batch-synthesizes the full dubbed episode + aligned `.srt` subtitles in one click.
 
-### 🎙️ 3-Engine TTS Studio: Gemini 3.8 + ByteDance Seed TTS 3.0 + Fish Audio S3 Pro
-- **Per-Track 3-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, and **Fish Audio S3 Pro** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` / `[Fish]` track prefixes), with the Inspector 3-way engine bar and tag palette automatically following the selected line's track.
-- **Google Gemini 3.8 Flash TTS (30 Voices · 24+ Languages)**: All 30 official multilingual prebuilt voices (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) with automatic language detection, cloud **Voice Cloning** (20–25s sample + 5s consent), and all **25 official inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whisper>`, etc.).
+### 🎙️ 4-Engine Flagship TTS Studio: Gemini 3.8 + Seed TTS 3.0 + Fish Audio S3 + ElevenLabs
+- **Per-Track 4-Engine Coexistence**: Mix **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, and **ElevenLabs** on different speaker tracks in the same project simultaneously (`[Gemini]` / `[Seed]` / `[Fish]` / `[EL]` track prefixes), with the Inspector engine rail, tag palette, and voice controls automatically following the selected line's track.
+- **Google Gemini 3.8 Flash TTS (30 Voices · 24+ Languages)**: All 30 official multilingual prebuilt voices (`Zephyr`, `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, etc.) with automatic language detection, cloud **Voice Cloning** (20–25s sample + 5s consent), and all **25 official inline vocal tags** (`<chuckle>`, `<laugh>`, `<short pause>`, `<breath>`, `<sigh>`, `<gasp>`, `<whispers>`, etc.).
 - **ByteDance Seed TTS 3.0 (40 Official Voices · BytePlus & Volcengine)**: Supports both **BytePlus (International)** and **Volcengine (China)** `v3/tts/unidirectional` APIs, 40 curated official voices + custom cloned `SpeakerID` slots, all **82 official `[bracket]` emotion/vocal tags**, and automatic bidirectional Gemini `<tag>` ↔ Seed `[tag]` conversion.
 - **Fish Audio S3 Pro (`s3-pro-free` Free API / `s3-pro` / `drama-3`)**: Direct integration with Fish Audio's 68-language S3 Pro engine (including free tier API), live online search & pagination across **50,000+ community voices**, trending charts, personal clones, 7-category Voice Studio (`All · Preset Female · Preset Male · Quick · Cloned · Community · Trending`), and automatic Gemini `<tag>` ↔ Fish `[bracket]` tag conversion.
-- **Extensible Custom Engines (`+ Add Engine`)**: Optionally plug in local or cloud OpenAI-compatible `/v1/audio/speech` servers (**Kokoro-FastAPI**, **MLX-Audio**, **OpenAI TTS**, or any custom endpoint) with a horizontally scrollable Inspector engine rail, per-engine Quick-Slots, and safe automatic vocal-tag stripping.
+- **ElevenLabs (`eleven_v3` / `eleven_multilingual_v2` / `eleven_flash_v2_5` / `eleven_turbo_v2_5`)**: Full native integration with **12 curated premade voices**, live account clones (`/v1/voices`), shared **Voice Library search** (`/v1/shared-voices`), **Eleven v3 `[bracket]` Audio Tags** (`[laughs]`, `[whispers]`, `[sighs]`, `[excited]`, etc.), and model-aware **Voice Settings** (v3 3-mode `Creative / Natural / Robust` stability + `Speed`, or v2/v2.5 continuous `Stability / Similarity / Style / Speed`).
+- **Extensible Local & Cloud Engines (`+ Add Engine`)**: Plug in **Kokoro-FastAPI** (local), **MLX-Audio** (local, including **IndexTTS 2.5**), **Qwen TTS Flash** (Alibaba Cloud DashScope native with International Singapore & China Beijing presets), or any custom OpenAI-compatible `/v1/audio/speech` endpoint.
+- **3× Faster Concurrent Batch TTS & Crash-Safe Storage**: Batch generation runs up to 3 lines in parallel with per-line fault isolation, atomic crash-safe project/settings saves, non-blocking FFmpeg mastering, and silent background update notifications.
 - **Voice Studio & Slim Quick-Slots**: Clean 4-field localized voice cards, instant `24+ Langs` hover tooltip, up to **8 Quick-Slot favorites** per engine, and per-card **`Apply ▾`** popover to assign any voice directly to an existing speaker track or create a **`+ New Speaker Track`**.
 - **Dual-Text Architecture (SRT vs. TTS) & Cost Guard**: Keep `display_text` crystal-clean for `.srt` subtitles while customizing `tts_text` and whole-line **Director Style** prompts; generate line-by-line (with **Take 1 / Take 2 / Take 3** history) or batch-generate **Missing** / **All** with real-time USD/TWD cost estimates.
 
@@ -83,7 +85,7 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ## Quick Start (macOS)
 
-1. Download **`HelioVox_1.5.6_universal.dmg`** (or **`HelioVox-1.5.6-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+1. Download **`HelioVox_1.5.7_universal.dmg`** (or **`HelioVox-1.5.7-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

@@ -6,6 +6,7 @@ mod gemini;
 mod http;
 mod mcp_bridge;
 mod models;
+mod elevenlabs;
 mod fish_tts;
 mod seed_tts;
 mod soundlib;
@@ -226,6 +227,50 @@ async fn test_fish_connection(
 }
 
 #[tauri::command]
+async fn test_elevenlabs_connection(api_key: String) -> Result<String, String> {
+    elevenlabs::test_elevenlabs_connection(&api_key).await
+}
+
+#[tauri::command]
+fn list_elevenlabs_voices(state: State<'_, SharedState>) -> Vec<VoiceProfile> {
+    let mut list = elevenlabs::preset_elevenlabs_voices();
+    let custom = state.settings.lock().unwrap().elevenlabs_custom_voices.clone();
+    for v in custom {
+        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+            list.insert(0, v);
+        }
+    }
+    list
+}
+
+#[tauri::command]
+async fn fetch_elevenlabs_my_voices(
+    state: State<'_, SharedState>,
+) -> Result<Vec<elevenlabs::ElevenLabsVoiceItem>, String> {
+    let key = state.settings.lock().unwrap().elevenlabs_api_key.clone();
+    elevenlabs::fetch_my_voices(&key).await
+}
+
+#[tauri::command]
+async fn search_elevenlabs_shared_voices(
+    state: State<'_, SharedState>,
+    query: Option<String>,
+    language: Option<String>,
+    gender: Option<String>,
+    page_size: Option<u32>,
+) -> Result<Vec<elevenlabs::ElevenLabsVoiceItem>, String> {
+    let key = state.settings.lock().unwrap().elevenlabs_api_key.clone();
+    elevenlabs::search_shared_voices(
+        &key,
+        query.as_deref(),
+        language.as_deref(),
+        gender.as_deref(),
+        page_size.unwrap_or(24),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn custom_engine_test(engine: CustomEngine) -> Result<String, String> {
     custom_tts::test_connection(&engine).await
 }
@@ -319,6 +364,19 @@ pub(crate) async fn run_audition_voice(
             &out_str,
         )
         .await?;
+    } else if eff_provider == "elevenlabs" {
+        elevenlabs::synthesize_elevenlabs_wav(
+            &settings.elevenlabs_api_key,
+            &settings.elevenlabs_model,
+            &google_voice_id,
+            &sample_text,
+            settings.elevenlabs_stability,
+            settings.elevenlabs_similarity,
+            settings.elevenlabs_style,
+            settings.elevenlabs_speed,
+            &out_str,
+        )
+        .await?;
     } else {
         if settings.api_key.trim().is_empty() {
             return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
@@ -402,6 +460,12 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "default".to_string())
+        } else if track_provider == "elevenlabs" {
+            track
+                .elevenlabs_voice_id
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "EXAVITQu4vr4xnSDxMaL".to_string())
         } else {
             track
                 .voice_id
@@ -426,6 +490,10 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
     } else if provider_id == "fish" {
         if settings.fish_api_key.trim().is_empty() {
             return Err("請先於偏好設定填入 Fish Audio API Key".to_string());
+        }
+    } else if provider_id == "elevenlabs" {
+        if settings.elevenlabs_api_key.trim().is_empty() {
+            return Err("請先於偏好設定填入 ElevenLabs API Key".to_string());
         }
     } else if !provider_id.starts_with("custom:") && settings.api_key.trim().is_empty() {
         return Err("請先於設定頁填入 GEMINI_API_KEY".to_string());
@@ -460,6 +528,19 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             &out_str,
         )
         .await?;
+    } else if provider_id == "elevenlabs" {
+        elevenlabs::synthesize_elevenlabs_wav(
+            &settings.elevenlabs_api_key,
+            &settings.elevenlabs_model,
+            &voice_id,
+            &tts_text,
+            settings.elevenlabs_stability,
+            settings.elevenlabs_similarity,
+            settings.elevenlabs_style,
+            settings.elevenlabs_speed,
+            &out_str,
+        )
+        .await?;
     } else {
         gemini::synthesize_line_wav(
             &settings.api_key,
@@ -484,6 +565,8 @@ pub(crate) async fn run_generate_line(shared: &SharedState, line_id: &str) -> Re
             format!("Take {take_num} · Seed 3.0")
         } else if provider_id == "fish" {
             format!("Take {take_num} · Fish S3")
+        } else if provider_id == "elevenlabs" {
+            format!("Take {take_num} · ElevenLabs")
         } else {
             format!("Take {take_num} · Gemini")
         },
@@ -1363,6 +1446,10 @@ fn main() {
             test_fish_connection,
             list_fish_voices,
             sync_fish_voices,
+            test_elevenlabs_connection,
+            list_elevenlabs_voices,
+            fetch_elevenlabs_my_voices,
+            search_elevenlabs_shared_voices,
             check_for_updates,
             open_external_url,
             get_mcp_binary_path,

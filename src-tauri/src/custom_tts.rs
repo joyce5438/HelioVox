@@ -1,6 +1,7 @@
 //! Explicit OpenAI-compatible speech adapter. The user supplies the API root;
 //! no server probing, process launch, package installation, or endpoint guessing.
 use crate::models::{AppSettings, CustomEngine, CustomVoice};
+use base64::Engine as _;
 use reqwest::{RequestBuilder, Url};
 use serde_json::{json, Value};
 
@@ -16,7 +17,7 @@ pub fn resolve<'a>(settings: &'a AppSettings, provider: &str) -> Result<&'a Cust
 /// Validate before dispatch so a typo or a removed engine never falls through to Gemini.
 pub fn validate_provider(settings: &AppSettings, provider: &str) -> Result<(), String> {
     match provider {
-        "gemini" | "seed" | "fish" => Ok(()),
+        "gemini" | "seed" | "fish" | "elevenlabs" => Ok(()),
         custom if custom.starts_with("custom:") => resolve(settings, custom).map(|_| ()),
         _ => Err(format!(
             "Unknown TTS provider '{provider}'. Choose an engine in Preferences."
@@ -50,6 +51,155 @@ pub fn endpoint(engine: &CustomEngine, path: &str) -> Result<Url, String> {
     Ok(url)
 }
 
+pub fn qwen_endpoint(engine: &CustomEngine) -> Result<Url, String> {
+    let mut url = Url::parse(engine.base_url.trim())
+        .map_err(|_| "請輸入有效的 Qwen DashScope API 網址".to_string())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(
+            "Qwen DashScope API 網址必須是有效的 HTTP(S) 網址（不可含帳密、查詢參數或 #）".into(),
+        );
+    }
+    let mut base_path = url.path().trim_end_matches('/');
+    for suffix in [
+        "/services/aigc/multimodal-generation/generation",
+        "/audio/speech",
+    ] {
+        if let Some(stripped) = base_path.strip_suffix(suffix) {
+            base_path = stripped.trim_end_matches('/');
+            break;
+        }
+    }
+    if base_path.is_empty() {
+        base_path = "/api/v1";
+    }
+    url.set_path(&format!(
+        "{base_path}/services/aigc/multimodal-generation/generation"
+    ));
+    Ok(url)
+}
+
+async fn qwen_request_audio_json(
+    engine: &CustomEngine,
+    voice: &str,
+    text: &str,
+) -> Result<Value, String> {
+    if engine.api_key.trim().is_empty() {
+        return Err("請填入阿里雲 DashScope API Key（國際站或中國站）".into());
+    }
+    if engine.model.trim().is_empty() {
+        return Err("請填入 Qwen TTS 模型名稱（例如 qwen3-tts-flash）".into());
+    }
+    if voice.trim().is_empty() {
+        return Err("請為此軌道選擇 Qwen TTS 聲線（例如 Cherry）".into());
+    }
+    let input = plain_text(text);
+    if input.is_empty() {
+        return Err("移除語氣標籤後文字為空，無法合成語音".into());
+    }
+    let url = qwen_endpoint(engine)?;
+    let resp = authorize(crate::http::long_client().post(url), engine)
+        .json(&json!({
+            "model": engine.model.trim(),
+            "input": {
+                "text": input,
+                "voice": voice.trim(),
+                "language_type": "Auto"
+            }
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("無法連線至 Qwen DashScope API：{e}"))?;
+
+    let status = resp.status();
+    let body_text = resp.text().await.unwrap_or_default();
+    let parsed: Value = serde_json::from_str(&body_text).unwrap_or(Value::Null);
+    if !status.is_success() {
+        let code = parsed.get("code").and_then(Value::as_str).unwrap_or("");
+        let msg = parsed.get("message").and_then(Value::as_str).unwrap_or("");
+        if status.as_u16() == 401 || code.eq_ignore_ascii_case("InvalidApiKey") {
+            return Err(format!(
+                "Qwen DashScope 驗證失敗（HTTP {status}）。請確認 API Key 與區域節點（國際站新加坡 dashscope-intl.aliyuncs.com 或中國站北京 dashscope.aliyuncs.com）是否一致。"
+            ));
+        }
+        if !code.is_empty() || !msg.is_empty() {
+            return Err(format!("Qwen DashScope 錯誤（HTTP {status} · {code}）：{msg}"));
+        }
+        return Err(format!("Qwen DashScope 回傳錯誤 HTTP {status}，請檢查 API Key、區域節點與模型名稱。"));
+    }
+    Ok(parsed)
+}
+
+async fn synthesize_qwen_wav(
+    engine: &CustomEngine,
+    voice: &str,
+    text: &str,
+    output: &str,
+) -> Result<(), String> {
+    let parsed = qwen_request_audio_json(engine, voice, text).await?;
+    let audio_obj = parsed
+        .pointer("/output/audio")
+        .ok_or_else(|| "Qwen DashScope 回應中缺少 output.audio 欄位".to_string())?;
+
+    let raw_bytes: Vec<u8> = if let Some(url) = audio_obj
+        .get("url")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+    {
+        let dl = crate::http::long_client()
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("下載 Qwen 生成音訊失敗：{e}"))?;
+        if !dl.status().is_success() {
+            return Err(format!("下載 Qwen 生成音訊失敗（HTTP {}）", dl.status()));
+        }
+        dl.bytes()
+            .await
+            .map_err(|e| format!("讀取 Qwen 音訊位元組失敗：{e}"))?
+            .to_vec()
+    } else if let Some(b64) = audio_obj
+        .get("data")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .map_err(|e| format!("解碼 Qwen Base64 音訊失敗：{e}"))?
+    } else {
+        return Err("Qwen DashScope 回應未包含有效的音訊 URL 或音訊資料".into());
+    };
+
+    if raw_bytes.is_empty() {
+        return Err("Qwen DashScope 回傳空白音訊".into());
+    }
+
+    let out_owned = output.to_string();
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let output_path = std::path::Path::new(&out_owned);
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let source = output_path.with_file_name(format!("qwen-source-{}.wav", uuid::Uuid::new_v4()));
+        std::fs::write(&source, &raw_bytes).map_err(|e| e.to_string())?;
+        let result = crate::audio::convert_to_24k_mono_wav(&source.to_string_lossy(), &out_owned);
+        let _ = std::fs::remove_file(source);
+        if result.is_err() {
+            let _ = std::fs::remove_file(&out_owned);
+        }
+        result
+    })
+    .await
+    .map_err(|e| format!("Qwen 音訊轉檔任務異常：{e}"))?
+}
+
 fn authorize(request: RequestBuilder, engine: &CustomEngine) -> RequestBuilder {
     if engine.api_key.trim().is_empty() {
         request
@@ -67,8 +217,29 @@ async fn successful(response: reqwest::Response) -> Result<reqwest::Response, St
     Ok(response)
 }
 
-/// GET /models is an explicit, read-only connection check, not a synthesis test.
+/// GET /models for OpenAI-compatible servers, or a live synthesis ping for Qwen DashScope.
 pub async fn test_connection(engine: &CustomEngine) -> Result<String, String> {
+    if engine.template == "qwen" {
+        let voice = engine
+            .voices
+            .first()
+            .map(|v| v.id.as_str())
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or("Cherry");
+        let parsed = qwen_request_audio_json(engine, voice, "Hi").await?;
+        let has_url = parsed
+            .pointer("/output/audio/url")
+            .and_then(Value::as_str)
+            .is_some_and(|u| u.starts_with("http://") || u.starts_with("https://"));
+        let has_data = parsed
+            .pointer("/output/audio/data")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        if !has_url && !has_data {
+            return Err("Qwen DashScope 回應成功但未包含音訊資料，請確認模型名稱為 qwen3-tts-flash".into());
+        }
+        return Ok("已連線至 Qwen TTS Flash（DashScope）並通過語音合成驗證！".into());
+    }
     let response = authorize(crate::http::client().get(endpoint(engine, "models")?), engine)
         .send().await.map_err(|_| "Cannot connect to custom engine /models; check the API root and whether the server is running".to_string())?;
     let value: Value = successful(response)
@@ -272,6 +443,9 @@ pub async fn synthesize_wav(
     text: &str,
     output: &str,
 ) -> Result<(), String> {
+    if engine.template == "qwen" {
+        return synthesize_qwen_wav(engine, voice, text, output).await;
+    }
     let response = speech_request(engine, voice, text)?
         .send()
         .await
@@ -555,5 +729,125 @@ mod tests {
         );
         server.abort();
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn qwen_endpoint_normalizes_base_and_full_urls() {
+        let mut e = engine();
+        e.template = "qwen".into();
+        e.base_url = "https://dashscope-intl.aliyuncs.com/api/v1".into();
+        assert_eq!(
+            qwen_endpoint(&e).unwrap().as_str(),
+            "https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+        );
+        e.base_url = "https://dashscope.aliyuncs.com".into();
+        assert_eq!(
+            qwen_endpoint(&e).unwrap().as_str(),
+            "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+        );
+        e.base_url =
+            "https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+                .into();
+        assert_eq!(
+            qwen_endpoint(&e).unwrap().as_str(),
+            "https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+        );
+    }
+
+    #[tokio::test]
+    async fn qwen_dashscope_mock_server_verifies_contract_and_wav_download() {
+        use axum::{routing::{get, post}, Json, Router};
+        use std::sync::{Arc, Mutex};
+
+        let mut wav = Vec::new();
+        {
+            let mut writer = hound::WavWriter::new(
+                std::io::Cursor::new(&mut wav),
+                hound::WavSpec {
+                    channels: 2,
+                    sample_rate: 44_100,
+                    bits_per_sample: 16,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )
+            .unwrap();
+            for _ in 0..4410 {
+                writer.write_sample(1000i16).unwrap();
+                writer.write_sample(-1000i16).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+        let wav_for_get = wav.clone();
+        let captured = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured_post = Arc::clone(&captured);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let oss_url = format!("http://{addr}/oss/result.wav");
+
+        let app = Router::new()
+            .route(
+                "/api/v1/services/aigc/multimodal-generation/generation",
+                post(move |Json(body): Json<Value>| {
+                    let captured_post = Arc::clone(&captured_post);
+                    let oss_url = oss_url.clone();
+                    async move {
+                        captured_post.lock().unwrap().push(body);
+                        Json(json!({
+                            "output": {
+                                "finish_reason": "stop",
+                                "audio": {
+                                    "url": oss_url,
+                                    "data": ""
+                                }
+                            },
+                            "request_id": "req-test-1"
+                        }))
+                    }
+                }),
+            )
+            .route(
+                "/oss/result.wav",
+                get(move || {
+                    let wav_for_get = wav_for_get.clone();
+                    async move { wav_for_get }
+                }),
+            );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let mut e = engine();
+        e.id = "qwen-1".into();
+        e.name = "Qwen TTS Flash".into();
+        e.template = "qwen".into();
+        e.location = "cloud".into();
+        e.base_url = format!("http://{addr}/api/v1");
+        e.api_key = "sk-test-dashscope".into();
+        e.model = "qwen3-tts-flash".into();
+        e.voices = vec![CustomVoice {
+            id: "Cherry".into(),
+            name: "Cherry".into(),
+        }];
+
+        let msg = test_connection(&e).await.unwrap();
+        assert!(msg.contains("Qwen TTS Flash"));
+
+        let out = std::env::temp_dir().join(format!("hvox_qwen_{}.wav", uuid::Uuid::new_v4()));
+        synthesize_wav(&e, "Cherry", "<laugh>你好世界", &out.to_string_lossy())
+            .await
+            .unwrap();
+        let spec = hound::WavReader::open(&out).unwrap().spec();
+        assert_eq!(spec.sample_rate, 24_000);
+        assert_eq!(spec.channels, 1);
+        assert_eq!(spec.bits_per_sample, 16);
+
+        let sent = captured.lock().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[1]["model"], "qwen3-tts-flash");
+        assert_eq!(sent[1]["input"]["voice"], "Cherry");
+        assert_eq!(sent[1]["input"]["text"], "你好世界");
+        assert_eq!(sent[1]["input"]["language_type"], "Auto");
+
+        server.abort();
+        let _ = std::fs::remove_file(out);
     }
 }

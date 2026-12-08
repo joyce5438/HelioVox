@@ -47,6 +47,7 @@ import {
   DEFAULT_FAV_GEMINI_VOICES,
   DEFAULT_FAV_SEED_VOICES,
   DEFAULT_FAV_FISH_VOICES,
+  DEFAULT_FAV_ELEVENLABS_VOICES,
   GEMINI_24_LANGS_TOOLTIP,
   getVoiceMeta,
 } from "./i18n/voicesMeta";
@@ -71,7 +72,61 @@ import type {
   VoiceProfile,
   FishCatalogVoice,
   FishCatalogPage,
+  ElevenLabsVoiceItem,
 } from "./types";
+
+// Official ElevenLabs v3 Audio Tags (natural-language performance cues inside square brackets)
+const ELEVENLABS_V3_TAG_GROUPS: {
+  group: string;
+  zhLabel: string;
+  tags: { tag: string; label: string }[];
+}[] = [
+  {
+    group: "Emotion",
+    zhLabel: "情緒語氣",
+    tags: [
+      { tag: "[happy]", label: "開心" },
+      { tag: "[excited]", label: "興奮" },
+      { tag: "[sad]", label: "難過" },
+      { tag: "[angry]", label: "生氣" },
+      { tag: "[nervous]", label: "緊張" },
+      { tag: "[frustrated]", label: "懊惱" },
+      { tag: "[tired]", label: "疲憊" },
+      { tag: "[sarcastically]", label: "諷刺" },
+      { tag: "[curious]", label: "好奇" },
+      { tag: "[warmly]", label: "溫暖" },
+    ],
+  },
+  {
+    group: "Volume & Pacing",
+    zhLabel: "音量節奏",
+    tags: [
+      { tag: "[whispers]", label: "耳語低聲" },
+      { tag: "[quietly]", label: "輕聲細語" },
+      { tag: "[shouts]", label: "大喊" },
+      { tag: "[loudly]", label: "大聲強調" },
+      { tag: "[pauses]", label: "停頓" },
+      { tag: "[rushed]", label: "急促加快" },
+      { tag: "[slowly]", label: "放慢語速" },
+      { tag: "[dramatically]", label: "戲劇張力" },
+    ],
+  },
+  {
+    group: "Reactions",
+    zhLabel: "笑聲反應",
+    tags: [
+      { tag: "[laughs]", label: "大笑" },
+      { tag: "[chuckles]", label: "輕笑" },
+      { tag: "[giggles]", label: "咯咯笑" },
+      { tag: "[sighs]", label: "嘆氣" },
+      { tag: "[gasps]", label: "驚訝倒抽氣" },
+      { tag: "[clears throat]", label: "清喉嚨" },
+      { tag: "[sobs]", label: "啜泣" },
+      { tag: "[stammers]", label: "結巴" },
+      { tag: "[exhales]", label: "長吐氣" },
+    ],
+  },
+];
 
 declare const __APP_VERSION__: string;
 
@@ -552,7 +607,7 @@ function HelioVoxInner({
   const [translating, setTranslating] = useState<boolean>(false);
 
   // Settings & Updater state
-  const [settingsTab, setSettingsTab] = useState<"general" | "ai" | "mcp" | "updates">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "ai" | "audio_api" | "mcp" | "updates">("general");
   const [mcpSnippetTab, setMcpSnippetTab] = useState<"json" | "prompt">("json");
   const [showMcpToken, setShowMcpToken] = useState<boolean>(false);
   const [mcpBinaryPath, setMcpBinaryPath] = useState<string>("heliovox-mcp");
@@ -599,6 +654,18 @@ function HelioVoxInner({
   const [applyPopoverVoiceId, setApplyPopoverVoiceId] = useState<string | null>(null);
   const [seedVoices, setSeedVoices] = useState<VoiceProfile[]>([]);
   const [fishVoices, setFishVoices] = useState<VoiceProfile[]>([]);
+  const [elevenlabsVoices, setElevenlabsVoices] = useState<VoiceProfile[]>([]);
+  const [elMyVoices, setElMyVoices] = useState<ElevenLabsVoiceItem[]>([]);
+  const [elSharedVoices, setElSharedVoices] = useState<ElevenLabsVoiceItem[]>([]);
+  const [elCategory, setElCategory] = useState<
+    "all" | "preset_female" | "preset_male" | "fav" | "my_voices" | "shared"
+  >("all");
+  const [elSearchQuery, setElSearchQuery] = useState<string>("");
+  const [elLoading, setElLoading] = useState<boolean>(false);
+  const [showElKey, setShowElKey] = useState<boolean>(false);
+  const [newElVoiceId, setNewElVoiceId] = useState<string>("");
+  const [newElVoiceName, setNewElVoiceName] = useState<string>("");
+  const [elTagGroupIdx, setElTagGroupIdx] = useState<number>(0);
   const [seedTagGroupIdx, setSeedTagGroupIdx] = useState<number>(0);
   const [showSeedKey, setShowSeedKey] = useState<boolean>(false);
   const [showFishKey, setShowFishKey] = useState<boolean>(false);
@@ -618,11 +685,13 @@ function HelioVoxInner({
   const [fishTagFilter, setFishTagFilter] = useState<string>("all");
   const [fishClonedRemote, setFishClonedRemote] = useState<FishCatalogVoice[]>([]);
 
-  const activeTtsProvider: "gemini" | "seed" | "fish" =
+  const activeTtsProvider: "gemini" | "seed" | "fish" | "elevenlabs" =
     settings.tts_provider === "seed"
       ? "seed"
       : settings.tts_provider === "fish"
       ? "fish"
+      : settings.tts_provider === "elevenlabs"
+      ? "elevenlabs"
       : "gemini";
   const favGeminiIds = useMemo(
     () => (Array.isArray(settings.favorite_gemini_voices) ? settings.favorite_gemini_voices : DEFAULT_FAV_GEMINI_VOICES),
@@ -636,10 +705,24 @@ function HelioVoxInner({
     () => (Array.isArray(settings.favorite_fish_voices) ? settings.favorite_fish_voices : DEFAULT_FAV_FISH_VOICES),
     [settings.favorite_fish_voices]
   );
+  const favElevenlabsIds = useMemo(
+    () =>
+      Array.isArray(settings.favorite_elevenlabs_voices)
+        ? settings.favorite_elevenlabs_voices
+        : DEFAULT_FAV_ELEVENLABS_VOICES,
+    [settings.favorite_elevenlabs_voices]
+  );
 
   const toggleFavVoice = useCallback(
-    async (provider: "gemini" | "seed" | "fish", voiceId: string) => {
-      const cur = provider === "seed" ? favSeedIds : provider === "fish" ? favFishIds : favGeminiIds;
+    async (provider: "gemini" | "seed" | "fish" | "elevenlabs", voiceId: string) => {
+      const cur =
+        provider === "seed"
+          ? favSeedIds
+          : provider === "fish"
+          ? favFishIds
+          : provider === "elevenlabs"
+          ? favElevenlabsIds
+          : favGeminiIds;
       const exists = cur.includes(voiceId);
       if (!exists && cur.length >= 8) {
         setToast(t("voices.favLimitReached"));
@@ -652,11 +735,13 @@ function HelioVoxInner({
           ? { ...settings, favorite_seed_voices: nextList }
           : provider === "fish"
           ? { ...settings, favorite_fish_voices: nextList }
+          : provider === "elevenlabs"
+          ? { ...settings, favorite_elevenlabs_voices: nextList }
           : { ...settings, favorite_gemini_voices: nextList };
       setSettings(nextSettings);
       await invoke("update_settings", { settings: nextSettings }).catch(() => {});
     },
-    [favGeminiIds, favSeedIds, favFishIds, settings, setSettings, t]
+    [favGeminiIds, favSeedIds, favFishIds, favElevenlabsIds, settings, setSettings, t]
   );
 
   const loadSeedVoices = useCallback(async () => {
@@ -676,6 +761,49 @@ function HelioVoxInner({
       // ignore
     }
   }, []);
+
+  const loadElevenlabsVoices = useCallback(async () => {
+    try {
+      const list = await invoke<VoiceProfile[]>("list_elevenlabs_voices");
+      setElevenlabsVoices(list);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const fetchElMyVoices = useCallback(async () => {
+    if (!(settings.elevenlabs_api_key || "").trim()) return;
+    setElLoading(true);
+    try {
+      const list = await invoke<ElevenLabsVoiceItem[]>("fetch_elevenlabs_my_voices");
+      setElMyVoices(list);
+    } catch (e) {
+      setToast(String(e));
+      window.setTimeout(() => setToast(null), 3000);
+    } finally {
+      setElLoading(false);
+    }
+  }, [settings.elevenlabs_api_key]);
+
+  const fetchElSharedVoices = useCallback(
+    async (queryOverride?: string) => {
+      if (!(settings.elevenlabs_api_key || "").trim()) return;
+      setElLoading(true);
+      try {
+        const list = await invoke<ElevenLabsVoiceItem[]>("search_elevenlabs_shared_voices", {
+          query: queryOverride ?? elSearchQuery,
+          pageSize: 24,
+        });
+        setElSharedVoices(list);
+      } catch (e) {
+        setToast(String(e));
+        window.setTimeout(() => setToast(null), 3000);
+      } finally {
+        setElLoading(false);
+      }
+    },
+    [settings.elevenlabs_api_key, elSearchQuery]
+  );
 
   const fetchFishCatalog = useCallback(
     async (opts: {
@@ -762,8 +890,12 @@ function HelioVoxInner({
     void loadFishVoices();
   }, [loadFishVoices, settings.fish_custom_voices]);
 
+  useEffect(() => {
+    void loadElevenlabsVoices();
+  }, [loadElevenlabsVoices, settings.elevenlabs_custom_voices]);
+
   const switchTtsProvider = useCallback(
-    async (nextProvider: "gemini" | "seed" | "fish") => {
+    async (nextProvider: "gemini" | "seed" | "fish" | "elevenlabs") => {
       if (nextProvider === activeTtsProvider) return;
       const next: AppSettings = { ...settings, tts_provider: nextProvider };
       setSettings(next);
@@ -778,6 +910,8 @@ function HelioVoxInner({
           ? t("engine.switchedSeed")
           : nextProvider === "fish"
           ? t("engine.switchedFish")
+          : nextProvider === "elevenlabs"
+          ? "已切換預設引擎為 ElevenLabs"
           : t("engine.switchedGemini")
       );
       window.setTimeout(() => setToast(null), 2800);
@@ -2077,6 +2211,8 @@ function HelioVoxInner({
         ? "正在用 Seed TTS 3.0 試唸..."
         : prov === "fish"
         ? "正在用 Fish Audio S3 Pro 試唸..."
+        : prov === "elevenlabs"
+        ? "正在用 ElevenLabs 試唸..."
         : "正在用 Gemini 3.8 Flash TTS 試唸..."
     );
     try {
@@ -2327,7 +2463,7 @@ function HelioVoxInner({
     const speakerTracks = project ? project.tracks.filter((tr) => tr.kind === "speaker") : [];
 
     const applyVoiceToSpecificTrack = (
-      provider: "gemini" | "seed" | "fish",
+      provider: "gemini" | "seed" | "fish" | "elevenlabs",
       voiceId: string,
       label: string,
       trackId: string | "__NEW__"
@@ -2342,6 +2478,7 @@ function HelioVoxInner({
           voice_id: provider === "gemini" ? voiceId : "Kore",
           seed_voice_id: provider === "seed" ? voiceId : "zh_female_vv_uranus_bigtts",
           fish_voice_id: provider === "fish" ? voiceId : "default",
+          elevenlabs_voice_id: provider === "elevenlabs" ? voiceId : "EXAVITQu4vr4xnSDxMaL",
           tts_provider: provider,
           color: colors[project.tracks.length % colors.length],
           volume: 1.0,
@@ -2358,6 +2495,8 @@ function HelioVoxInner({
               ? { ...tr, tts_provider: "seed" as const, seed_voice_id: voiceId }
               : provider === "fish"
               ? { ...tr, tts_provider: "fish" as const, fish_voice_id: voiceId }
+              : provider === "elevenlabs"
+              ? { ...tr, tts_provider: "elevenlabs" as const, elevenlabs_voice_id: voiceId }
               : { ...tr, tts_provider: "gemini" as const, voice_id: voiceId }
             : tr
         );
@@ -2401,7 +2540,7 @@ function HelioVoxInner({
     const formatCount = (n: number) =>
       n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
 
-    const renderApplyControl = (provider: "gemini" | "seed" | "fish", voiceId: string, label: string) => {
+    const renderApplyControl = (provider: "gemini" | "seed" | "fish" | "elevenlabs", voiceId: string, label: string) => {
       if (!project) return null;
       const key = `${provider}:${voiceId}`;
       const isOpen = applyPopoverVoiceId === key;
@@ -2423,6 +2562,8 @@ function HelioVoxInner({
                     ? tr.seed_voice_id === voiceId
                     : provider === "fish"
                     ? tr.fish_voice_id === voiceId
+                    : provider === "elevenlabs"
+                    ? tr.elevenlabs_voice_id === voiceId
                     : tr.voice_id === voiceId);
                 return (
                   <button
@@ -2516,6 +2657,22 @@ function HelioVoxInner({
                 <span>Fish Audio S3</span>
                 <span className="meta-pill fish-pill">
                   {fishCatalogTotal > 0 ? formatCount(fishCatalogTotal) : fishVoices.length}
+                </span>
+              </button>
+              <button
+                className={`provider-item ${voiceProvider === "elevenlabs" ? "active" : ""}`}
+                onClick={() => {
+                  setVoiceProvider("elevenlabs");
+                  setVoiceGenderFilter("all");
+                  setApplyPopoverVoiceId(null);
+                  if ((settings.elevenlabs_api_key || "").trim() && elMyVoices.length === 0) {
+                    void fetchElMyVoices();
+                  }
+                }}
+              >
+                <span>ElevenLabs</span>
+                <span className="meta-pill el-pill">
+                  {elMyVoices.length > 0 ? elMyVoices.length : elevenlabsVoices.length}
                 </span>
               </button>
               {(settings.custom_engines || []).map(engine => <button key={engine.id} className={`provider-item ${voiceProvider === `custom:${engine.id}` ? "active" : ""}`} onClick={() => setVoiceProvider(`custom:${engine.id}`)}><span>{engine.name}</span><span className="meta-pill">{t(`engines.${engine.location}`)}</span></button>)}
@@ -3185,6 +3342,272 @@ function HelioVoxInner({
                 </div>
               )}
 
+              {voiceProvider === "elevenlabs" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+                  <input
+                    className="text-input"
+                    value={auditionText}
+                    onChange={(e) => {
+                      setAuditionText(e.target.value);
+                      setAuditionEdited(e.target.value.trim().length > 0);
+                    }}
+                    placeholder={presets.auditionSample}
+                  />
+                  <div className="voice-filter-row">
+                    <div className="voice-filter-chips">
+                      {(
+                        [
+                          ["all", "全部"],
+                          ["preset_female", "♀ 預設女聲"],
+                          ["preset_male", "♂ 預設男聲"],
+                          ["fav", `★ ${t("voices.filterFav")} (${favElevenlabsIds.length}/8)`],
+                          ["my_voices", "我的聲線 / 克隆"],
+                          ["shared", "社群聲線庫"],
+                        ] as const
+                      ).map(([cat, label]) => (
+                        <button
+                          key={cat}
+                          className={`tag-chip ${elCategory === cat ? "btn-active" : ""}`}
+                          onClick={() => {
+                            setElCategory(cat);
+                            if (cat === "my_voices" && (settings.elevenlabs_api_key || "").trim()) {
+                              void fetchElMyVoices();
+                            } else if (
+                              cat === "shared" &&
+                              (settings.elevenlabs_api_key || "").trim() &&
+                              elSharedVoices.length === 0
+                            ) {
+                              void fetchElSharedVoices();
+                            }
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Manual Voice ID adder */}
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      className="text-input"
+                      style={{ flex: "0 0 155px", fontSize: 12 }}
+                      value={newElVoiceName}
+                      onChange={(e) => setNewElVoiceName(e.target.value)}
+                      placeholder="顯示名稱（例如 我的旁白）"
+                    />
+                    <input
+                      className="text-input"
+                      style={{ flex: 1, fontSize: 12 }}
+                      value={newElVoiceId}
+                      onChange={(e) => setNewElVoiceId(e.target.value)}
+                      placeholder="ElevenLabs Voice ID（例如 EXAVITQu4vr4xnSDxMaL）"
+                    />
+                    <button
+                      className="btn btn-sm btn-primary"
+                      disabled={!newElVoiceId.trim()}
+                      onClick={async () => {
+                        const vid = newElVoiceId.trim();
+                        if (!vid) return;
+                        const label = newElVoiceName.trim() || vid.slice(0, 12);
+                        const existing = settings.elevenlabs_custom_voices || [];
+                        if (existing.some((x) => x.google_voice_id === vid)) {
+                          showToast("此 Voice ID 已存在");
+                          return;
+                        }
+                        const customProfile: VoiceProfile = {
+                          id: `el_custom_${vid}`,
+                          display_name: label,
+                          kind: "replicated",
+                          google_voice_id: vid,
+                          language_code: "multilingual",
+                        };
+                        const nextSettings: AppSettings = {
+                          ...settings,
+                          elevenlabs_custom_voices: [customProfile, ...existing],
+                        };
+                        setSettings(nextSettings);
+                        await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+                        setNewElVoiceId("");
+                        setNewElVoiceName("");
+                        showToast(`已新增 ElevenLabs 聲線：${label}`);
+                      }}
+                    >
+                      ＋ 新增 ID
+                    </button>
+                  </div>
+
+                  {elCategory === "shared" && (
+                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <input
+                        className="text-input"
+                        style={{ flex: 1, fontSize: 12 }}
+                        value={elSearchQuery}
+                        onChange={(e) => setElSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void fetchElSharedVoices(elSearchQuery);
+                        }}
+                        placeholder="搜尋 ElevenLabs 社群聲線庫（例如 narration, warm, mandarin, podcast...）"
+                      />
+                      <button
+                        className="btn btn-sm btn-primary"
+                        disabled={elLoading || !(settings.elevenlabs_api_key || "").trim()}
+                        onClick={() => void fetchElSharedVoices(elSearchQuery)}
+                      >
+                        {elLoading ? "搜尋中..." : "搜尋"}
+                      </button>
+                    </div>
+                  )}
+
+                  {(elCategory === "my_voices" || elCategory === "shared") &&
+                  !(settings.elevenlabs_api_key || "").trim() ? (
+                    <div className="inspector-card" style={{ padding: 24, alignItems: "center", textAlign: "center" }}>
+                      <div style={{ fontWeight: 700, marginBottom: 4 }}>請先填入 ElevenLabs API Key</div>
+                      <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 10 }}>
+                        填入後即可自動同步你帳號內的克隆聲線並搜尋 ElevenLabs 社群聲線庫。
+                      </div>
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          setSettingsTab("ai");
+                          setActiveModal("settings");
+                        }}
+                      >
+                        前往設定 API Key
+                      </button>
+                    </div>
+                  ) : elCategory === "my_voices" || elCategory === "shared" ? (
+                    <div className="voice-card-list">
+                      {elLoading && (
+                        <div style={{ padding: 18, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
+                          正在載入 ElevenLabs 聲線...
+                        </div>
+                      )}
+                      {!elLoading &&
+                        (elCategory === "my_voices" ? elMyVoices : elSharedVoices).map((ev) => {
+                          const isFav = favElevenlabsIds.includes(ev.voice_id);
+                          const gClass = ev.gender === "female" ? "female" : ev.gender === "male" ? "male" : "custom";
+                          const gSym = ev.gender === "female" ? "♀" : ev.gender === "male" ? "♂" : "★";
+                          return (
+                            <div key={ev.voice_id} className="voice-item-card">
+                              <div className="voice-item-info">
+                                <span className={`voice-gender-badge ${gClass}`}>{gSym}</span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="voice-item-top">
+                                    <strong>{ev.name}</strong>
+                                    <span className="voice-lang-badge elevenlabs">
+                                      {ev.category || "EL"}
+                                    </span>
+                                  </div>
+                                  <div className="voice-item-desc">
+                                    {ev.description || `${ev.accent || ev.language} · ${ev.voice_id.slice(0, 10)}`}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="voice-item-actions">
+                                <button
+                                  className="btn btn-sm"
+                                  onClick={() => void handleAuditionVoice(ev.voice_id, "elevenlabs")}
+                                >
+                                  <Play size={11} /> {t("voices.audition")}
+                                </button>
+                                <button
+                                  className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                  title={t("voices.favTooltip")}
+                                  onClick={() => {
+                                    const existing = settings.elevenlabs_custom_voices || [];
+                                    if (
+                                      !existing.some((x) => x.google_voice_id === ev.voice_id) &&
+                                      !elevenlabsVoices.some((x) => x.google_voice_id === ev.voice_id)
+                                    ) {
+                                      const cp: VoiceProfile = {
+                                        id: `el_custom_${ev.voice_id}`,
+                                        display_name: ev.name,
+                                        kind: "replicated",
+                                        google_voice_id: ev.voice_id,
+                                        language_code: ev.language || "multilingual",
+                                      };
+                                      const ns = { ...settings, elevenlabs_custom_voices: [cp, ...existing] };
+                                      setSettings(ns);
+                                      void invoke("update_settings", { settings: ns }).catch(() => {});
+                                    }
+                                    void toggleFavVoice("elevenlabs", ev.voice_id);
+                                  }}
+                                >
+                                  <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                                </button>
+                                {renderApplyControl("elevenlabs", ev.voice_id, ev.name)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  ) : (
+                    <div className="voice-card-list">
+                      {elevenlabsVoices
+                        .filter((v) => {
+                          const meta = getVoiceMeta(v.google_voice_id, v.display_name, "elevenlabs", locale);
+                          if (elCategory === "preset_female") return meta.gender === "female";
+                          if (elCategory === "preset_male") return meta.gender === "male";
+                          if (elCategory === "fav") return favElevenlabsIds.includes(v.google_voice_id);
+                          return true;
+                        })
+                        .map((v) => {
+                          const meta = getVoiceMeta(v.google_voice_id, v.display_name, "elevenlabs", locale);
+                          const isFav = favElevenlabsIds.includes(v.google_voice_id);
+                          const isCustomSaved = v.kind === "replicated";
+                          return (
+                            <div key={v.id} className="voice-item-card">
+                              <div className="voice-item-info">
+                                <span className={`voice-gender-badge ${meta.gender}`}>{meta.genderSymbol}</span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div className="voice-item-top">
+                                    <strong>{meta.name}</strong>
+                                    <span className="voice-lang-badge elevenlabs">{meta.langTag}</span>
+                                  </div>
+                                  <div className="voice-item-desc">{meta.desc}</div>
+                                </div>
+                              </div>
+                              <div className="voice-item-actions">
+                                <button
+                                  className="btn btn-sm"
+                                  onClick={() => void handleAuditionVoice(v.google_voice_id, "elevenlabs")}
+                                >
+                                  <Play size={11} /> {t("voices.audition")}
+                                </button>
+                                <button
+                                  className={`btn btn-sm btn-icon ${isFav ? "btn-active" : ""}`}
+                                  title={t("voices.favTooltip")}
+                                  onClick={() => void toggleFavVoice("elevenlabs", v.google_voice_id)}
+                                >
+                                  <Star size={12} fill={isFav ? "currentColor" : "none"} />
+                                </button>
+                                {isCustomSaved && (
+                                  <button
+                                    className="btn btn-sm btn-icon"
+                                    title="移除自訂 Voice ID"
+                                    onClick={async () => {
+                                      const nextCustom = (settings.elevenlabs_custom_voices || []).filter(
+                                        (x) => x.google_voice_id !== v.google_voice_id
+                                      );
+                                      const ns = { ...settings, elevenlabs_custom_voices: nextCustom };
+                                      setSettings(ns);
+                                      await invoke("update_settings", { settings: ns }).catch(() => {});
+                                    }}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                                {renderApplyControl("elevenlabs", v.google_voice_id, meta.name)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {(voiceProvider === "add-engine" || voiceProvider.startsWith("custom:")) && (
                 <CustomEngineStudio
                   key={voiceProvider}
@@ -3609,7 +4032,13 @@ function HelioVoxInner({
               className={`provider-item ${settingsTab === "ai" ? "active" : ""}`}
               onClick={() => setSettingsTab("ai")}
             >
-              <span>{t("settings.tabAi")}</span>
+              <span>{locale === "zh-TW" ? "TTS 引擎與 API" : locale === "zh-CN" ? "TTS 引擎与 API" : "TTS Engines & APIs"}</span>
+            </button>
+            <button
+              className={`provider-item ${settingsTab === "audio_api" ? "active" : ""}`}
+              onClick={() => setSettingsTab("audio_api")}
+            >
+              <span>{locale === "zh-TW" ? "音樂音效引擎 API" : locale === "zh-CN" ? "音乐音效引擎 API" : "Music & SFX APIs"}</span>
             </button>
             <button
               className={`provider-item ${settingsTab === "mcp" ? "active" : ""}`}
@@ -3706,6 +4135,7 @@ function HelioVoxInner({
                     <option value="gemini">Google Gemini 3.8 Flash TTS</option>
                     <option value="seed">ByteDance Seed TTS 3.0 (BytePlus / 火山引擎)</option>
                     <option value="fish">Fish Audio S3 Pro (Free / Paid API)</option>
+                    <option value="elevenlabs">ElevenLabs (Eleven v3 / Multilingual v2 / Flash v2.5)</option>
                   </select>
                 </div>
                 <div className="slider-row">
@@ -3892,15 +4322,113 @@ function HelioVoxInner({
                   </div>
                 </div>
 
-                <div className="slider-row">
-                  <span>Freesound API Key（選填；Internet Archive 免費庫已免金鑰）</span>
-                  <input
-                    type="password"
-                    className="text-input"
-                    value={settings.freesound_api_key}
-                    onChange={(e) => setSettings({ ...settings, freesound_api_key: e.target.value })}
-                    placeholder="於 freesound.org/apiv2/apply 免費取得"
-                  />
+                <div
+                  className="inspector-card"
+                  style={{
+                    gap: 8,
+                    borderColor: "rgba(124, 58, 237, 0.35)",
+                    background: "rgba(124, 58, 237, 0.05)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <strong style={{ fontSize: 12.5, color: "#7c3aed", whiteSpace: "nowrap" }}>
+                      ElevenLabs（v3 / Multilingual v2 / Flash v2.5）
+                    </strong>
+                    <select
+                      className="select-input"
+                      style={{ width: 220, padding: "3px 7px", fontSize: 11.5 }}
+                      value={settings.elevenlabs_model || "eleven_v3"}
+                      onChange={(e) => setSettings({ ...settings, elevenlabs_model: e.target.value })}
+                    >
+                      <option value="eleven_v3">eleven_v3（旗艦・70+ 語・情緒標籤）</option>
+                      <option value="eleven_multilingual_v2">eleven_multilingual_v2（長文穩健・29 語）</option>
+                      <option value="eleven_flash_v2_5">eleven_flash_v2_5（超快低延遲・32 語）</option>
+                      <option value="eleven_turbo_v2_5">eleven_turbo_v2_5（均衡速度品質・32 語）</option>
+                    </select>
+                  </div>
+                  <div className="slider-row">
+                    <span>ElevenLabs API Key（xi-api-key · elevenlabs.io）</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        type={showElKey ? "text" : "password"}
+                        className="text-input"
+                        value={settings.elevenlabs_api_key || ""}
+                        onChange={(e) => setSettings({ ...settings, elevenlabs_api_key: e.target.value })}
+                        placeholder="貼上 ElevenLabs API Key (sk_...)"
+                      />
+                      <button className="btn btn-sm" onClick={() => setShowElKey((v) => !v)}>
+                        {showElKey ? t("common.hide") : t("common.show")}
+                      </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          setBusyMsg("正在測試 ElevenLabs 連線...");
+                          try {
+                            const msg = await invoke<string>("test_elevenlabs_connection", {
+                              apiKey: settings.elevenlabs_api_key || "",
+                            });
+                            showToast(msg);
+                          } catch (e) {
+                            showToast(String(e));
+                          } finally {
+                            setBusyMsg(null);
+                          }
+                        }}
+                      >
+                        測試連線
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {settingsTab === "audio_api" && (
+              <>
+                <div className="inspector-card" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5 }}>Freesound 音效庫 API（選填）</strong>
+                    <span className="meta-pill">
+                      {(settings.freesound_api_key || "").trim() ? "已設定" : "未設定"}
+                    </span>
+                  </div>
+                  <div className="slider-row">
+                    <span>Freesound API Key（於 freesound.org/apiv2/apply 免費申請）</span>
+                    <input
+                      type="password"
+                      className="text-input"
+                      value={settings.freesound_api_key}
+                      onChange={(e) => setSettings({ ...settings, freesound_api_key: e.target.value })}
+                      placeholder="貼上 Freesound API Key（不填也能用其他免金鑰音效庫）"
+                    />
+                  </div>
+                </div>
+
+                <div className="inspector-card" style={{ gap: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5 }}>Google Lyria AI 配樂生成</strong>
+                    <span className={`meta-pill ${(settings.api_key || "").trim() ? "accent" : ""}`}>
+                      {(settings.api_key || "").trim() ? "共用 GEMINI_API_KEY" : "尚未設定 Gemini 金鑰"}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+                    AI 配樂（Lyria 3.5 / Lyria 3 Clip）直接使用你在「TTS 引擎與 API」填寫的 <code>GEMINI_API_KEY</code>，無須額外申請金鑰。
+                  </div>
+                  {!(settings.api_key || "").trim() && (
+                    <div>
+                      <button className="btn btn-sm" onClick={() => setSettingsTab("ai")}>
+                        前往設定 GEMINI_API_KEY
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="inspector-card" style={{ gap: 6 }}>
+                  <strong style={{ fontSize: 12.5 }}>內建免金鑰免費音樂與音效庫</strong>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                    以下來源皆已內建且免申請 API Key，開啟音效庫即可直接搜尋與插入時間軸：
+                    <br />• 內建廣播音效（Built-in）· 日本効果音ラボ · Mixkit · Unminus · Openverse / Internet Archive
+                  </div>
                 </div>
               </>
             )}
@@ -4815,6 +5343,7 @@ function HelioVoxInner({
               { id: "gemini", name: "Gemini 3.8" },
               { id: "seed", name: "Seed 3.0" },
               { id: "fish", name: "Fish S3" },
+              { id: "elevenlabs", name: "ElevenLabs" },
               ...(settings.custom_engines || []).map((engine) => ({ id: `custom:${engine.id}`, name: engine.name, disabled: !inspTrack })),
               ...(isCustom && !customEngine ? [{ id: inspProv, name: t("engines.missing") }] : []),
             ];
@@ -4825,24 +5354,33 @@ function HelioVoxInner({
                 );
                 void commitProject({ ...project, tracks }, false);
                 showToast(`${inspTrack.name} → ${engineOptions.find((engine) => engine.id === nextProv)?.name || nextProv}`);
-              } else if (nextProv === "gemini" || nextProv === "seed" || nextProv === "fish") {
+              } else if (nextProv === "gemini" || nextProv === "seed" || nextProv === "fish" || nextProv === "elevenlabs") {
                 void switchTtsProvider(nextProv);
               }
             };
             const missingKey =
               (inspProv === "seed" && !(settings.seed_api_key || "").trim()) ||
-              (inspProv === "fish" && !(settings.fish_api_key || "").trim());
+              (inspProv === "fish" && !(settings.fish_api_key || "").trim()) ||
+              (inspProv === "elevenlabs" && !(settings.elevenlabs_api_key || "").trim());
+            const elModelBadge =
+              (settings.elevenlabs_model || "eleven_v3") === "eleven_v3"
+                ? "Eleven v3"
+                : settings.elevenlabs_model === "eleven_multilingual_v2"
+                ? "Multilingual v2"
+                : settings.elevenlabs_model === "eleven_flash_v2_5"
+                ? "Flash v2.5"
+                : "Turbo v2.5";
             return (
               <div className={`engine-switcher-bar ${
                 isCustom ? `is-custom ${customEngine?.location === "local" ? "is-custom-local" : ""}` :
-                inspProv === "seed" ? "is-seed" : inspProv === "fish" ? "is-fish" : "is-gemini"
+                inspProv === "seed" ? "is-seed" : inspProv === "fish" ? "is-fish" : inspProv === "elevenlabs" ? "is-elevenlabs" : "is-gemini"
               }`}>
                 <div className="engine-switcher-head">
                   <span className="engine-switcher-label">
                     {t("engine.currentTitle")}{inspTrack ? ` · ${inspTrack.name}` : ""}
                   </span>
                   <span className="engine-location-badge">
-                    {isCustom && !customEngine ? t("engines.missing") : customEngine ? (customEngine.location === "local" ? t("engines.local") : `${t("engines.custom")} API`) : inspProv === "seed" ? (locale === "zh-TW" || locale === "zh-CN" ? "BytePlus / 火山" : "BytePlus / Volcengine") : inspProv === "fish" ? "S3 Pro Free" : "Cloud API"}
+                    {isCustom && !customEngine ? t("engines.missing") : customEngine ? (customEngine.location === "local" ? t("engines.local") : `${t("engines.custom")} API`) : inspProv === "seed" ? (locale === "zh-TW" || locale === "zh-CN" ? "BytePlus / 火山" : "BytePlus / Volcengine") : inspProv === "fish" ? "S3 Pro Free" : inspProv === "elevenlabs" ? elModelBadge : "Cloud API"}
                   </span>
                 </div>
                 <EngineRail
@@ -4883,6 +5421,14 @@ function HelioVoxInner({
                   const lineProv = rawLineProv;
                   const isCustomLine = lineProv.startsWith("custom:");
                   const isBracketLine = lineProv === "seed" || lineProv === "fish";
+                  const isElevenLabsLine = lineProv === "elevenlabs";
+                  const elModel = settings.elevenlabs_model || "eleven_v3";
+                  const isElV3 = elModel.startsWith("eleven_v3");
+                  const persistElSetting = (patch: Partial<AppSettings>) => {
+                    const next = { ...settings, ...patch };
+                    setSettings(next);
+                    void invoke("update_settings", { settings: next }).catch(() => {});
+                  };
                   return (
                     <>
                 <div className="field-label">
@@ -4891,6 +5437,8 @@ function HelioVoxInner({
                       ? t("seed.ttsHeader")
                       : lineProv === "fish"
                       ? t("fish.ttsHeader")
+                      : isElevenLabsLine
+                      ? (isElV3 ? "發音稿（支援 Eleven v3 [方括號] 情緒演技標籤）" : "發音稿（v2/v2.5 純淨朗讀，標籤將自動過濾）")
                       : t("inspector.ttsHeader")}
                   </span>
                 </div>
@@ -4904,11 +5452,132 @@ function HelioVoxInner({
                       ? t("seed.ttsHeader")
                       : lineProv === "fish"
                       ? t("fish.ttsHeader")
+                      : isElevenLabsLine
+                      ? "輸入要朗讀的文字（Eleven v3 可穿插 [whispers]、[laughs]、[sighs] 等標籤）"
                       : t("inspector.ttsHeader")
                   }
                 />
                 {isCustomLine ? (
                   <p className="engine-plain-text-hint">{t("engines.plainTextHint")}</p>
+                ) : isElevenLabsLine ? (
+                  <>
+                    {isElV3 ? (
+                      <>
+                        <div className="segmented-control">
+                          {ELEVENLABS_V3_TAG_GROUPS.map((g, idx) => (
+                            <button
+                              key={g.group}
+                              className={`seg-btn ${elTagGroupIdx === idx ? "active el-seg-active" : ""}`}
+                              onClick={() => setElTagGroupIdx(idx)}
+                            >
+                              {locale === "zh-TW" || locale === "zh-CN" ? g.zhLabel : g.group}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="tag-bar" style={{ maxHeight: 136, overflowY: "auto", alignContent: "flex-start" }}>
+                          {ELEVENLABS_V3_TAG_GROUPS[elTagGroupIdx].tags.map((item) => (
+                            <button
+                              key={item.tag}
+                              className="tag-chip el-tag-chip"
+                              title={item.tag}
+                              onClick={() =>
+                                updateLineField(selectedLine.id, {
+                                  tts_text: `${selectedLine.tts_text} ${item.tag}`.trim(),
+                                })
+                              }
+                            >
+                              {locale === "zh-TW" || locale === "zh-CN" ? `${item.label} ${item.tag}` : item.tag}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="engine-plain-text-hint" style={{ margin: "2px 0 4px" }}>
+                        目前使用 <strong>{elModel}</strong>（不支援行內標籤，系統會自動過濾）。如需使用 [laughs] / [whispers] 等演技標籤，請在偏好設定切換為 <strong>eleven_v3</strong>。
+                      </p>
+                    )}
+
+                    {/* ElevenLabs Native Voice Delivery Controls */}
+                    <div className="field-label" style={{ marginTop: 6 }}>
+                      <span>ElevenLabs 語音控制項（Voice Settings）</span>
+                    </div>
+                    {isElV3 ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                          穩定度模式（Eleven v3 專用三段式）
+                        </div>
+                        <div className="segmented-control">
+                          {[
+                            { v: 0.0, l: "Creative 表現力" },
+                            { v: 0.5, l: "Natural 自然" },
+                            { v: 1.0, l: "Robust 穩健" },
+                          ].map((m) => {
+                            const cur = settings.elevenlabs_stability ?? 0.5;
+                            const active =
+                              (m.v === 0.0 && cur < 0.25) ||
+                              (m.v === 0.5 && cur >= 0.25 && cur <= 0.75) ||
+                              (m.v === 1.0 && cur > 0.75);
+                            return (
+                              <button
+                                key={m.v}
+                                className={`seg-btn ${active ? "active el-seg-active" : ""}`}
+                                onClick={() => persistElSetting({ elevenlabs_stability: m.v })}
+                              >
+                                {m.l}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        <div className="slider-row">
+                          <span>穩定度 Stability（{Math.round((settings.elevenlabs_stability ?? 0.5) * 100)}%）</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={settings.elevenlabs_stability ?? 0.5}
+                            onChange={(e) => persistElSetting({ elevenlabs_stability: parseFloat(e.target.value) })}
+                          />
+                        </div>
+                        <div className="slider-row">
+                          <span>相似度 Similarity（{Math.round((settings.elevenlabs_similarity ?? 0.75) * 100)}%）</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={settings.elevenlabs_similarity ?? 0.75}
+                            onChange={(e) => persistElSetting({ elevenlabs_similarity: parseFloat(e.target.value) })}
+                          />
+                        </div>
+                        <div className="slider-row">
+                          <span>風格誇張度 Style（{Math.round((settings.elevenlabs_style ?? 0.0) * 100)}%）</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            value={settings.elevenlabs_style ?? 0.0}
+                            onChange={(e) => persistElSetting({ elevenlabs_style: parseFloat(e.target.value) })}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div className="slider-row">
+                      <span>語速 Speed（{(settings.elevenlabs_speed ?? 1.0).toFixed(2)}x）</span>
+                      <input
+                        type="range"
+                        min={0.7}
+                        max={1.2}
+                        step={0.05}
+                        value={settings.elevenlabs_speed ?? 1.0}
+                        onChange={(e) => persistElSetting({ elevenlabs_speed: parseFloat(e.target.value) })}
+                      />
+                    </div>
+                  </>
                 ) : isBracketLine ? (
                   <>
                     <div className="segmented-control">
@@ -5597,15 +6266,37 @@ function HelioVoxInner({
                       </select>
                     );
                   }
-                  const trProv: "gemini" | "seed" | "fish" =
-                    rawProv === "seed" ? "seed" : rawProv === "fish" ? "fish" : "gemini";
-                  const pool = trProv === "seed" ? seedVoices : trProv === "fish" ? fishVoices : voices;
-                  const favs = trProv === "seed" ? favSeedIds : trProv === "fish" ? favFishIds : favGeminiIds;
+                  const trProv: "gemini" | "seed" | "fish" | "elevenlabs" =
+                    rawProv === "seed"
+                      ? "seed"
+                      : rawProv === "fish"
+                      ? "fish"
+                      : rawProv === "elevenlabs"
+                      ? "elevenlabs"
+                      : "gemini";
+                  const pool =
+                    trProv === "seed"
+                      ? seedVoices
+                      : trProv === "fish"
+                      ? fishVoices
+                      : trProv === "elevenlabs"
+                      ? elevenlabsVoices
+                      : voices;
+                  const favs =
+                    trProv === "seed"
+                      ? favSeedIds
+                      : trProv === "fish"
+                      ? favFishIds
+                      : trProv === "elevenlabs"
+                      ? favElevenlabsIds
+                      : favGeminiIds;
                   const curVal =
                     trProv === "seed"
                       ? track.seed_voice_id || favSeedIds[0] || "zh_female_vv_uranus_bigtts"
                       : trProv === "fish"
                       ? track.fish_voice_id || favFishIds[0] || "default"
+                      : trProv === "elevenlabs"
+                      ? track.elevenlabs_voice_id || favElevenlabsIds[0] || "EXAVITQu4vr4xnSDxMaL"
                       : track.voice_id || favGeminiIds[0] || "Kore";
                   const quickVoices = pool.filter(
                     (v) =>
@@ -5613,7 +6304,14 @@ function HelioVoxInner({
                       favs.includes(v.google_voice_id) ||
                       v.kind === "replicated"
                   );
-                  const prefix = trProv === "seed" ? "[Seed] " : trProv === "fish" ? "[Fish] " : "[Gemini] ";
+                  const prefix =
+                    trProv === "seed"
+                      ? "[Seed] "
+                      : trProv === "fish"
+                      ? "[Fish] "
+                      : trProv === "elevenlabs"
+                      ? "[EL] "
+                      : "[Gemini] ";
                   return (
                     <select
                       className="select-input"
@@ -5625,6 +6323,8 @@ function HelioVoxInner({
                             ? "rgba(16, 185, 129, 0.55)"
                             : trProv === "fish"
                             ? "rgba(2, 132, 199, 0.55)"
+                            : trProv === "elevenlabs"
+                            ? "rgba(124, 58, 237, 0.55)"
                             : undefined,
                       }}
                       value={curVal}
@@ -5644,6 +6344,8 @@ function HelioVoxInner({
                               ? { ...tr, tts_provider: "seed" as const, seed_voice_id: val }
                               : trProv === "fish"
                               ? { ...tr, tts_provider: "fish" as const, fish_voice_id: val }
+                              : trProv === "elevenlabs"
+                              ? { ...tr, tts_provider: "elevenlabs" as const, elevenlabs_voice_id: val }
                               : { ...tr, tts_provider: "gemini" as const, voice_id: val }
                             : tr
                         );

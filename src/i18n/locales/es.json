@@ -332,5 +332,6 @@
   "engines.plainTextHint": "Las marcas vocales reconocidas que este motor no admite se omiten únicamente durante la síntesis. El guion guardado se conserva.",
   "engines.voice": "Voz",
   "engines.previewPlaying": "Reproduciendo la muestra de voz",
-  "engines.previewFailed": "Error al reproducir la muestra de voz: {error}"
+  "engines.previewFailed": "Error al reproducir la muestra de voz: {error}",
+  "engines.template.qwen": "Qwen3-TTS Flash nativo de Alibaba Cloud DashScope con 7 voces multilingües y dialectales (nodos Internacional Singapur y China Pekín)."
 }

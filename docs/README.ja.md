@@ -5,10 +5,10 @@
 # HelioVox
 
 ### ネイティブ macOS マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
-**13 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 音楽 · 52 ツール MCP**
+**14 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 音楽 · 52 ツール MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -27,7 +27,7 @@
 
 スタジオ品質の AI ポッドキャスト・ナレーション・動画吹き替えを、散らかった API スクリプトや WAV フォルダに悩まされずに制作できます。
 
-**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
+**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
 
 ---
 
@@ -37,12 +37,13 @@
 - **1つの台本 → 24+ 言語に即変換**：編集画面やプロジェクトハブの **`🌐 多言語化`** から、既存の `GEMINI_API_KEY` を使って **Gemini 3.8 Flash** で台本全体を 24 以上の言語へ一括翻訳。
 - **同じクローンボイスのまま多言語吹き替え**：元プロジェクトを上書きせず新規複製し、話者ボイス（**クローンボイス含む**）・BGM／効果音トラック・`<chuckle>` などの感情タグをすべて維持。ワンクリックで全セリフの音声生成と `.srt` 字幕出力まで完結します。
 
-### 🎙️ 3エンジン TTS スタジオ：Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
-- **トラックごとの3エンジン共存**：同じプロジェクト内で **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro** を話者トラック別に同時混在可能（`[Gemini]` / `[Seed]` / `[Fish]` 表記＆インスペクター自動追従）。
+### 🎙️ 4大主力 TTS スタジオ：Gemini 3.8 ＋ Seed TTS 3.0 ＋ Fish Audio S3 ＋ ElevenLabs
+- **トラックごとの4エンジン共存**：同じプロジェクト内で **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs** を話者トラック別に同時混在可能（`[Gemini]` / `[Seed]` / `[Fish]` / `[EL]` 表記＆インスペクター自動追従）。
 - **Google Gemini 3.8 Flash TTS（30 ボイス · 24+ 言語）**：公式 30 種の多言語ボイス、クラウド・ボイスクローン、25 種の公式感情タグ（`<chuckle>`, `<laugh>`, `<short pause>`, `<sigh>` など）。
 - **ByteDance Seed TTS 3.0（公式 40 ボイス · BytePlus & Volcengine）**：公式 `v3/tts/unidirectional` API、40 種の公式ボイス＋カスタム `SpeakerID`、**82 種の公式 `[bracket]` 感情タグ**、および Gemini `<tag>` ↔ Seed `[tag]` 双方向自動変換に対応。
 - **Fish Audio S3 Pro（`s3-pro-free` 無料 API / `s3-pro` / `drama-3`）**：68 言語対応 S3 Pro エンジン、数万のコミュニティボイス検索・人気ランキング・ページネーション対応の 7 カテゴリ Voice Studio、および自動タグ変換を搭載。
-- **拡張可能なカスタムエンジン（`＋ エンジン追加`）**：3大主力に加え、ローカル／クラウドの OpenAI 互換 `/v1/audio/speech` サーバー（**Kokoro-FastAPI**、**MLX-Audio**、**OpenAI TTS** 等）を自由に追加でき、横スクロール対応モデルバーとクイックスロットで操作可能。
+- **ElevenLabs（`eleven_v3` / `eleven_multilingual_v2` / `eleven_flash_v2_5` / `eleven_turbo_v2_5`）**：公式プリセット **12 ボイス**、マイボイス／クローン同期（`/v1/voices`）、共有ボイスライブラリ検索（`/v1/shared-voices`）、**Eleven v3 `[bracket]` 感情タグ**、およびモデル別 Voice Settings（v3 3段階安定度 / v2 連続スライダー）を搭載。
+- **拡張可能なローカル／クラウドエンジン（`＋ エンジン追加`）**：**Kokoro-FastAPI**、**MLX-Audio（IndexTTS 2.5 対応）**、**Qwen TTS Flash（Alibaba Cloud DashScope ネイティブ・シンガポール／北京切替）**、および汎用 OpenAI 互換 `/v1/audio/speech` サーバーを追加可能。
 - **ボイススタジオ＆クイックスロット**：4 項目カード、`24+ Langs` 即時ホバー表示、各エンジン最大 8 個のクイックスロット、各カードからの **`Apply ▾`** トラック直接適用・新規トラック作成に対応。デュアルテキスト設計（`display_text` vs `tts_text`）＋1行生成／一括生成＆コスト事前見積付き。
 
 ### ✨ Google Lyria AI 音楽生成＆ローカルライブラリ
@@ -63,7 +64,7 @@
 
 ## クイックスタート（macOS）
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.6_universal.dmg`**（または **`HelioVox-1.5.6-macOS-universal.zip`**）をダウンロード。
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.7_universal.dmg`**（または **`HelioVox-1.5.7-macOS-universal.zip`**）をダウンロード。
 2. **HelioVox.app** を `/Applications` にドラッグして起動。
 3. **環境設定（`Cmd+,`）→ AI エンジン＆キー** で `GEMINI_API_KEY` を設定。
 

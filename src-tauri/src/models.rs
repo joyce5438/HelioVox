@@ -46,11 +46,43 @@ pub struct AppSettings {
     #[serde(default)]
     pub favorite_fish_voices: Option<Vec<String>>,
     #[serde(default)]
+    pub elevenlabs_api_key: String,
+    #[serde(default = "default_elevenlabs_model")]
+    pub elevenlabs_model: String,
+    #[serde(default = "default_elevenlabs_stability")]
+    pub elevenlabs_stability: f64,
+    #[serde(default = "default_elevenlabs_similarity")]
+    pub elevenlabs_similarity: f64,
+    #[serde(default)]
+    pub elevenlabs_style: f64,
+    #[serde(default = "default_elevenlabs_speed")]
+    pub elevenlabs_speed: f64,
+    #[serde(default)]
+    pub elevenlabs_custom_voices: Vec<VoiceProfile>,
+    #[serde(default)]
+    pub favorite_elevenlabs_voices: Option<Vec<String>>,
+    #[serde(default)]
     pub custom_engines: Vec<CustomEngine>,
 }
 
 fn default_fish_model() -> String {
     "s3-pro-free".to_string()
+}
+
+fn default_elevenlabs_model() -> String {
+    "eleven_v3".to_string()
+}
+
+fn default_elevenlabs_stability() -> f64 {
+    0.5
+}
+
+fn default_elevenlabs_similarity() -> f64 {
+    0.75
+}
+
+fn default_elevenlabs_speed() -> f64 {
+    1.0
 }
 
 fn default_tts_provider() -> String {
@@ -112,6 +144,14 @@ impl Default for AppSettings {
             fish_model: default_fish_model(),
             fish_custom_voices: Vec::new(),
             favorite_fish_voices: None,
+            elevenlabs_api_key: String::new(),
+            elevenlabs_model: default_elevenlabs_model(),
+            elevenlabs_stability: default_elevenlabs_stability(),
+            elevenlabs_similarity: default_elevenlabs_similarity(),
+            elevenlabs_style: 0.0,
+            elevenlabs_speed: default_elevenlabs_speed(),
+            elevenlabs_custom_voices: Vec::new(),
+            favorite_elevenlabs_voices: None,
             custom_engines: Vec::new(),
         }
     }
@@ -127,7 +167,7 @@ pub struct CustomVoice {
 pub struct CustomEngine {
     pub id: String,
     pub name: String,
-    pub template: String, // kokoro | mlx | openai | custom
+    pub template: String, // kokoro | mlx | qwen | custom
     pub location: String, // local | cloud
     pub base_url: String, // API root, including /v1 where required
     #[serde(default)]
@@ -200,6 +240,8 @@ pub struct Track {
     pub seed_voice_id: Option<String>,
     #[serde(default)]
     pub fish_voice_id: Option<String>,
+    #[serde(default)]
+    pub elevenlabs_voice_id: Option<String>,
     #[serde(default)]
     pub custom_voice_id: Option<String>,
     #[serde(default)]

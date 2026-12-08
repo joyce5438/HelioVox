@@ -15,25 +15,27 @@ import { useI18n } from "../i18n";
 import type { CustomEngine, CustomVoice, Track } from "../types";
 import "./custom-engines.css";
 
-const templates = ["kokoro", "mlx", "openai", "custom"] as const;
-const names = {
+const templates = ["kokoro", "mlx", "qwen", "custom"] as const;
+const names: Record<CustomEngine["template"], string> = {
   kokoro: "Kokoro",
   mlx: "MLX-Audio",
+  qwen: "Qwen TTS Flash",
   openai: "OpenAI TTS",
   custom: "",
 };
 
-const OPENAI_BUILT_IN_VOICES: CustomVoice[] = [
-  { id: "alloy", name: "Alloy" },
-  { id: "ash", name: "Ash" },
-  { id: "coral", name: "Coral" },
-  { id: "echo", name: "Echo" },
-  { id: "fable", name: "Fable" },
-  { id: "nova", name: "Nova" },
-  { id: "onyx", name: "Onyx" },
-  { id: "sage", name: "Sage" },
-  { id: "shimmer", name: "Shimmer" },
+const QWEN_BUILT_IN_VOICES: CustomVoice[] = [
+  { id: "Cherry", name: "Cherry · 芊悅（陽光親切女聲）" },
+  { id: "Serena", name: "Serena · 蘇瑤（溫柔溫暖女聲）" },
+  { id: "Ethan", name: "Ethan · 晨煦（陽光活力男聲）" },
+  { id: "Chelsie", name: "Chelsie · 千雪（甜美輕快女聲）" },
+  { id: "Dylan", name: "Dylan · 曉東（北京胡同男聲）" },
+  { id: "Jada", name: "Jada · 阿珍（上海活力女聲）" },
+  { id: "Sunny", name: "Sunny · 青兒（四川甜美女聲）" },
 ];
+
+const QWEN_INTL_URL = "https://dashscope-intl.aliyuncs.com/api/v1";
+const QWEN_CN_URL = "https://dashscope.aliyuncs.com/api/v1";
 
 function createEngine(template: CustomEngine["template"]): CustomEngine {
   return {
@@ -46,19 +48,19 @@ function createEngine(template: CustomEngine["template"]): CustomEngine {
         ? "http://127.0.0.1:8880/v1"
         : template === "mlx"
           ? "http://127.0.0.1:8000/v1"
-          : template === "openai"
-            ? "https://api.openai.com/v1"
+          : template === "qwen"
+            ? QWEN_INTL_URL
             : "",
     api_key: "",
     model:
       template === "kokoro"
         ? "kokoro"
-        : template === "openai"
-          ? "gpt-4o-mini-tts"
+        : template === "qwen"
+          ? "qwen3-tts-flash"
           : "",
-    voices: template === "openai" ? [...OPENAI_BUILT_IN_VOICES] : [],
+    voices: template === "qwen" ? [...QWEN_BUILT_IN_VOICES] : [],
     favorite_voice_ids:
-      template === "openai" ? ["alloy", "nova", "echo", "shimmer"] : [],
+      template === "qwen" ? ["Cherry", "Serena", "Ethan", "Chelsie"] : [],
   };
 }
 
@@ -224,11 +226,31 @@ export function CustomEngineStudio({
               </select>
             </label>
             <label className="engine-wide">
-              {t("engines.baseUrl")}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span>{t("engines.baseUrl")}</span>
+                {draft.template === "qwen" && (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className={`btn btn-xs ${draft.base_url.includes("dashscope-intl") ? "btn-primary" : ""}`}
+                      onClick={() => patch({ base_url: QWEN_INTL_URL })}
+                    >
+                      國際站（新加坡）
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-xs ${draft.base_url.includes("dashscope.aliyuncs.com") ? "btn-primary" : ""}`}
+                      onClick={() => patch({ base_url: QWEN_CN_URL })}
+                    >
+                      中國站（北京）
+                    </button>
+                  </div>
+                )}
+              </div>
               <input
                 className="text-input"
                 type="url"
-                placeholder="http://127.0.0.1:8880/v1"
+                placeholder={draft.template === "qwen" ? QWEN_INTL_URL : "http://127.0.0.1:8880/v1"}
                 value={draft.base_url}
                 onChange={(e) => patch({ base_url: e.target.value })}
               />

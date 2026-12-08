@@ -5,11 +5,11 @@
 # HelioVox
 
 ### 原生 macOS 多轨 AI 语音、配乐与播客广播制作工作室
-**13 MB Universal macOS 安装包 · 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3 & Lyria AI 配乐 · 52 项实时 MCP 工具**
+**14 MB Universal macOS 安装包 · 原生 Rust/Tauri 应用（零 Electron 臃肿）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 配乐 · 52 项实时 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.5.6-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![Size](https://img.shields.io/badge/macOS%20Universal-13%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
-[![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20声线%20%C2%B7%20Lyria%20配乐-4285F4?style=for-the-badge)](https://ai.google.dev/)
+[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![TTS](https://img.shields.io/badge/4%20大主力%20TTS%20引擎-Gemini%20%C2%B7%20Seed%20%C2%B7%20Fish%20%C2%B7%20ElevenLabs-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20项实时工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授权-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
 
@@ -27,7 +27,7 @@
 
 制作演播室级 AI 播客、配音解说与视频旁白，不该在零散的 API 脚本、杂乱的 WAV 文件夹和错位字幕之间反复折腾。
 
-**HelioVox** 是一款极速轻量的 **原生 macOS（Rust + Tauri v2）** 多轨广播工作站，深度集成 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**Google Lyria AI 音乐生成** 与 **Model Context Protocol（MCP）** —— 在精致的 **Apple Liquid Glass + Y2K 广播控台** 界面中直观剪辑，同时让 Claude、Antigravity、Cursor、Codex 等 AI 代理在同一条时间轴上实时协同制作。
+**HelioVox** 是一款极速轻量的 **原生 macOS（Rust + Tauri v2）** 多轨广播工作站，深度集成 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音乐生成** 与 **Model Context Protocol（MCP）** —— 在精致的 **Apple Liquid Glass + Y2K 广播控台** 界面中直观剪辑，同时让 Claude、Antigravity、Cursor、Codex 等 AI 代理在同一条时间轴上实时协同制作。
 
 ---
 
@@ -37,12 +37,13 @@
 - **一键转换为其他语言**：在**编辑区**或**项目大厅**点击 **`🌐 多语版`**，即可共用同一把 `GEMINI_API_KEY` 通过 **Gemini 3.8 Flash** 将整份剧本翻译成 **24+ 种 Gemini TTS 原生支持语言**（英、中、日、韩、西、法、德、泰、越等）。
 - **原班克隆声线跨语发声**：自动另存为全新项目（绝不覆盖原档），完整保留所有角色声线（**含你的克隆声线**）与 BGM／音效轨，保留 `<chuckle>`、`<short pause>` 等情绪标签，并可一键批量生成整集外语配音与精准对齐的 `.srt` 字幕。
 
-### 🎙️ 三引擎 TTS 语音工作室：Gemini 3.8 ＋ ByteDance Seed TTS 3.0 ＋ Fish Audio S3 Pro
-- **多轨道三引擎共存**：同一项目内不同说话轨道可同时混用 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0** 与 **Fish Audio S3 Pro**（轨道下拉明确标注 `[Gemini]` / `[Seed]` / `[Fish]`），右侧检视器 3 引擎切换列与标签库自动跟随选中台词的轨道引擎。
+### 🎙️ 四大主力 TTS 语音工作室：Gemini 3.8 ＋ Seed TTS 3.0 ＋ Fish Audio S3 ＋ ElevenLabs
+- **多轨道四引擎共存**：同一项目内不同说话轨道可同时混用 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro** 与 **ElevenLabs**（轨道下拉明确标注 `[Gemini]` / `[Seed]` / `[Fish]` / `[EL]`），右侧检视器引擎切换列、情绪标签库与语音控制项自动跟随选中台词的轨道引擎。
 - **Google Gemini 3.8 Flash TTS（30 声线 · 24+ 语言）**：全部 30 款官方多语内置声线、云端 **声线克隆**，以及全部 **25 种官方情绪标签**（`<chuckle>`、`<laugh>`、`<short pause>`、`<sigh>` 等）。
 - **ByteDance Seed TTS 3.0（40 官方声线 · BytePlus 国际版 & 火山引擎中国版）**：支持 `v3/tts/unidirectional` API、40 款官方音色与自定义克隆 `SpeakerID`、全部 **82 种官方 `[bracket]` 情绪／人声标签**，并支持 Gemini `<tag>` ↔ Seed `[tag]` 双向自动转换。
 - **Fish Audio S3 Pro（`s3-pro-free` 免费 API / `s3-pro` / `drama-3`）**：直连 Fish Audio 68 国语言 S3 Pro 引擎（默认支持免费 Fair-Use API），内置 7 大分类声线库（全部／预设女声／预设男声／常用／克隆／社群声线／热门声线）、实时在线搜索官网数万个社群音色＋翻页加载，并自动与 Gemini／Seed 双向转换情绪标签。
-- **可扩展自定义引擎（`＋ 新增引擎`）**：除三大主力外，可按需自行添加本机或云端 OpenAI 兼容 `/v1/audio/speech` 引擎（**Kokoro-FastAPI**、**MLX-Audio**、**OpenAI TTS** 或任意自定义服务器），搭配支持触控板横滑的右侧模型列、各引擎常用快捷与安全标签过滤。
+- **ElevenLabs（`eleven_v3` / `eleven_multilingual_v2` / `eleven_flash_v2_5` / `eleven_turbo_v2_5`）**：原生内置 **12 组官方音色**、账号克隆音色同步（`/v1/voices`）与**社群声线库实时搜索**（`/v1/shared-voices`）；支持 **Eleven v3 `[方括号]` 情绪标签**与三段稳定度（`Creative / Natural / Robust`）＋语速控制，以及 v2/v2.5 完整 Stability / Similarity / Style / Speed 滑块。
+- **可扩展本机与云端引擎（`＋ 新增引擎`）**：内置 **Kokoro-FastAPI（本机）**、**MLX-Audio（本机，支持 IndexTTS 2.5）**、**Qwen TTS Flash（阿里云 DashScope 原生，支持国际站新加坡与中国站北京切换）** 及通用 OpenAI 兼容 `/v1/audio/speech` 自定义服务器。
 - **声线库快捷槽与双文本架构**：统一 4 栏多语音色卡、每引擎最多 **8 组常用快捷**、每卡自带 **`Apply ▾`** 指定轨道或新建轨道；`display_text` 与 `tts_text` 分离管理，支持逐句重抽（Take 历史）与批量合成及费用预估。
 
 ### ✨ 内置 Google Lyria AI 音乐生成器与本地曲库
@@ -77,7 +78,7 @@
 
 ## 快速开始（macOS）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下载 **`HelioVox_1.5.6_universal.dmg`**（或 **`HelioVox-1.5.6-macOS-universal.zip`**）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下载 **`HelioVox_1.5.7_universal.dmg`**（或 **`HelioVox-1.5.7-macOS-universal.zip`**）。
 2. 将 **HelioVox.app** 拖入 `/Applications` 并启动。
 3. 打开 **偏好设置（`Cmd+,`）→ AI 引擎与密钥** 填入 `GEMINI_API_KEY`。
 4. 可选：在 **偏好设置 → MCP 与 AI 代理** 一键复制 `mcp_config.json` 接入 Claude／Cursor／Antigravity！

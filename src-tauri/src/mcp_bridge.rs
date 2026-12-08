@@ -105,6 +105,11 @@ struct McpSettingsPatchReq {
     seed_region: Option<String>,
     seed_resource_id: Option<String>,
     fish_model: Option<String>,
+    elevenlabs_model: Option<String>,
+    elevenlabs_stability: Option<f64>,
+    elevenlabs_similarity: Option<f64>,
+    elevenlabs_style: Option<f64>,
+    elevenlabs_speed: Option<f64>,
     default_gap_sec: Option<f64>,
     theme: Option<String>,
     locale: Option<String>,
@@ -141,6 +146,7 @@ struct McpTrackAddReq {
     voice_id: Option<String>,
     seed_voice_id: Option<String>,
     fish_voice_id: Option<String>,
+    elevenlabs_voice_id: Option<String>,
     tts_provider: Option<String>,
     custom_voice_id: Option<String>,
     color: Option<String>,
@@ -153,6 +159,7 @@ struct McpTrackUpdateReq {
     voice_id: Option<String>,
     seed_voice_id: Option<String>,
     fish_voice_id: Option<String>,
+    elevenlabs_voice_id: Option<String>,
     tts_provider: Option<String>,
     custom_voice_id: Option<String>,
     color: Option<String>,
@@ -524,6 +531,8 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     "has_gemini_api_key": !s.api_key.trim().is_empty(),
                     "has_seed_api_key": !s.seed_api_key.trim().is_empty(),
                     "has_fish_api_key": !s.fish_api_key.trim().is_empty(),
+                    "has_elevenlabs_api_key": !s.elevenlabs_api_key.trim().is_empty(),
+                    "elevenlabs_model": s.elevenlabs_model,
                     "has_freesound_api_key": !s.freesound_api_key.trim().is_empty(),
                     "update_feed_url": s.update_feed_url
                 })))
@@ -549,6 +558,11 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Some(r) = req.seed_region { s.seed_region = r; }
                 if let Some(rid) = req.seed_resource_id { s.seed_resource_id = rid; }
                 if let Some(fm) = req.fish_model { s.fish_model = fm; }
+                if let Some(em) = req.elevenlabs_model { s.elevenlabs_model = em; }
+                if let Some(es) = req.elevenlabs_stability { s.elevenlabs_stability = es.clamp(0.0, 1.0); }
+                if let Some(esim) = req.elevenlabs_similarity { s.elevenlabs_similarity = esim.clamp(0.0, 1.0); }
+                if let Some(esty) = req.elevenlabs_style { s.elevenlabs_style = esty.clamp(0.0, 1.0); }
+                if let Some(espd) = req.elevenlabs_speed { s.elevenlabs_speed = espd.clamp(0.7, 1.2); }
                 if let Some(g) = req.default_gap_sec { s.default_gap_sec = g; }
                 if let Some(t) = req.theme { s.theme = t; }
                 if let Some(l) = req.locale { s.locale = l; }
@@ -595,13 +609,24 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     }
                     list
                 };
+                let elevenlabs_list = {
+                    let mut list = crate::elevenlabs::preset_elevenlabs_voices();
+                    for v in &settings.elevenlabs_custom_voices {
+                        if !list.iter().any(|x| x.google_voice_id == v.google_voice_id) {
+                            list.insert(0, v.clone());
+                        }
+                    }
+                    list
+                };
                 match prov {
                     "seed" => (StatusCode::OK, Json(json!(seed_list))),
                     "fish" => (StatusCode::OK, Json(json!(fish_list))),
+                    "elevenlabs" => (StatusCode::OK, Json(json!(elevenlabs_list))),
                     "all" => (StatusCode::OK, Json(json!({
                         "gemini": st.voices.lock().unwrap().clone(),
                         "seed": seed_list,
                         "fish": fish_list,
+                        "elevenlabs": elevenlabs_list,
                         "custom": custom_engine_summaries(&settings.custom_engines),
                     }))),
                     p if p.starts_with("custom:") => {
@@ -835,6 +860,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     voice_id: req.voice_id,
                     seed_voice_id: req.seed_voice_id,
                     fish_voice_id: req.fish_voice_id,
+                    elevenlabs_voice_id: req.elevenlabs_voice_id,
                     custom_voice_id: req.custom_voice_id,
                     tts_provider: req.tts_provider,
                     color: req.color.unwrap_or_else(|| "#10B981".to_string()),
@@ -862,6 +888,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     if let Some(v) = req.voice_id { tr.voice_id = Some(v); }
                     if let Some(v) = req.seed_voice_id { tr.seed_voice_id = Some(v); }
                     if let Some(v) = req.fish_voice_id { tr.fish_voice_id = Some(v); }
+                    if let Some(v) = req.elevenlabs_voice_id { tr.elevenlabs_voice_id = Some(v); }
                     if let Some(v) = req.tts_provider { tr.tts_provider = Some(v); }
                     if let Some(v) = req.custom_voice_id { tr.custom_voice_id = Some(v); }
                     if let Some(c) = req.color { tr.color = c; }

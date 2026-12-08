@@ -1,6 +1,6 @@
-export type TtsProvider = "gemini" | "seed" | "fish" | `custom:${string}`;
+export type TtsProvider = "gemini" | "seed" | "fish" | "elevenlabs" | `custom:${string}`;
 export interface CustomVoice { id: string; name: string; }
-export interface CustomEngine { id: string; name: string; template: "kokoro" | "mlx" | "openai" | "custom"; location: "local" | "cloud"; base_url: string; api_key: string; model: string; voices: CustomVoice[]; favorite_voice_ids: string[]; }
+export interface CustomEngine { id: string; name: string; template: "kokoro" | "mlx" | "qwen" | "openai" | "custom"; location: "local" | "cloud"; base_url: string; api_key: string; model: string; voices: CustomVoice[]; favorite_voice_ids: string[]; }
 
 export interface AppSettings {
   custom_engines?: CustomEngine[];
@@ -16,7 +16,7 @@ export interface AppSettings {
   update_feed_url: string;
   auto_check_updates?: boolean;
   favorite_sounds: SoundAsset[];
-  tts_provider?: "gemini" | "seed" | "fish";
+  tts_provider?: "gemini" | "seed" | "fish" | "elevenlabs";
   seed_api_key?: string;
   seed_region?: "byteplus" | "volcengine";
   seed_resource_id?: string;
@@ -28,6 +28,25 @@ export interface AppSettings {
   fish_model?: string;
   fish_custom_voices?: VoiceProfile[];
   favorite_fish_voices?: string[] | null;
+  elevenlabs_api_key?: string;
+  elevenlabs_model?: string;
+  elevenlabs_stability?: number;
+  elevenlabs_similarity?: number;
+  elevenlabs_style?: number;
+  elevenlabs_speed?: number;
+  elevenlabs_custom_voices?: VoiceProfile[];
+  favorite_elevenlabs_voices?: string[] | null;
+}
+
+export interface ElevenLabsVoiceItem {
+  voice_id: string;
+  name: string;
+  category: string;
+  description: string;
+  gender: string;
+  accent: string;
+  language: string;
+  preview_url?: string | null;
 }
 
 export interface UpdateCheckResult {
@@ -78,6 +97,7 @@ export interface Track {
   voice_id?: string | null;
   seed_voice_id?: string | null;
   fish_voice_id?: string | null;
+  elevenlabs_voice_id?: string | null;
   tts_provider?: TtsProvider | null;
   custom_voice_id?: string | null;
   color: string;

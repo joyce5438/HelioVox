@@ -332,5 +332,6 @@
   "engines.plainTextHint": "Recognized vocal markup that this engine does not support is omitted only during synthesis. Your stored script is preserved.",
   "engines.voice": "Voice",
   "engines.previewPlaying": "Playing voice preview",
-  "engines.previewFailed": "Voice preview failed: {error}"
+  "engines.previewFailed": "Voice preview failed: {error}",
+  "engines.template.qwen": "Alibaba Cloud Model Studio (DashScope) native Qwen3-TTS Flash with 7 multilingual & dialect voices (International Singapore & China Beijing endpoints)."
 }

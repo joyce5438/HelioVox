@@ -23,6 +23,12 @@ export const DEFAULT_FAV_FISH_VOICES = [
   "802e3bc2b27e49c2995d23ef70e6ac89",
   "7f92f8afb8ec43bf81429cc1c9199cb1",
 ];
+export const DEFAULT_FAV_ELEVENLABS_VOICES = [
+  "EXAVITQu4vr4xnSDxMaL",
+  "21m00Tcm4TlvDq8ikWAM",
+  "JBFqnCBsd6RMkjVDRZzb",
+  "pNInz6obpgDQGcFmaJgB",
+];
 
 export const GEMINI_VOICE_META: Record<string, VoiceMeta> = {
   Zephyr: { name: "Zephyr", gender: "female", langTag: "24+ Langs", langGroup: "multi", descEn: "Bright & Lively", descZh: "明亮活潑" },
@@ -111,13 +117,35 @@ export const FISH_VOICE_META: Record<string, VoiceMeta> = {
   "e58b0d7efca34eb38d5c4985e378abcb": { name: "Gentle Narrator", gender: "female", langTag: "ZH · Multi", langGroup: "zh", descEn: "Soft Audiobook Female", descZh: "溫柔有聲書女聲" },
 };
 
+export const ELEVENLABS_VOICE_META: Record<string, VoiceMeta> = {
+  EXAVITQu4vr4xnSDxMaL: { name: "Sarah", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Warm Professional Narration", descZh: "溫潤專業敘事" },
+  "21m00Tcm4TlvDq8ikWAM": { name: "Rachel", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Natural Clear Voiceover", descZh: "自然清晰旁白" },
+  Xb7hH8MSUJpSbSDYk0k2: { name: "Alice", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Confident British News", descZh: "自信知性英式" },
+  cgSgspJ2msm6clMCkdW9: { name: "Jessica", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Expressive & Playful", descZh: "活潑表現力強" },
+  XrExE9yKIg1WjnnlVkGX: { name: "Matilda", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Warm Storyteller", descZh: "溫暖說書人" },
+  FGY2WhTYpPnrIDTdsKH5: { name: "Laura", gender: "female", langTag: "70+ Langs", langGroup: "multi", descEn: "Upbeat Conversational", descZh: "輕快親切對話" },
+  JBFqnCBsd6RMkjVDRZzb: { name: "George", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Warm British Storyteller", descZh: "沉穩磁性說書" },
+  pNInz6obpgDQGcFmaJgB: { name: "Adam", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Deep Broadcast Anchor", descZh: "厚實新聞播報" },
+  onwK4e9ZLuTAKqWW03F9: { name: "Daniel", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Authoritative British Host", descZh: "權威英式主播" },
+  iP95p4xoKVk53GoZ742B: { name: "Chris", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Casual Natural Chat", descZh: "隨性自然聊天" },
+  nPczCjzI2devNBz1zQrb: { name: "Brian", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Deep Documentary Narrator", descZh: "溫暖深沉紀錄片" },
+  cjVigY5qzO86Huf0OWal: { name: "Eric", gender: "male", langTag: "70+ Langs", langGroup: "multi", descEn: "Friendly Business Host", descZh: "友善穩重商務" },
+};
+
 export function getVoiceMeta(
   voiceId: string,
   fallbackName: string,
-  provider: "gemini" | "seed" | "fish",
+  provider: "gemini" | "seed" | "fish" | "elevenlabs",
   locale: string
 ): { name: string; genderSymbol: string; gender: "female" | "male" | "custom"; langTag: string; langGroup: "multi" | "zh" | "en"; desc: string } {
-  const dict = provider === "seed" ? SEED_VOICE_META : provider === "fish" ? FISH_VOICE_META : GEMINI_VOICE_META;
+  const dict =
+    provider === "seed"
+      ? SEED_VOICE_META
+      : provider === "fish"
+      ? FISH_VOICE_META
+      : provider === "elevenlabs"
+      ? ELEVENLABS_VOICE_META
+      : GEMINI_VOICE_META;
   const m = dict[voiceId];
   const isZh = locale === "zh-TW" || locale === "zh-CN";
   if (m) {
@@ -134,7 +162,14 @@ export function getVoiceMeta(
     name: fallbackName || voiceId,
     genderSymbol: "★",
     gender: "custom",
-    langTag: provider === "seed" ? "Custom ID" : provider === "fish" ? "Fish ID" : "Cloned",
+    langTag:
+      provider === "seed"
+        ? "Custom ID"
+        : provider === "fish"
+        ? "Fish ID"
+        : provider === "elevenlabs"
+        ? "EL Voice"
+        : "Cloned",
     langGroup: "multi",
     desc: voiceId,
   };

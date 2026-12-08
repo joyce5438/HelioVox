@@ -2116,3 +2116,31 @@ button:not(:disabled):active {
   color: #0284c7;
   background: rgba(2, 132, 199, 0.08);
 }
+
+/* ElevenLabs Violet Accent Theme */
+.engine-switcher-bar.is-elevenlabs {
+  border-color: rgba(124, 58, 237, 0.42);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(167, 139, 250, 0.05));
+}
+.engine-switcher-bar.is-elevenlabs .engine-switcher-label {
+  color: #7c3aed;
+}
+.seg-btn.el-seg-active {
+  color: #7c3aed !important;
+  font-weight: 700;
+}
+.meta-pill.el-pill {
+  background: rgba(124, 58, 237, 0.14);
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.35);
+}
+.voice-lang-badge.elevenlabs {
+  background: rgba(124, 58, 237, 0.12);
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.28);
+}
+.tag-chip.el-tag-chip:hover {
+  border-color: rgba(124, 58, 237, 0.5);
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.08);
+}

@@ -332,5 +332,6 @@
   "engines.plainTextHint": "此引擎不支持的已识别语音标记仅在合成时省略。已保存的文稿保持不变。",
   "engines.voice": "声线",
   "engines.previewPlaying": "正在播放声线试听",
-  "engines.previewFailed": "声线试听失败：{error}"
+  "engines.previewFailed": "声线试听失败：{error}",
+  "engines.template.qwen": "阿里云 DashScope 原生 Qwen3-TTS Flash（内置 7 组多语与方言音色，支持国际站新加坡与中国站北京节点）。"
 }

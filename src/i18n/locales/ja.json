@@ -332,5 +332,6 @@
   "engines.plainTextHint": "認識された音声マークアップのうち、このエンジンが対応していないものは合成時のみ省略されます。保存済みの原稿はそのまま保持されます。",
   "engines.voice": "ボイス",
   "engines.previewPlaying": "ボイスのプレビューを再生中",
-  "engines.previewFailed": "ボイスのプレビューに失敗しました：{error}"
+  "engines.previewFailed": "ボイスのプレビューに失敗しました：{error}",
+  "engines.template.qwen": "Alibaba Cloud Model Studio（DashScope）ネイティブ Qwen3-TTS Flash（7種の多言語・方言ボイス搭載、シンガポール国際・北京ノード対応）。"
 }

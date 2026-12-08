@@ -332,5 +332,6 @@
   "engines.plainTextHint": "인식된 음성 마크업 중 이 엔진이 지원하지 않는 항목은 합성할 때만 생략됩니다. 저장된 대본은 그대로 유지됩니다.",
   "engines.voice": "보이스",
   "engines.previewPlaying": "보이스 미리 듣기 재생 중",
-  "engines.previewFailed": "보이스 미리 듣기 실패: {error}"
+  "engines.previewFailed": "보이스 미리 듣기 실패: {error}",
+  "engines.template.qwen": "Alibaba Cloud Model Studio(DashScope) 네이티브 Qwen3-TTS Flash(다국어·방언 보이스 7종 내장, 싱가포르 국제 및 베이징 리전 지원)."
 }
