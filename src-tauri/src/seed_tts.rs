@@ -284,7 +284,7 @@ pub async fn synthesize_seed_wav(
 
     let tmp_mp3 = format!("{out_wav_path}.seed.mp3");
     std::fs::write(&tmp_mp3, &mp3_bytes).map_err(|e| format!("寫入暫存 MP3 失敗: {e}"))?;
-    let status_ff = Command::new("ffmpeg")
+    let status_ff = Command::new(crate::audio::ffmpeg_bin())
         .args(["-y", "-i", &tmp_mp3, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", out_wav_path])
         .output()
         .map_err(|e| format!("FFmpeg 轉檔失敗: {e}"))?;

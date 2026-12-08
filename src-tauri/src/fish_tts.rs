@@ -74,7 +74,7 @@ pub async fn search_fish_catalog(
         urlencoding_simple(sort)
     );
     if self_only {
-        url.push_str("&self_only=true");
+        url.push_str("&self=true");
     }
     if let Some(q) = title_query {
         let qt = q.trim();
@@ -261,7 +261,7 @@ pub async fn synthesize_fish_wav(
     let tmp_in = format!("{out_wav_path}.fish_raw.wav");
     std::fs::write(&tmp_in, &wav_bytes).map_err(|e| e.to_string())?;
 
-    let ff = Command::new("ffmpeg")
+    let ff = Command::new(crate::audio::ffmpeg_bin())
         .args([
             "-y",
             "-i",
