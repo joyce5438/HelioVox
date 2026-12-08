@@ -73,6 +73,8 @@ import type {
   FishCatalogPage,
 } from "./types";
 
+declare const __APP_VERSION__: string;
+
 // Official Gemini 3.8 Flash TTS Inline Vocal Tags (Point-in-time events inside transcript)
 const OFFICIAL_TAG_GROUPS: {
   group: string;
@@ -307,7 +309,7 @@ export default function App() {
     return (
       <div className="app-shell" style={{ justifyContent: "center", alignItems: "center" }}>
         <div className="glass" style={{ padding: "24px 32px", fontWeight: 700 }}>
-          正在載入 HelioVox 1.1...
+          正在載入 HelioVox v{__APP_VERSION__}...
         </div>
       </div>
     );
@@ -3445,7 +3447,7 @@ function HelioVoxInner({
   const renderAboutModal = () => (
     <AboutModal
       t={t}
-      version="1.5.4"
+      version={__APP_VERSION__}
       checkingUpdate={checkingUpdate}
       updateResult={updateResult}
       onCheckUpdates={() => void handleCheckUpdates()}
@@ -3894,7 +3896,7 @@ function HelioVoxInner({
                 <div className="inspector-card" style={{ gap: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v1.5.4</div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v{__APP_VERSION__}</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                         原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
                       </div>
@@ -4394,7 +4396,7 @@ function HelioVoxInner({
           >
             <ArrowLeft size={13} /> {t("top.backToHub")}
           </button>
-          <div className="sunflower-badge" title="HelioVox 1.5.4">
+          <div className="sunflower-badge" title={`HelioVox ${__APP_VERSION__}`}>
             <Sun size={18} strokeWidth={2.5} />
           </div>
           <input

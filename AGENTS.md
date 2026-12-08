@@ -1,6 +1,6 @@
 # HelioVox — AI Agent Operating Guide (`AGENTS.md`)
 
-**HelioVox** (`v1.5.4`) is a native macOS multi-track AI voice, music & Podcast broadcast studio (`原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室`) with **100% live-synced 52-tool MCP operability**.
+**HelioVox** (`v1.5.5`) is a native macOS multi-track AI voice, music & Podcast broadcast studio (`原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室`) with **100% live-synced 52-tool MCP operability**.
 
 Whenever an AI agent (Antigravity, Claude Desktop, Claude Code, Cursor, Codex, Gemini CLI, etc.) connects to `heliovox-mcp` or opens this repository, follow these rules.
 
@@ -14,7 +14,7 @@ Every script line in HelioVox separates **three distinct concerns**:
 ## 2. Multi-Engine TTS Architecture (Per-Track Coexistence)
 
 Every speaker track carries its own `tts_provider` (`"gemini"` | `"seed"` | `"fish"` | `"custom:<engine-id>"`) and engine-specific voice ID (`voice_id`, `seed_voice_id`, `fish_voice_id`, `custom_voice_id`), so multiple engines coexist in the same project:
-- **Google Gemini 3.8 Flash TTS (`"gemini"`)**: 30 multilingual prebuilt voices (24+ languages) + cloud voice cloning + **25 official `<angle>` inline vocal tags** (`<chuckle>`, `<laugh>`, `<giggle>`, `<snicker>`, `<cheer>`, `<short pause>`, `<long pause>`, `<breath>`, `<heavy breath>`, `<exhales>`, `<sigh>`, `<phew>`, `<yawn>`, `<gasp>`, `<tsk>`, `<pff>`, `<groan>`, `<grunt>`, `<cry>`, `<cough>`, `<throat clearing>`, `<sniff>`, `<sneeze>`, `<whisper>`, `<shout>`).
+- **Google Gemini 3.8 Flash TTS (`"gemini"`)**: 30 multilingual prebuilt voices (24+ languages) + cloud voice cloning + **25 official `<angle>` inline vocal tags** (`<chuckle>`, `<laugh>`, `<giggle>`, `<snicker>`, `<cheer>`, `<short pause>`, `<long pause>`, `<breath>`, `<heavy breath>`, `<exhales>`, `<sigh>`, `<phew>`, `<yawn>`, `<gasp>`, `<tsk>`, `<pff>`, `<groan>`, `<snort>`, `<argh>`, `<sob>`, `<throat-clearing>`, `<cough>`, `<sneeze>`, `<whispers>`, `<shout>`).
 - **ByteDance Seed TTS 3.0 (`"seed"`)**: BytePlus (International) & Volcengine (China) `v3/tts/unidirectional` API, 40 official voices (`uranus_bigtts`, `mars_bigtts`, `moon_bigtts`, `wvae_bigtts`) + custom SpeakerIDs + **82 official `[bracket]` tags** + automatic `X-Api-Resource-Id` routing.
 - **Fish Audio S3 Pro (`"fish"`)**: `s3-pro-free` (free Fair-Use API), `s3-pro`, and `drama-3` via `POST /v1/tts`, 68 languages, `[bracket]` natural-language tags, and live search across **50,000+ community voices** (`heliovox_fish_voices_search`).
 - **Extensible Custom Engines (`"custom:<id>"`)**: User-configured local or cloud OpenAI-compatible `/v1/audio/speech` endpoints (Kokoro-FastAPI, MLX-Audio, OpenAI TTS, or custom servers). Output is normalized to 24kHz mono PCM16 WAV; built-in tags are stripped safely before synthesis.

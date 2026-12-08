@@ -1,6 +1,6 @@
 {
   "name": "heliovox",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "author": "Austin <https://x.com/austinsayhi>",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "tauri": "tauri"
   },
   "dependencies": {
