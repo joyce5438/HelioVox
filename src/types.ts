@@ -14,6 +14,7 @@ export interface AppSettings {
   mcp_port: number;
   mcp_api_token: string;
   update_feed_url: string;
+  auto_check_updates?: boolean;
   favorite_sounds: SoundAsset[];
   tts_provider?: "gemini" | "seed" | "fish";
   seed_api_key?: string;

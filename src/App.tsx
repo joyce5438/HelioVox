@@ -558,6 +558,36 @@ function HelioVoxInner({
   const [mcpBinaryPath, setMcpBinaryPath] = useState<string>("heliovox-mcp");
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState<boolean>(false);
+  const autoCheckedUpdatesRef = useRef<boolean>(false);
+
+  // Silent background update check once on startup (2.5s delay, never blocks launch or shows errors)
+  useEffect(() => {
+    if (autoCheckedUpdatesRef.current) return;
+    if (settings.auto_check_updates === false) return;
+    const timer = window.setTimeout(() => {
+      if (autoCheckedUpdatesRef.current) return;
+      autoCheckedUpdatesRef.current = true;
+      void invoke<UpdateCheckResult>("check_for_updates")
+        .then((res) => {
+          setUpdateResult(res);
+          if (res.update_available) {
+            try {
+              const skipped = window.localStorage.getItem("heliovox_skipped_update_version");
+              if (skipped && skipped === res.latest_version) {
+                setUpdateBannerDismissed(true);
+              }
+            } catch {
+              // ignore storage errors
+            }
+          }
+        })
+        .catch(() => {
+          // silent fail on offline / rate-limit
+        });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [settings.auto_check_updates]);
 
   // Voice Studio Provider + Subtab + Filters + Quick-Slot Favorites
   const [voiceProvider, setVoiceProvider] = useState<string>("gemini");
@@ -3456,6 +3486,103 @@ function HelioVoxInner({
     />
   );
 
+  // Non-intrusive floating update notification banner (shown on Hub & Studio when a newer GitHub Release is detected)
+  const renderUpdateBanner = () => {
+    if (
+      !updateResult?.update_available ||
+      updateBannerDismissed ||
+      activeModal === "about" ||
+      activeModal === "settings"
+    ) {
+      return null;
+    }
+    const previewNotes = (updateResult.release_notes || "")
+      .replace(/^#+\s*/gm, "")
+      .replace(/\*\*/g, "")
+      .trim();
+    return (
+      <div
+        className="glass-strong"
+        role="status"
+        style={{
+          position: "fixed",
+          right: 18,
+          bottom: 18,
+          zIndex: 85,
+          width: 336,
+          maxWidth: "calc(100vw - 36px)",
+          padding: "14px 16px",
+          borderRadius: 14,
+          border: "1px solid rgba(245, 158, 11, 0.35)",
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.18)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 800, fontSize: 13 }}>
+            <Sparkles size={14} color="var(--accent)" />
+            <span>HelioVox v{updateResult.latest_version} 已推出</span>
+          </div>
+          <button
+            className="btn-icon"
+            title="稍後提醒"
+            onClick={() => setUpdateBannerDismissed(true)}
+            style={{ width: 22, height: 22 }}
+          >
+            <X size={13} />
+          </button>
+        </div>
+        {previewNotes && (
+          <div
+            style={{
+              fontSize: 11.5,
+              color: "var(--text-secondary)",
+              lineHeight: 1.5,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {previewNotes}
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+          {updateResult.download_url && (
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
+            >
+              <ExternalLink size={12} /> 前往下載
+            </button>
+          )}
+          <button
+            className="btn btn-sm"
+            onClick={() => setActiveModal("about")}
+          >
+            查看詳情
+          </button>
+          <button
+            className="btn btn-sm"
+            style={{ marginLeft: "auto", color: "var(--text-muted)" }}
+            onClick={() => {
+              try {
+                window.localStorage.setItem("heliovox_skipped_update_version", updateResult.latest_version);
+              } catch {
+                // ignore storage errors
+              }
+              setUpdateBannerDismissed(true);
+            }}
+          >
+            略過此版
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // Full 4-Tab macOS Preferences Center (General | AI & APIs | MCP & Agents | Updates)
   const renderSettingsModal = () => (
     <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
@@ -3930,6 +4057,24 @@ function HelioVoxInner({
                   )}
                 </div>
 
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12.5,
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.auto_check_updates !== false}
+                    onChange={(e) => setSettings({ ...settings, auto_check_updates: e.target.checked })}
+                  />
+                  <span>啟動時自動在背景檢查新版本</span>
+                </label>
+
                 <div className="slider-row">
                   <span>更新來源網址（支援 GitHub Releases API 或自訂 JSON）</span>
                   <input
@@ -4332,6 +4477,7 @@ function HelioVoxInner({
         {activeModal === "settings" && renderSettingsModal()}
         {activeModal === "about" && renderAboutModal()}
         {activeModal === "translate" && renderTranslateModal()}
+        {renderUpdateBanner()}
       {(busyMsg || toast) && (
           <div className="glass-strong status-toast">{busyMsg ? `⏳ ${busyMsg}` : toast}</div>
         )}
@@ -6797,6 +6943,8 @@ function HelioVoxInner({
           <span>{aiCoPilotBanner}</span>
         </div>
       )}
+
+      {renderUpdateBanner()}
 
       {(clipDragHud || busyMsg || toast) && (
         <div className="glass-strong status-toast">

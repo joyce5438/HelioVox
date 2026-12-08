@@ -17,6 +17,8 @@ pub struct AppSettings {
     pub mcp_api_token: String,
     #[serde(default = "default_update_feed_url")]
     pub update_feed_url: String,
+    #[serde(default = "default_auto_check_updates")]
+    pub auto_check_updates: bool,
     #[serde(default)]
     pub favorite_sounds: Vec<SoundAsset>,
     #[serde(default = "default_tts_provider")]
@@ -79,6 +81,10 @@ fn default_update_feed_url() -> String {
     "https://api.github.com/repos/joyce5438/HelioVox/releases/latest".to_string()
 }
 
+fn default_auto_check_updates() -> bool {
+    true
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -92,6 +98,7 @@ impl Default for AppSettings {
             mcp_port: 17920,
             mcp_api_token: String::new(),
             update_feed_url: default_update_feed_url(),
+            auto_check_updates: true,
             favorite_sounds: Vec::new(),
             tts_provider: default_tts_provider(),
             seed_api_key: String::new(),
