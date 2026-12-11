@@ -6038,7 +6038,6 @@ function HelioVoxInner({
                 </span>
               </div>
 
-              {project.tracks.find(track => track.id === selectedClip.track_id)?.kind === "speaker" && <div className="inspector-card" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}><strong>{t("clip.abTitle")}</strong>{(["orig", "broadcast", "ai_denoise"] as const).map(mode => <button key={mode} className={`tag-chip ${auditionEnhanceMode === mode ? "btn-active" : ""}`} onClick={() => void handleAuditionVoiceEnhance(selectedClip, mode)}>{mode === "orig" ? t("export.abOriginal") : t(mode === "broadcast" ? "export.voiceEnhanceBroadcast" : "export.voiceEnhanceAi")}</button>)}<button className="btn btn-sm" onClick={stopEnhanceAudition}>{t("export.abStop")}</button>{auditionEnhanceLoading && t("export.abLoading")}</div>}
               {/* Volume */}
               <div className="slider-row">
                 <span>{t("clip.volume")}: <strong>{Math.round(selectedClip.gain * 100)}%</strong></span>
