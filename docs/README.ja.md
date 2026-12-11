@@ -1,6 +1,6 @@
 <div align="center">
 
-- v1.7.0: Rust streaming mixer for 500–5,000+ clips and three-mode vocal cleanup.
+- v1.8.0: Canvas and viewport-culled timeline for 5,000+ clips, virtualized script list, and instant vocal cleanup A/B audition.
 
 <img src="assets/logo.png" alt="HelioVox Logo" width="96" />
 
@@ -9,7 +9,7 @@
 ### ネイティブ macOS・Windows マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
 **14 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 音楽 · 52 ツール MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.7.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.8.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
@@ -72,11 +72,11 @@
 
 ## クイックスタート（macOS／Windows）
 
-**Windows：** [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.7.0_x64-setup.exe`** をダウンロードして実行します。FFmpeg は同梱されています。初回起動時に Windows SmartScreen の警告が表示された場合は、**「詳細情報」→「実行」**を選択してください。
+**Windows：** [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.8.0_x64-setup.exe`** をダウンロードして実行します。FFmpeg は同梱されています。初回起動時に Windows SmartScreen の警告が表示された場合は、**「詳細情報」→「実行」**を選択してください。
 
 **macOS:**
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.7.0_universal.dmg`**（または **`HelioVox-1.7.0-macOS-universal.zip`**）をダウンロード。
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.8.0_universal.dmg`**（または **`HelioVox-1.8.0-macOS-universal.zip`**）をダウンロード。
 2. **HelioVox.app** を `/Applications` にドラッグして起動。
 3. **環境設定（`Cmd+,`）→ AI エンジン＆キー** で `GEMINI_API_KEY` を設定。
 

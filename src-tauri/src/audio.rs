@@ -899,6 +899,22 @@ impl VocalCleanup {
     }
 }
 
+/// Render the first twelve audible seconds through the export cleanup pipeline.
+pub fn preview_vocal_cleanup(clip_path: &str, mode: &str, trim_start_sec: f64, trim_end_sec: f64, source_duration_sec: f64, speed: f64, out_path: &Path) -> Result<String, String> {
+    if !matches!(mode, "broadcast" | "ai_denoise") || !speed.is_finite() || !(0.5..=2.0).contains(&speed) || !trim_start_sec.is_finite() || !trim_end_sec.is_finite() || !source_duration_sec.is_finite() || trim_start_sec < 0.0 || trim_end_sec < 0.0 || source_duration_sec <= trim_start_sec + trim_end_sec {
+        return Err("invalid preview parameters".into());
+    }
+    let end = (source_duration_sec - trim_end_sec).min(trim_start_sec + 12.0 * speed);
+    let clip = TimelineClip { id: String::new(), track_id: String::new(), line_id: None, label: String::new(), display_text: String::new(), file_path: clip_path.into(), start_sec: 0.0, source_duration_sec: end, trim_start_sec, trim_end_sec: 0.0, gain: 1.0, speed, fade_in_sec: 0.0, fade_out_sec: 0.0, peaks: vec![] };
+    let temp = ExportTemps::new()?;
+    let (path, _) = prepare_clip(&clip, speed, mode, &temp.0, 0)?;
+    // Copy to a unique sibling before replacing to support atomic replacement across volumes.
+    let staged = out_path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    std::fs::copy(path, &staged).map_err(|e| e.to_string())?;
+    if let Err(e) = crate::storage::replace_file(&staged, out_path) { let _ = std::fs::remove_file(staged); return Err(e.to_string()); }
+    Ok(out_path.to_string_lossy().into_owned())
+}
+
 fn prepare_clip(clip: &TimelineClip, speed: f64, cleanup: &str, dir: &Path, idx: usize) -> Result<(std::path::PathBuf, usize), String> {
     let source = Path::new(&clip.file_path);
     let direct = source.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("wav")).unwrap_or(false)
@@ -1216,6 +1232,16 @@ mod streaming_mixer_tests {
         for i in 0..4_800 { let s = (0.22 * (i as f32 * 0.0576).sin() + 0.008 * (i as f32 * 1.7).sin()) * 32767.0; writer.write_sample(s as i16).unwrap(); }
         writer.finalize().unwrap();
         TimelineClip { id: "clip".into(), track_id: "track".into(), line_id: None, label: String::new(), display_text: String::new(), file_path: path.to_string_lossy().into_owned(), start_sec: 0.0, source_duration_sec: 0.1, trim_start_sec: 0.0, trim_end_sec: 0.0, gain: 1.0, speed: 1.0, fade_in_sec: 0.0, fade_out_sec: 0.0, peaks: vec![] }
+    }
+    #[test]
+    fn preview_vocal_cleanup_produces_stereo_wav() {
+        let temp = ExportTemps::new().unwrap(); let clip = fixture(&temp.0);
+        for mode in ["broadcast", "ai_denoise"] {
+            let output = temp.0.join(format!("{mode}.wav"));
+            preview_vocal_cleanup(&clip.file_path, mode, 0.02, 0.01, 0.1, 1.0, &output).unwrap();
+            let wav = hound::WavReader::open(output).unwrap();
+            assert_eq!(wav.spec().channels, 2); assert_eq!(wav.spec().sample_rate, 48_000); assert_eq!(wav.duration(), 3360);
+        }
     }
     #[test]
     fn streaming_mixer_handles_many_clips_and_produces_valid_wav() {

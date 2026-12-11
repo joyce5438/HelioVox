@@ -490,5 +490,11 @@
   "voice.unsupported": "目前使用 {{model}}，不支援行內標籤，系統會自動過濾。要使用 [laughs] / [whispers] 等標籤，請在偏好設定切換至 eleven_v3。",
   "settings.copySuccess": "已複製：{{label}}",
   "settings.copyFailed": "複製失敗，請手動全選複製",
-  "update.failed": "檢查更新失敗：{{error}}"
+  "update.failed": "檢查更新失敗：{{error}}",
+  "export.abPreviewLabel": "A/B 試聽",
+  "export.abOriginal": "▶ 原音 A",
+  "export.abEnhanced": "✨ 淨化 B",
+  "export.abStop": "⏹ 停止",
+  "export.abLoading": "載入中…",
+  "clip.abTitle": "✨ 人聲淨化 A/B"
 }

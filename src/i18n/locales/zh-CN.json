@@ -490,5 +490,11 @@
   "voice.unsupported": "当前使用 {{model}}，不支持行内标签，系统会自动过滤。要使用 [laughs] / [whispers] 等标签，请在偏好设置切换至 eleven_v3。",
   "settings.copySuccess": "已复制：{{label}}",
   "settings.copyFailed": "复制失败，请手动全选复制",
-  "update.failed": "检查更新失败：{{error}}"
+  "update.failed": "检查更新失败：{{error}}",
+  "export.abPreviewLabel": "A/B 试听",
+  "export.abOriginal": "▶ 原音 A",
+  "export.abEnhanced": "✨ 净化 B",
+  "export.abStop": "⏹ 停止",
+  "export.abLoading": "加载中…",
+  "clip.abTitle": "✨ 人声净化 A/B"
 }

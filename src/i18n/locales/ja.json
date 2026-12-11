@@ -490,5 +490,11 @@
   "voice.unsupported": "{{model}} はインラインタグ非対応のため自動除去されます。[laughs] などを使うには設定で eleven_v3 に切り替えてください。",
   "settings.copySuccess": "コピーしました：{{label}}",
   "settings.copyFailed": "コピーに失敗しました。手動でコピーしてください",
-  "update.failed": "更新確認に失敗：{{error}}"
+  "update.failed": "更新確認に失敗：{{error}}",
+  "export.abPreviewLabel": "A/B 試聴",
+  "export.abOriginal": "▶ 原音 A",
+  "export.abEnhanced": "✨ 強化 B",
+  "export.abStop": "⏹ 停止",
+  "export.abLoading": "読み込み中…",
+  "clip.abTitle": "✨ 音声クリーンアップ A/B"
 }

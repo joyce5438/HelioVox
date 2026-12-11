@@ -70,6 +70,20 @@ impl SharedState {
 }
 
 #[tauri::command]
+async fn preview_voice_enhance(clip_path: String, mode: String, trim_start_sec: f64, trim_end_sec: f64, source_duration_sec: f64, speed: f64) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        use std::hash::{Hash, Hasher};
+        let cache = storage::app_support_dir().join("cache");
+        std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        clip_path.hash(&mut hash); mode.hash(&mut hash);
+        for x in [trim_start_sec, trim_end_sec, source_duration_sec, speed] { x.to_bits().hash(&mut hash); }
+        let path = cache.join(format!("vocal-preview-{:016x}.wav", hash.finish()));
+        audio::preview_vocal_cleanup(&clip_path, &mode, trim_start_sec, trim_end_sec, source_duration_sec, speed, &path)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn get_project(state: State<'_, SharedState>) -> Project {
     state.project.lock().unwrap().clone()
 }
@@ -1508,6 +1522,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            preview_voice_enhance,
             get_project,
             update_project,
             list_projects,

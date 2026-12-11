@@ -490,5 +490,11 @@
   "voice.unsupported": "{{model}} no admite etiquetas en línea y las elimina automáticamente. Cambia a eleven_v3 en Preferencias para usar [laughs] o [whispers].",
   "settings.copySuccess": "Copiado: {{label}}",
   "settings.copyFailed": "No se pudo copiar; selecciona y copia manualmente",
-  "update.failed": "Error al buscar actualizaciones: {{error}}"
+  "update.failed": "Error al buscar actualizaciones: {{error}}",
+  "export.abPreviewLabel": "Escucha A/B",
+  "export.abOriginal": "▶ Original A",
+  "export.abEnhanced": "✨ Mejorado B",
+  "export.abStop": "⏹ Detener",
+  "export.abLoading": "Cargando…",
+  "clip.abTitle": "✨ Limpieza vocal A/B"
 }

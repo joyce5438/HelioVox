@@ -490,5 +490,11 @@
   "voice.unsupported": "{{model}} does not support inline tags; they are filtered automatically. Switch to eleven_v3 in Preferences to use tags such as [laughs] or [whispers].",
   "settings.copySuccess": "Copied: {{label}}",
   "settings.copyFailed": "Copy failed; select and copy manually",
-  "update.failed": "Update check failed: {{error}}"
+  "update.failed": "Update check failed: {{error}}",
+  "export.abPreviewLabel": "A/B preview",
+  "export.abOriginal": "▶ Original (A)",
+  "export.abEnhanced": "✨ Enhanced (B)",
+  "export.abStop": "⏹ Stop",
+  "export.abLoading": "Loading…",
+  "clip.abTitle": "✨ Vocal Cleanup A/B"
 }

@@ -490,5 +490,11 @@
   "voice.unsupported": "{{model}}은 인라인 태그를 지원하지 않아 자동으로 제거됩니다. [laughs] 등의 태그는 환경설정에서 eleven_v3로 전환하세요.",
   "settings.copySuccess": "복사됨: {{label}}",
   "settings.copyFailed": "복사 실패. 직접 선택하여 복사하세요",
-  "update.failed": "업데이트 확인 실패: {{error}}"
+  "update.failed": "업데이트 확인 실패: {{error}}",
+  "export.abPreviewLabel": "A/B 미리 듣기",
+  "export.abOriginal": "▶ 원음 A",
+  "export.abEnhanced": "✨ 개선 B",
+  "export.abStop": "⏹ 정지",
+  "export.abLoading": "불러오는 중…",
+  "clip.abTitle": "✨ 음성 정리 A/B"
 }

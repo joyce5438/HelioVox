@@ -490,5 +490,11 @@
   "voice.unsupported": "{{model}} ne prend pas en charge les balises intégrées, qui sont filtrées. Passez à eleven_v3 dans les préférences pour utiliser [laughs] ou [whispers].",
   "settings.copySuccess": "Copié : {{label}}",
   "settings.copyFailed": "Échec de la copie ; sélectionnez et copiez manuellement",
-  "update.failed": "Échec de la recherche de mises à jour : {{error}}"
+  "update.failed": "Échec de la recherche de mises à jour : {{error}}",
+  "export.abPreviewLabel": "Écoute A/B",
+  "export.abOriginal": "▶ Original A",
+  "export.abEnhanced": "✨ Amélioré B",
+  "export.abStop": "⏹ Arrêter",
+  "export.abLoading": "Chargement…",
+  "clip.abTitle": "✨ Nettoyage vocal A/B"
 }

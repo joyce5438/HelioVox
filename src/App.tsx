@@ -59,7 +59,7 @@ import { CostEstimateModal } from "./components/CostEstimateModal";
 import { ExportModal } from "./components/ExportModal";
 import { ImportScriptModal } from "./components/ImportScriptModal";
 import { PronunciationModal } from "./components/PronunciationModal";
-import { WaveformBars } from "./components/WaveformBars";
+import { WaveformCanvas } from "./components/WaveformCanvas";
 import type {
   AppSettings,
   CostEstimate,
@@ -406,6 +406,48 @@ function HelioVoxInner({
   const timecodeElRef = useRef<HTMLSpanElement | null>(null);
   const lanesScrollRef = useRef<HTMLDivElement | null>(null);
   const trackHeadersRef = useRef<HTMLDivElement | null>(null);
+  const scriptListScrollRef = useRef<HTMLDivElement | null>(null);
+  const rowHeightsRef = useRef(new Map<string, number>());
+  const rowObserverRef = useRef<ResizeObserver | null>(null);
+  const [rowVersion, setRowVersion] = useState(0);
+  const [scriptViewport, setScriptViewport] = useState({ top: 0, height: 600 });
+  const [visible, setVisible] = useState({ left: 0, right: 1200 });
+  const scrollFrameRef = useRef(0);
+  const scriptFrameRef = useRef(0);
+  const clipsByTrack = useMemo(() => {
+    const groups = new Map<string, TimelineClip[]>();
+    for (const clip of project?.clips ?? []) { const group = groups.get(clip.track_id) ?? []; group.push(clip); groups.set(clip.track_id, group); }
+    return groups;
+  }, [project?.clips]);
+  const offsets = useMemo(() => {
+    const result = [0];
+    for (const line of project?.lines ?? []) result.push(result[result.length - 1] + (rowHeightsRef.current.get(line.id) ?? 140) + 8);
+    return result;
+  }, [project?.lines, rowVersion]);
+  const offsetsRef = useRef(offsets);
+  offsetsRef.current = offsets;
+  const virtualScript = (project?.lines.length ?? 0) > 40;
+  const startIndex = offsets.findIndex((x) => x > scriptViewport.top);
+  const scriptStart = virtualScript ? Math.max(0, (startIndex < 0 ? offsets.length - 1 : startIndex - 1) - 8) : 0;
+  const endIndex = offsets.findIndex((x) => x > scriptViewport.top + scriptViewport.height);
+  const scriptEnd = virtualScript ? Math.min(project?.lines.length ?? 0, (endIndex < 0 ? offsets.length - 1 : endIndex) + 8) : (project?.lines.length ?? 0);
+  useEffect(() => {
+    const lanes = lanesScrollRef.current, list = scriptListScrollRef.current;
+    const updateLanes = () => { if (lanes) setVisible(v => Math.abs(v.left - lanes.scrollLeft) > 40 || v.right - v.left !== lanes.clientWidth ? { left: lanes.scrollLeft, right: lanes.scrollLeft + lanes.clientWidth } : v); };
+    const updateList = () => { if (list) setScriptViewport({ top: list.scrollTop, height: list.clientHeight }); };
+    const observer = new ResizeObserver(() => { updateLanes(); updateList(); });
+    if (lanes) observer.observe(lanes); if (list) observer.observe(list);
+    rowObserverRef.current = new ResizeObserver(entries => { let changed = false; for (const entry of entries) { const id = (entry.target as HTMLElement).dataset.lineId; const h = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height; if (id && Math.abs((rowHeightsRef.current.get(id) ?? 0) - h) > 0.5) { rowHeightsRef.current.set(id, h); changed = true; } } if (changed) setRowVersion(v => v + 1); });
+    updateLanes(); updateList();
+    return () => { observer.disconnect(); rowObserverRef.current?.disconnect(); rowObserverRef.current = null; cancelAnimationFrame(scrollFrameRef.current); cancelAnimationFrame(scriptFrameRef.current); };
+  }, [viewMode, !!project]);
+
+  useEffect(() => {
+    const observer = rowObserverRef.current;
+    if (!observer) return;
+    observer.disconnect();
+    scriptListScrollRef.current?.querySelectorAll("[data-line-id]").forEach(node => observer.observe(node));
+  });
   const [settingsSavedVisible, setSettingsSavedVisible] = useState<boolean>(false);
   const [settingsSavedFading, setSettingsSavedFading] = useState<boolean>(false);
   const settingsSavedTimerRef = useRef<number | null>(null);
@@ -992,6 +1034,11 @@ function HelioVoxInner({
   // Export & Settings form
   const [exportFormat, setExportFormat] = useState<"mp3" | "m4a" | "wav">("mp3");
   const [exportLufs, setExportLufs] = useState(true);
+  const enhancePreviewCacheRef = useRef(new Map<string, string>());
+  const enhanceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const enhanceRequestRef = useRef(0);
+  const [auditionEnhanceMode, setAuditionEnhanceMode] = useState<"orig" | "broadcast" | "ai_denoise" | null>(null);
+  const [auditionEnhanceLoading, setAuditionEnhanceLoading] = useState(false);
   const [voiceEnhance, setVoiceEnhance] = useState<"off" | "broadcast" | "ai_denoise">("off");
   const [exportSrt, setExportSrt] = useState(true);
   const [srtMaxChars, setSrtMaxChars] = useState(14);
@@ -1229,6 +1276,31 @@ function HelioVoxInner({
     }
   };
 
+  const stopEnhanceAudition = () => {
+    enhanceRequestRef.current++;
+    const audio = enhanceAudioRef.current;
+    if (audio) { audio.pause(); releaseWindowsAudio(audio); if (IS_MAC) audio.src = ""; }
+    enhanceAudioRef.current = null; setAuditionEnhanceMode(null); setAuditionEnhanceLoading(false);
+  };
+  const handleAuditionVoiceEnhance = async (clip: TimelineClip, mode: "orig" | "broadcast" | "ai_denoise") => {
+    stopEnhanceAudition(); const request = enhanceRequestRef.current;
+    setAuditionEnhanceMode(mode); setAuditionEnhanceLoading(true);
+    try {
+      const speed = getClipEffSpeed(clip);
+      const key = JSON.stringify([clip.id, clip.file_path, mode, clip.trim_start_sec, clip.trim_end_sec, clip.source_duration_sec, speed]);
+      let path = clip.file_path;
+      if (mode !== "orig") {
+        path = enhancePreviewCacheRef.current.get(key) ?? await invoke<string>("preview_voice_enhance", { clipPath: clip.file_path, mode, trimStartSec: clip.trim_start_sec, trimEndSec: clip.trim_end_sec, sourceDurationSec: clip.source_duration_sec, speed });
+        enhancePreviewCacheRef.current.set(key, path);
+      }
+      if (request !== enhanceRequestRef.current) return;
+      const audio = new Audio(convertFileSrc(path)); enhanceAudioRef.current = audio;
+      if (mode === "orig") { audio.currentTime = clip.trim_start_sec; audio.playbackRate = speed; audio.ontimeupdate = () => { if (audio.currentTime >= Math.min(clip.source_duration_sec - clip.trim_end_sec, clip.trim_start_sec + 12 * speed)) stopEnhanceAudition(); }; }
+      audio.onended = () => stopEnhanceAudition();
+      await audio.play(); if (request === enhanceRequestRef.current) setAuditionEnhanceLoading(false);
+    } catch (error) { if (request === enhanceRequestRef.current) { stopEnhanceAudition(); showToast(String(error)); } }
+  };
+
   const stopPlayback = useCallback(() => {
     setIsPlaying(false);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -1461,8 +1533,9 @@ function HelioVoxInner({
         activeSpeakingLineRef.current = speakingNow;
         setActiveSpeakingLineId(speakingNow);
         if (speakingNow) {
-          const el = document.querySelector(`[data-line-id="${speakingNow}"]`);
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          const list = scriptListScrollRef.current;
+          const index = project.lines.findIndex(line => line.id === speakingNow);
+          if (list && index >= 0) { const top = offsetsRef.current[index]; const bottom = offsetsRef.current[index + 1]; if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: Math.max(0, top - list.clientHeight / 3), behavior: "smooth" }); }
         }
       }
 
@@ -5315,8 +5388,10 @@ function HelioVoxInner({
             </div>
           </div>
 
-          <div className="script-list">
-            {project.lines.map((line, index) => {
+          <div className="script-list" ref={scriptListScrollRef} onScroll={e => { const node = e.currentTarget; if (!scriptFrameRef.current) scriptFrameRef.current = requestAnimationFrame(() => { scriptFrameRef.current = 0; setScriptViewport({ top: node.scrollTop, height: node.clientHeight }); }); }}>
+            {virtualScript && scriptStart > 0 && <div style={{ height: Math.max(0, offsets[scriptStart] - 8), flexShrink: 0 }} />}
+            {project.lines.slice(scriptStart, scriptEnd).map((line, relativeIndex) => {
+              const index = relativeIndex + scriptStart;
               const track = project.tracks.find((t) => t.id === line.track_id);
               const clip = project.clips.find((c) => c.line_id === line.id);
               const isSelected = selectedLineId === line.id;
@@ -5325,6 +5400,7 @@ function HelioVoxInner({
                 <div
                   key={line.id}
                   data-line-id={line.id}
+                  ref={node => { if (node) rowObserverRef.current?.observe(node); }}
                   className={`script-row ${isSelected ? "selected" : ""} ${
                     activeSpeakingLineId === line.id ? "speaking" : ""
                   } ${aiGlowingId === line.id ? "ai-glow-pulse" : ""}`}
@@ -5466,6 +5542,7 @@ function HelioVoxInner({
                 </div>
               );
             })}
+            {virtualScript && scriptEnd < project.lines.length && <div style={{ height: Math.max(0, offsets[project.lines.length] - offsets[scriptEnd] - 8), flexShrink: 0 }} />}
           </div>
         </div>
 
@@ -5872,6 +5949,7 @@ function HelioVoxInner({
                 </span>
               </div>
 
+              {project.tracks.find(track => track.id === selectedClip.track_id)?.kind === "speaker" && <div className="inspector-card" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}><strong>{t("clip.abTitle")}</strong>{(["orig", "broadcast", "ai_denoise"] as const).map(mode => <button key={mode} className={`tag-chip ${auditionEnhanceMode === mode ? "btn-active" : ""}`} onClick={() => void handleAuditionVoiceEnhance(selectedClip, mode)}>{mode === "orig" ? t("export.abOriginal") : t(mode === "broadcast" ? "export.voiceEnhanceBroadcast" : "export.voiceEnhanceAi")}</button>)}<button className="btn btn-sm" onClick={stopEnhanceAudition}>{t("export.abStop")}</button>{auditionEnhanceLoading && t("export.abLoading")}</div>}
               {/* Volume */}
               <div className="slider-row">
                 <span>{t("clip.volume")}: <strong>{Math.round(selectedClip.gain * 100)}%</strong></span>
@@ -6595,6 +6673,7 @@ function HelioVoxInner({
             ref={lanesScrollRef}
             onScroll={(e) => {
               const sc = e.currentTarget;
+              if (!scrollFrameRef.current) scrollFrameRef.current = requestAnimationFrame(() => { scrollFrameRef.current = 0; setVisible(v => Math.abs(v.left - sc.scrollLeft) > 40 || v.right - v.left !== sc.clientWidth ? { left: sc.scrollLeft, right: sc.scrollLeft + sc.clientWidth } : v); });
               if (trackHeadersRef.current && Math.abs(trackHeadersRef.current.scrollTop - sc.scrollTop) > 1) {
                 trackHeadersRef.current.scrollTop = sc.scrollTop;
               }
@@ -6616,17 +6695,17 @@ function HelioVoxInner({
                 style={{ cursor: "ew-resize" }}
                 onMouseDown={startRulerScrub}
               >
-                {subTicks.map((s) => (
+                {subTicks.filter(s => s * pxPerSec >= visible.left - 300 && s * pxPerSec <= visible.right + 300).map((s) => (
                   <div key={`sub-${s}`} className="ruler-sub-tick" style={{ left: s * pxPerSec }} />
                 ))}
-                {minorTicks.map((s) => (
+                {minorTicks.filter(s => s * pxPerSec >= visible.left - 300 && s * pxPerSec <= visible.right + 300).map((s) => (
                   <div
                     key={`min-${s}`}
                     className="ruler-minor-tick"
                     style={{ left: s * pxPerSec, height: 9 }}
                   />
                 ))}
-                {majorTicks.map((s) => (
+                {majorTicks.filter(s => s * pxPerSec >= visible.left - 300 && s * pxPerSec <= visible.right + 300).map((s) => (
                   <div key={`maj-${s}`} className="ruler-tick" style={{ left: s * pxPerSec }}>
                     {formatTimecode(s).slice(0, 5)}
                   </div>
@@ -6634,7 +6713,7 @@ function HelioVoxInner({
               </div>
 
               {project.tracks.map((track) => {
-                const trackClips = project.clips.filter((c) => c.track_id === track.id);
+                const trackClips = clipsByTrack.get(track.id) ?? [];
                 return (
                   <div
                     key={track.id}
@@ -6661,6 +6740,7 @@ function HelioVoxInner({
                       const left = clip.start_sec * pxPerSec;
                       const width = Math.max(26, effDur * pxPerSec);
                       const isSel = selectedClipId === clip.id;
+                      if (!isSel && (left + width < visible.left - 600 || left > visible.right + 600)) return null;
                       const fadeInPx = Math.min(width * 0.48, Math.max(0, clip.fade_in_sec * pxPerSec));
                       const fadeOutPx = Math.min(width * 0.48, Math.max(0, clip.fade_out_sec * pxPerSec));
                       const gainTopPct = Math.max(6, Math.min(92, (1 - Math.min(1.5, Math.max(0, clip.gain)) / 1.5) * 86 + 6));
@@ -6762,7 +6842,7 @@ function HelioVoxInner({
                               <span className="clip-speed-badge">{effSpeed.toFixed(2)}x</span>
                             )}
                           </div>
-                          <WaveformBars peaks={clip.peaks} />
+                          <WaveformCanvas peaks={clip.peaks} width={width} />
                           <div
                             className="trim-handle right"
                             onMouseDown={(e) => startClipDrag(e, clip, "trim-right")}
@@ -7634,6 +7714,11 @@ function HelioVoxInner({
           setExportLufs={setExportLufs}
           voiceEnhance={voiceEnhance}
           setVoiceEnhance={setVoiceEnhance}
+          sampleClipName={(() => { const speakerIds = new Set(project.tracks.filter(track => track.kind === "speaker").map(track => track.id)); return (selectedClip && speakerIds.has(selectedClip.track_id) ? selectedClip : project.clips.find(clip => speakerIds.has(clip.track_id)))?.label ?? null; })()}
+          auditionMode={auditionEnhanceMode}
+          auditionLoading={auditionEnhanceLoading}
+          onAudition={mode => { const speakerIds = new Set(project.tracks.filter(track => track.kind === "speaker").map(track => track.id)); const clip = selectedClip && speakerIds.has(selectedClip.track_id) ? selectedClip : project.clips.find(item => speakerIds.has(item.track_id)); if (clip) void handleAuditionVoiceEnhance(clip, mode); }}
+          onStopAudition={stopEnhanceAudition}
           exportSrt={exportSrt}
           setExportSrt={setExportSrt}
           srtMaxChars={srtMaxChars}
@@ -7671,8 +7756,9 @@ function HelioVoxInner({
           setMetaTrack={(v) => void commitProject({ ...project, meta_track: v }, false)}
           metaComment={project.meta_comment || ""}
           setMetaComment={(v) => void commitProject({ ...project, meta_comment: v }, false)}
-          onClose={() => setActiveModal(null)}
+          onClose={() => { stopEnhanceAudition(); setActiveModal(null); }}
           onExport={() => {
+            stopEnhanceAudition();
             void flushProjectSave().then(() => handleExport());
           }}
         />

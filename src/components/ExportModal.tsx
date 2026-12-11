@@ -8,6 +8,11 @@ interface ExportModalProps {
   setExportFormat: (fmt: "mp3" | "m4a" | "wav") => void;
   exportLufs: boolean;
   setExportLufs: (v: boolean) => void;
+  sampleClipName: string | null;
+  auditionMode: "orig" | "broadcast" | "ai_denoise" | null;
+  auditionLoading: boolean;
+  onAudition: (mode: "orig" | "broadcast" | "ai_denoise") => void;
+  onStopAudition: () => void;
   voiceEnhance: "off" | "broadcast" | "ai_denoise";
   setVoiceEnhance: (v: "off" | "broadcast" | "ai_denoise") => void;
   exportSrt: boolean;
@@ -49,6 +54,7 @@ export const ExportModal = React.memo(function ExportModal({
   setExportLufs,
   voiceEnhance,
   setVoiceEnhance,
+  sampleClipName, auditionMode, auditionLoading, onAudition, onStopAudition,
   exportSrt,
   setExportSrt,
   srtMaxChars,
@@ -268,6 +274,46 @@ export const ExportModal = React.memo(function ExportModal({
           </select>
         </div>
         <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{t("export.voiceEnhanceHint")}</div>
+        {voiceEnhance !== "off" && sampleClipName !== null && (
+          <div
+            className="inspector-card"
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 6,
+              padding: "8px 10px",
+              fontSize: 12,
+            }}
+          >
+            <span style={{ fontWeight: 600, marginRight: 4, maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {t("export.abPreviewLabel")} · {sampleClipName}
+            </span>
+            <button
+              type="button"
+              className={`tag-chip ${auditionMode === "orig" ? "btn-active" : ""}`}
+              onClick={() => onAudition("orig")}
+            >
+              {t("export.abOriginal")}
+            </button>
+            <button
+              type="button"
+              className={`tag-chip ${auditionMode === voiceEnhance ? "btn-active" : ""}`}
+              onClick={() => onAudition(voiceEnhance)}
+            >
+              {t("export.abEnhanced")}
+            </button>
+            {auditionMode !== null && (
+              <button type="button" className="btn btn-sm" onClick={onStopAudition}>
+                {t("export.abStop")}
+              </button>
+            )}
+            {auditionLoading && (
+              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{t("export.abLoading")}</span>
+            )}
+          </div>
+        )}
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
           <input
             type="checkbox"
