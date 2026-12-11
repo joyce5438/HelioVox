@@ -110,6 +110,7 @@ struct McpSettingsPatchReq {
     elevenlabs_similarity: Option<f64>,
     elevenlabs_style: Option<f64>,
     elevenlabs_speed: Option<f64>,
+    pronunciation_rules: Option<Vec<crate::models::PronunciationRule>>,
     default_gap_sec: Option<f64>,
     theme: Option<String>,
     locale: Option<String>,
@@ -533,6 +534,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                     "has_fish_api_key": !s.fish_api_key.trim().is_empty(),
                     "has_elevenlabs_api_key": !s.elevenlabs_api_key.trim().is_empty(),
                     "elevenlabs_model": s.elevenlabs_model,
+                    "pronunciation_rules": s.pronunciation_rules,
                     "has_freesound_api_key": !s.freesound_api_key.trim().is_empty(),
                     "update_feed_url": s.update_feed_url
                 })))
@@ -563,6 +565,7 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Some(esim) = req.elevenlabs_similarity { s.elevenlabs_similarity = esim.clamp(0.0, 1.0); }
                 if let Some(esty) = req.elevenlabs_style { s.elevenlabs_style = esty.clamp(0.0, 1.0); }
                 if let Some(espd) = req.elevenlabs_speed { s.elevenlabs_speed = espd.clamp(0.7, 1.2); }
+                if let Some(pr) = req.pronunciation_rules { s.pronunciation_rules = pr; }
                 if let Some(g) = req.default_gap_sec { s.default_gap_sec = g; }
                 if let Some(t) = req.theme { s.theme = t; }
                 if let Some(l) = req.locale { s.locale = l; }
@@ -1328,9 +1331,13 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Err(e) = check_mcp_access(&st, &headers) {
                     return e;
                 }
-                let api_key = st.settings.lock().unwrap().api_key.clone();
+                let (api_key, el_key) = {
+                    let s = st.settings.lock().unwrap();
+                    (s.api_key.clone(), s.elevenlabs_api_key.clone())
+                };
                 let asset = match run_ai_music_generation(
                     &api_key,
+                    &el_key,
                     req.model.as_deref().unwrap_or("lyria-3-clip-preview"),
                     &req.prompt,
                     req.title.as_deref(),

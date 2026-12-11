@@ -1,5 +1,6 @@
 import React from "react";
 import { ExternalLink, RefreshCw, Sun, X } from "lucide-react";
+import { IS_MAC } from "../platform";
 import type { UpdateCheckResult } from "../types";
 
 interface AboutModalProps {
@@ -41,7 +42,7 @@ export const AboutModal = React.memo(function AboutModal({
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em" }}>HelioVox</div>
           <div style={{ fontSize: 12.5, color: "var(--text-muted)", fontWeight: 600 }}>
-            Version {version} (macOS Native · Apple Silicon / Universal)
+            Version {version} ({IS_MAC ? "macOS Native · Apple Silicon / Universal" : "Windows Native · x64"})
           </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
             {t("app.tagline")}

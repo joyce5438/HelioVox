@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### 原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
+### 原生 macOS 與 Windows 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
 **14 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 配樂 · 52 項即時 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/4%20大主力%20TTS%20引擎-Gemini%20%C2%B7%20Seed%20%C2%B7%20Fish%20%C2%B7%20ElevenLabs-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20項即時工具-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/授權-禁止商用%20Non--Commercial-EF4444?style=for-the-badge)](../LICENSE)
@@ -27,11 +28,16 @@
 
 製作高品質 AI Podcast、配音解說與影片旁白，不該被迫在零散的 Python 腳本、雜亂的 WAV 資料夾與對不齊的字幕檔之間來回切換。
 
-**HelioVox** 是一款輕快流暢的 **原生 macOS（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
+**HelioVox** 是一款輕快流暢的 **原生 macOS 與 Windows（Rust + Tauri v2）** 多軌廣播製作工作站，深度整合 **Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音樂生成** 與 **Model Context Protocol（MCP）** —— 讓你在精緻的 **Apple Liquid Glass + Y2K 廣播控台** 介面裡直覺剪輯，同時讓 Claude、Antigravity、Cursor、Codex 等 AI 代理直接在同一條時間軸上即時協作。
 
 ---
 
 ## 核心特色
+
+- **ElevenLabs v4 與 ElevenLabs Music v2**：生成語音與配樂。
+- **跨語發音檢查**：內建 28,729 筆台灣／中國大陸用語差異字典、年份偵測與個人規則；只修改 TTS 發音稿，不影響字幕。
+- **M4A 匯出**支援封面與完整 ID3／MP4 中繼資料；智慧 WAV 對齊 SRT 分段提供精簡／標準模式，可選擇移除句尾標點。
+- **原生 macOS Universal 與 Windows x64**：Windows 內建 FFmpeg，執行時不跳出主控台視窗。
 
 ### 🌐 一鍵劇本多語翻譯 ＋ 多語語音克隆（同一份劇本，24+ 國語言發聲）
 - **一鍵轉換為其他語言**：無論在**編輯區**或**專案大廳**，點擊 **`🌐 多語版`** 即可用同一把 `GEMINI_API_KEY` 透過 **Gemini 3.8 Flash** 將整份劇本翻譯成 **24+ 種 Gemini TTS 原生支援語言**（英、中、日、韓、西、法、德、泰、越等）。
@@ -82,9 +88,13 @@
 
 ---
 
-## 快速開始（macOS）
+## 快速開始（macOS／Windows）
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.5.7_universal.dmg`**（或 **`HelioVox-1.5.7-macOS-universal.zip`**）。
+**Windows：** 從 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載並執行 **`HelioVox_1.6.0_x64-setup.exe`**，內含 FFmpeg。首次啟動若出現 Windows SmartScreen 警告，請點選 **「更多資訊」→「仍要執行」**。
+
+**macOS:**
+
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.6.0_universal.dmg`**（或 **`HelioVox-1.6.0-macOS-universal.zip`**）。
 2. 將 **HelioVox.app** 拖進 `/Applications` 並開啟。
 3. 打開 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`（若已透過 `gemini-api` CLI 存入 macOS 鑰匙圈將自動偵測）。
 4. 選用：到 **偏好設定 → MCP 與 AI 代理** 一鍵複製 `mcp_config.json` 貼入 Claude／Cursor／Antigravity！

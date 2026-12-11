@@ -63,7 +63,7 @@ body,
   height: 100%;
   width: 100%;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", sans-serif;
   color: var(--text-primary);
   background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
@@ -73,7 +73,7 @@ body,
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 10px 14px 12px;
+  padding: 0 14px 12px;
   gap: 10px;
 }
 
@@ -101,9 +101,15 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px 8px 78px; /* space for macOS traffic lights */
+  margin: 0 -14px;
+  padding: 0 18px 0 84px; /* fused macOS unified toolbar aligned with trafficLightPosition y=26 */
   gap: 12px;
-  min-height: 54px;
+  height: 52px;
+  min-height: 52px;
+  border-radius: 0;
+  border-top: none;
+  border-left: none;
+  border-right: none;
   user-select: none;
 }
 
@@ -890,8 +896,11 @@ body,
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 12px 24px 24px;
+  padding: 0 24px 24px;
   gap: 18px;
+}
+.hub-shell > .topbar {
+  margin: 0 -24px;
 }
 .hub-content {
   flex: 1;
@@ -2144,3 +2153,22 @@ button:not(:disabled):active {
   color: #7c3aed;
   background: rgba(124, 58, 237, 0.08);
 }
+
+/* Allow translated labels to wrap within preference and pronunciation controls. */
+.i18n-settings .seg-btn,
+.i18n-pron-tabs .seg-btn {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.i18n-settings select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+html.os-windows .topbar { padding: 0 18px; }
+html.os-windows ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.os-windows ::-webkit-scrollbar-track { background: rgba(120, 90, 40, 0.08); }
+html.os-windows ::-webkit-scrollbar-thumb { background: rgba(120, 90, 40, 0.35); border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
+html.os-windows[data-theme="dark"] ::-webkit-scrollbar-track { background: rgba(255, 220, 150, 0.06); }
+html.os-windows[data-theme="dark"] ::-webkit-scrollbar-thumb { background-color: rgba(255, 220, 150, 0.32); }

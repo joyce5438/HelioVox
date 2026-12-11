@@ -12,10 +12,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { useI18n } from "../i18n";
+import { IS_MAC } from "../platform";
 import type { CustomEngine, CustomVoice, Track } from "../types";
 import "./custom-engines.css";
 
-const templates = ["kokoro", "mlx", "qwen", "custom"] as const;
+const templates: readonly CustomEngine["template"][] = IS_MAC
+  ? ["kokoro", "mlx", "qwen", "custom"]
+  : ["kokoro", "qwen", "custom"];
 const names: Record<CustomEngine["template"], string> = {
   kokoro: "Kokoro",
   mlx: "MLX-Audio",

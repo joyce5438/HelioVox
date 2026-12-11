@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### Studio macOS natif multipiste de voix IA, musique et podcast
+### Studio natif macOS et Windows multipiste de voix IA, musique et podcast
 **DMG Universal macOS 14 Mo · App native (Rust/Tauri, zéro Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria · 52 outils MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voix%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Outils%20Live-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -24,6 +25,11 @@
 ---
 
 ## Fonctionnalités clés
+
+- **ElevenLabs v4 et ElevenLabs Music v2** pour générer voix et musique.
+- **Vérificateur de prononciation entre langues** : dictionnaire intégré de 28 729 différences entre Taïwan et la Chine continentale, détection des années et règles personnelles ; seul le texte TTS est modifié, sans toucher aux sous-titres.
+- **Export M4A** avec pochette et métadonnées ID3/MP4 complètes ; segmentation SRT intelligente alignée sur le WAV, en modes compact ou standard, avec suppression facultative de la ponctuation finale.
+- **macOS Universal et Windows x64 natifs** : FFmpeg est inclus sous Windows, sans fenêtre de console intempestive.
 
 ### 🌐 Traduction multilingue en un clic ＋ Clonage vocal multilingue
 - **Un seul script → 24+ langues avec les mêmes voix** : Cliquez sur **`🌐 Traduire`** depuis le studio ou l'accueil pour traduire l'intégralité de votre script en **24+ langues Gemini 3.8 TTS** via **Gemini 3.8 Flash** avec votre même `GEMINI_API_KEY`.
@@ -49,9 +55,13 @@
 
 ---
 
-## Démarrage rapide (macOS)
+## Démarrage rapide (macOS / Windows)
 
-1. Téléchargez **`HelioVox_1.5.7_universal.dmg`** (ou **`HelioVox-1.5.7-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+**Windows :** Téléchargez et exécutez **`HelioVox_1.6.0_x64-setup.exe`** depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) ; FFmpeg est inclus. Si Windows SmartScreen affiche un avertissement au premier lancement, cliquez sur **Informations complémentaires → Exécuter quand même**.
+
+**macOS:**
+
+1. Téléchargez **`HelioVox_1.6.0_universal.dmg`** (ou **`HelioVox-1.6.0-macOS-universal.zip`**) depuis [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Glissez **HelioVox.app** dans `/Applications` et lancez l'application.
 3. Saisissez votre `GEMINI_API_KEY` dans **Préférences (`Cmd+,`)**.
 

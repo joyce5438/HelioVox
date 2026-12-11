@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### ネイティブ macOS マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
+### ネイティブ macOS・Windows マルチトラック AI 音声・BGM・ポッドキャスト制作スタジオ
 **14 MB Universal macOS DMG · ネイティブ Rust/Tauri アプリ（Electron 不要）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 音楽 · 52 ツール MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -27,11 +28,16 @@
 
 スタジオ品質の AI ポッドキャスト・ナレーション・動画吹き替えを、散らかった API スクリプトや WAV フォルダに悩まされずに制作できます。
 
-**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
+**HelioVox** は **Rust + Tauri v2** 製の超軽量ネイティブ macOS・Windows マルチトラック音声制作スタジオです。**Google Gemini 3.8 Flash TTS**、**ByteDance Seed TTS 3.0**、**Fish Audio S3 Pro**、**ElevenLabs**、**Google Lyria AI 音楽生成**、**Model Context Protocol（MCP）** を統合し、美しい **Apple Liquid Glass** UI 上で Claude・Antigravity・Cursor・Codex とリアルタイムに共同制作できます。
 
 ---
 
 ## 主な機能
+
+- 音声生成の **ElevenLabs v4** と音楽生成の **ElevenLabs Music v2**。
+- **言語間発音チェッカー**：台湾・中国大陸の用語差 28,729 件の内蔵辞書、年号検出、個人ルールに対応。TTS テキストのみを編集し、字幕は変更しません。
+- **M4A 書き出し**、カバーアートと完全な ID3／MP4 メタデータに対応。WAV に合わせたスマート SRT 分割はコンパクト／標準モードと末尾句読点の削除に対応。
+- **ネイティブ macOS Universal／Windows x64**：Windows には FFmpeg を同梱し、コンソールウィンドウは表示されません。
 
 ### 🌐 ワンクリック多言語台本翻訳 ＋ 多言語ボイスクローン（1つの台本を 24+ 言語で発声）
 - **1つの台本 → 24+ 言語に即変換**：編集画面やプロジェクトハブの **`🌐 多言語化`** から、既存の `GEMINI_API_KEY` を使って **Gemini 3.8 Flash** で台本全体を 24 以上の言語へ一括翻訳。
@@ -62,9 +68,13 @@
 
 ---
 
-## クイックスタート（macOS）
+## クイックスタート（macOS／Windows）
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.5.7_universal.dmg`**（または **`HelioVox-1.5.7-macOS-universal.zip`**）をダウンロード。
+**Windows：** [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.6.0_x64-setup.exe`** をダウンロードして実行します。FFmpeg は同梱されています。初回起動時に Windows SmartScreen の警告が表示された場合は、**「詳細情報」→「実行」**を選択してください。
+
+**macOS:**
+
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) から **`HelioVox_1.6.0_universal.dmg`**（または **`HelioVox-1.6.0-macOS-universal.zip`**）をダウンロード。
 2. **HelioVox.app** を `/Applications` にドラッグして起動。
 3. **環境設定（`Cmd+,`）→ AI エンジン＆キー** で `GEMINI_API_KEY` を設定。
 

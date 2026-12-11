@@ -1,0 +1,48 @@
+{
+  "app": {
+    "macOSPrivateApi": false,
+    "windows": [
+      {
+        "transparent": false,
+        "decorations": true,
+        "titleBarStyle": "Visible",
+        "hiddenTitle": false,
+        "title": "HelioVox",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "bin/ffmpeg.exe": "bin/ffmpeg.exe",
+      "bin/ffprobe.exe": "bin/ffprobe.exe",
+      "bin/heliovox-mcp.exe": "heliovox-mcp.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "TradChinese",
+          "SimpChinese",
+          "Japanese",
+          "Korean",
+          "Spanish",
+          "French"
+        ],
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}

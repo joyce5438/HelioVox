@@ -1,7 +1,6 @@
 use crate::models::VoiceProfile;
 use base64::Engine;
 use serde_json::{json, Value};
-use std::process::Command;
 
 pub fn prebuilt_seed_voices() -> Vec<VoiceProfile> {
     let items = [
@@ -286,7 +285,7 @@ pub async fn synthesize_seed_wav(
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         let tmp_mp3 = format!("{out_owned}.seed.mp3");
         std::fs::write(&tmp_mp3, &mp3_bytes).map_err(|e| format!("寫入暫存 MP3 失敗: {e}"))?;
-        let status_ff = Command::new(crate::audio::ffmpeg_bin())
+        let status_ff = crate::audio::hidden_command(crate::audio::ffmpeg_bin())
             .args(["-y", "-i", &tmp_mp3, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", &out_owned])
             .output()
             .map_err(|e| format!("FFmpeg 轉檔失敗: {e}"))?;

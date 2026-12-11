@@ -3,18 +3,40 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
 
-pub fn ffmpeg_bin() -> &'static str {
-    if Path::new("/opt/homebrew/bin/ffmpeg").exists() {
-        "/opt/homebrew/bin/ffmpeg"
-    } else if Path::new("/usr/local/bin/ffmpeg").exists() {
-        "/usr/local/bin/ffmpeg"
-    } else {
-        "ffmpeg"
+pub fn hidden_command<S: AsRef<std::ffi::OsStr>>(program: S) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(program);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
     }
+    command
 }
 
+fn media_binary(name: &str) -> std::path::PathBuf {
+    #[cfg(target_os = "macos")]
+    for prefix in ["/opt/homebrew/bin", "/usr/local/bin"] {
+        let path = Path::new(prefix).join(name);
+        if path.exists() { return path; }
+    }
+    let filename = if cfg!(target_os = "windows") { format!("{name}.exe") } else { name.to_string() };
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for relative in ["bin", "resources/bin", "resources", ""] {
+                let path = dir.join(relative).join(&filename);
+                if path.exists() { return path; }
+            }
+        }
+    }
+    filename.into()
+}
+
+pub fn ffmpeg_bin() -> std::path::PathBuf { media_binary("ffmpeg") }
+pub fn ffprobe_bin() -> std::path::PathBuf { media_binary("ffprobe") }
+
 pub fn convert_to_24k_mono_wav(input: &str, output: &str) -> Result<(), String> {
-    let status = Command::new(ffmpeg_bin())
+    let status = hidden_command(ffmpeg_bin())
         .args([
             "-y",
             "-i",
@@ -357,7 +379,349 @@ fn format_srt_time(sec: f64) -> String {
     format!("{hours:02}:{mins:02}:{secs:02},{ms:03}")
 }
 
-pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> {
+fn visual_char_width(s: &str) -> f64 {
+    s.chars()
+        .map(|c| {
+            if c.is_ascii() {
+                0.45
+            } else {
+                1.0
+            }
+        })
+        .sum()
+}
+
+fn speaking_weight(s: &str) -> f64 {
+    let mut w: f64 = 0.0;
+    for c in s.chars() {
+        if c.is_whitespace() {
+            w += 0.15;
+        } else if matches!(c, '。' | '！' | '？' | '!' | '?' | '；' | ';') {
+            w += 1.2;
+        } else if matches!(c, '，' | ',' | '、' | '：' | ':' | '—') {
+            w += 0.7;
+        } else if c.is_ascii() {
+            w += 0.42;
+        } else {
+            w += 1.0;
+        }
+    }
+    w.max(0.5)
+}
+
+fn strip_trailing_srt_punct(s: &str) -> String {
+    s.trim()
+        .trim_end_matches(|c: char| matches!(c, '，' | '。' | '、' | '；' | '：' | ',' | '.' | ';'))
+        .trim()
+        .to_string()
+}
+
+fn split_by_delimiters(text: &str, delims: &[char]) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut buf = String::new();
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        buf.push(c);
+        // Handle em-dash pair "——" as a single break
+        if c == '—' && i + 1 < chars.len() && chars[i + 1] == '—' && delims.contains(&'—') {
+            buf.push(chars[i + 1]);
+            i += 2;
+            let trimmed = buf.trim().to_string();
+            if !trimmed.is_empty() {
+                parts.push(trimmed);
+            }
+            buf.clear();
+            continue;
+        }
+        if delims.contains(&c) {
+            // Keep closing quotes attached to the preceding clause
+            while i + 1 < chars.len()
+                && matches!(chars[i + 1], '」' | '』' | '”' | '"' | '）' | ')' | '》')
+            {
+                i += 1;
+                buf.push(chars[i]);
+            }
+            let trimmed = buf.trim().to_string();
+            if !trimmed.is_empty() {
+                parts.push(trimmed);
+            }
+            buf.clear();
+        }
+        i += 1;
+    }
+    let tail = buf.trim().to_string();
+    if !tail.is_empty() {
+        parts.push(tail);
+    }
+    parts
+}
+
+fn hard_split_balanced(text: &str, max_width: f64) -> Vec<String> {
+    let total = visual_char_width(text);
+    if total <= max_width + 0.5 {
+        return vec![text.trim().to_string()];
+    }
+    // Prefer splitting at ASCII whitespace for English/Latin text
+    if text.contains(' ') {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        if words.len() > 1 {
+            let mut out = Vec::new();
+            let mut cur = String::new();
+            for w in words {
+                let candidate = if cur.is_empty() {
+                    w.to_string()
+                } else {
+                    format!("{cur} {w}")
+                };
+                if !cur.is_empty() && visual_char_width(&candidate) > max_width {
+                    out.push(cur);
+                    cur = w.to_string();
+                } else {
+                    cur = candidate;
+                }
+            }
+            if !cur.is_empty() {
+                out.push(cur);
+            }
+            if out.len() > 1 {
+                return out;
+            }
+        }
+    }
+    let chunks = (total / max_width).ceil().max(2.0) as usize;
+    let target = total / (chunks as f64);
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut cur_w = 0.0;
+    for c in text.chars() {
+        let cw = if c.is_ascii() { 0.45 } else { 1.0 };
+        if !cur.is_empty() && cur_w + cw > target + 0.3 && out.len() + 1 < chunks {
+            out.push(cur.trim().to_string());
+            cur = String::new();
+            cur_w = 0.0;
+        }
+        cur.push(c);
+        cur_w += cw;
+    }
+    if !cur.trim().is_empty() {
+        out.push(cur.trim().to_string());
+    }
+    out
+}
+
+pub(crate) fn split_subtitle_segments(
+    text: &str,
+    max_cjk_chars: usize,
+    strip_trailing_punct: bool,
+) -> Vec<String> {
+    let clean = text.trim();
+    if clean.is_empty() {
+        return Vec::new();
+    }
+    if max_cjk_chars == 0 {
+        let single = if strip_trailing_punct {
+            strip_trailing_srt_punct(clean)
+        } else {
+            clean.to_string()
+        };
+        return vec![single];
+    }
+    let max_w = (max_cjk_chars as f64).max(6.0);
+
+    // 1. Primary split on strong sentence boundaries
+    let primary = split_by_delimiters(clean, &['。', '！', '？', '!', '?', '；', ';', '—']);
+    // 2. Secondary split on commas/colons for clauses still longer than max_w
+    let mut pieces = Vec::new();
+    for seg in primary {
+        if visual_char_width(&seg) <= max_w {
+            pieces.push(seg);
+        } else {
+            let sub = split_by_delimiters(&seg, &['，', ',', '、', '：', ':']);
+            for s in sub {
+                if visual_char_width(&s) <= max_w {
+                    pieces.push(s);
+                } else {
+                    pieces.extend(hard_split_balanced(&s, max_w));
+                }
+            }
+        }
+    }
+
+    // 3. Greedily pack short adjacent pieces up to max_w (avoiding over-fragmentation)
+    let mut packed: Vec<String> = Vec::new();
+    for p in pieces {
+        if let Some(last) = packed.last_mut() {
+            let ends_strong = last.ends_with(|c: char| matches!(c, '。' | '！' | '？' | '!' | '?'));
+            let combined_w = visual_char_width(last) + visual_char_width(&p);
+            if !ends_strong && combined_w <= max_w {
+                if last.chars().last().is_some_and(|c| c.is_ascii_alphanumeric())
+                    && p.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+                {
+                    last.push(' ');
+                }
+                last.push_str(&p);
+                continue;
+            }
+        }
+        packed.push(p);
+    }
+
+    // 4. Merge tiny trailing orphan (<= 3 CJK chars) into previous cue if reasonable
+    if packed.len() >= 2 {
+        let last_w = visual_char_width(packed.last().unwrap());
+        let prev_w = visual_char_width(&packed[packed.len() - 2]);
+        if last_w <= 3.0 && prev_w + last_w <= max_w + 3.5 {
+            let tail = packed.pop().unwrap();
+            let prev = packed.last_mut().unwrap();
+            prev.push_str(&tail);
+        }
+    }
+
+    if strip_trailing_punct {
+        packed
+            .into_iter()
+            .map(|s| strip_trailing_srt_punct(&s))
+            .filter(|s| !s.is_empty())
+            .collect()
+    } else {
+        packed
+    }
+}
+
+/// Computes a 10ms RMS energy envelope for the trimmed portion of a WAV clip,
+/// then snaps each estimated subtitle boundary to the nearest natural speech pause (energy valley).
+fn compute_wav_rms_envelope(
+    wav_path: &str,
+    trim_start_sec: f64,
+    trim_end_sec: f64,
+    hop_sec: f64,
+) -> Option<Vec<f32>> {
+    let reader = hound::WavReader::open(wav_path).ok()?;
+    let spec = reader.spec();
+    let sr = spec.sample_rate as usize;
+    let ch = spec.channels.max(1) as usize;
+    if sr == 0 {
+        return None;
+    }
+    let mono: Vec<f32> = match spec.sample_format {
+        hound::SampleFormat::Int => {
+            let max_v = ((1i64 << (spec.bits_per_sample.saturating_sub(1))) as f32).max(1.0);
+            let samples: Vec<i32> = reader.into_samples::<i32>().filter_map(Result::ok).collect();
+            samples
+                .chunks(ch)
+                .map(|frame| {
+                    let sum: f32 = frame.iter().map(|&s| s as f32 / max_v).sum();
+                    sum / ch as f32
+                })
+                .collect()
+        }
+        hound::SampleFormat::Float => {
+            let samples: Vec<f32> = reader.into_samples::<f32>().filter_map(Result::ok).collect();
+            samples
+                .chunks(ch)
+                .map(|frame| frame.iter().sum::<f32>() / ch as f32)
+                .collect()
+        }
+    };
+    let start_idx = ((trim_start_sec.max(0.0)) * sr as f64).round() as usize;
+    let trim_e_samples = ((trim_end_sec.max(0.0)) * sr as f64).round() as usize;
+    let end_idx = mono.len().saturating_sub(trim_e_samples);
+    if end_idx <= start_idx + sr / 20 {
+        return None;
+    }
+    let slice = &mono[start_idx..end_idx];
+    let hop = ((sr as f64) * hop_sec).round().max(1.0) as usize;
+    let mut env = Vec::with_capacity(slice.len() / hop + 1);
+    for chunk in slice.chunks(hop) {
+        let mse: f32 = chunk.iter().map(|&x| x * x).sum::<f32>() / chunk.len() as f32;
+        env.push(mse.sqrt());
+    }
+    Some(env)
+}
+
+pub(crate) fn align_segment_boundaries(
+    segments: &[String],
+    clip_start: f64,
+    clip_dur: f64,
+    wav_path: &str,
+    trim_start_sec: f64,
+    trim_end_sec: f64,
+    eff_speed: f64,
+) -> Vec<(f64, f64)> {
+    let n = segments.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    if n == 1 {
+        return vec![(clip_start, clip_start + clip_dur)];
+    }
+
+    let weights: Vec<f64> = segments.iter().map(|s| speaking_weight(s)).collect();
+    let total_w: f64 = weights.iter().sum::<f64>().max(1.0);
+
+    let hop_sec = 0.01; // 10ms resolution in source audio
+    let env = compute_wav_rms_envelope(wav_path, trim_start_sec, trim_end_sec, hop_sec);
+
+    let mut cuts: Vec<f64> = Vec::with_capacity(n + 1);
+    cuts.push(0.0);
+    let mut acc_w = 0.0;
+    for i in 0..(n - 1) {
+        acc_w += weights[i];
+        let est_t = clip_dur * (acc_w / total_w);
+        let left_span = est_t - *cuts.last().unwrap();
+        let right_span = clip_dur - est_t;
+        let search_rad = (left_span.min(right_span) * 0.35).min(0.65);
+
+        let snapped_t = if let Some(ref rms) = env {
+            let lo = (est_t - search_rad).max(*cuts.last().unwrap() + 0.25);
+            let hi = (est_t + search_rad).min(clip_dur - 0.25 * ((n - 1 - i) as f64));
+            if hi > lo + 0.03 {
+                // Convert playback offset -> source offset using eff_speed
+                let idx_lo = ((lo * eff_speed) / hop_sec).floor().max(0.0) as usize;
+                let idx_hi = (((hi * eff_speed) / hop_sec).ceil() as usize).min(rms.len().saturating_sub(1));
+                let mut best_idx = ((est_t * eff_speed) / hop_sec).round() as usize;
+                let mut best_score = f64::INFINITY;
+                for idx in idx_lo..=idx_hi {
+                    // 3-frame smoothed RMS to ignore single-sample spikes
+                    let prev = rms[idx.saturating_sub(1)] as f64;
+                    let cur = rms[idx] as f64;
+                    let next = rms[(idx + 1).min(rms.len() - 1)] as f64;
+                    let smoothed = (prev + cur + next) / 3.0;
+                    let t_cand = (idx as f64 * hop_sec) / eff_speed;
+                    let dist_norm = (t_cand - est_t).abs() / search_rad.max(0.05);
+                    // Low RMS wins strongly; slight distance tie-breaker keeps flat silence near est_t
+                    let score = smoothed + dist_norm * 0.015;
+                    if score < best_score {
+                        best_score = score;
+                        best_idx = idx;
+                    }
+                }
+                ((best_idx as f64 * hop_sec) / eff_speed).clamp(lo, hi)
+            } else {
+                est_t
+            }
+        } else {
+            est_t
+        };
+        cuts.push(snapped_t);
+    }
+    cuts.push(clip_dur);
+
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        out.push((clip_start + cuts[i], clip_start + cuts[i + 1]));
+    }
+    out
+}
+
+pub fn export_srt_file(
+    project: &Project,
+    srt_path: &str,
+    max_cjk_chars: usize,
+    strip_trailing_punct: bool,
+) -> Result<(), String> {
     let track_map: HashMap<&str, (&str, bool, bool, f64)> = project
         .tracks
         .iter()
@@ -390,8 +754,16 @@ pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> 
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
+    // Only prepend speaker name when there are 2+ distinct active speakers (keeps solo narrations clean!)
+    let distinct_speakers: std::collections::HashSet<&str> = voice_clips
+        .iter()
+        .map(|c| c.track_id.as_str())
+        .collect();
+    let multi_speaker = distinct_speakers.len() > 1;
+
     let mut out = String::new();
-    for (idx, clip) in voice_clips.iter().enumerate() {
+    let mut cue_idx = 1usize;
+    for clip in &voice_clips {
         let track_spd = track_map
             .get(clip.track_id.as_str())
             .map(|(_, _, _, spd)| *spd)
@@ -400,25 +772,49 @@ pub fn export_srt_file(project: &Project, srt_path: &str) -> Result<(), String> 
         let raw_dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
         let dur = (raw_dur / eff_speed).max(0.05);
         let start = clip.start_sec.max(0.0);
-        let end = start + dur;
         let speaker = track_map
             .get(clip.track_id.as_str())
             .map(|(n, _, _, _)| *n)
             .unwrap_or("");
-        let line_text = if speaker.is_empty() {
-            clip.display_text.trim().to_string()
-        } else {
-            format!("{speaker}：{}", clip.display_text.trim())
-        };
-        out.push_str(&format!(
-            "{}\n{} --> {}\n{}\n\n",
-            idx + 1,
-            format_srt_time(start),
-            format_srt_time(end),
-            line_text
-        ));
+
+        let segments = split_subtitle_segments(&clip.display_text, max_cjk_chars, strip_trailing_punct);
+        let spans = align_segment_boundaries(
+            &segments,
+            start,
+            dur,
+            &clip.file_path,
+            clip.trim_start_sec,
+            clip.trim_end_sec,
+            eff_speed,
+        );
+
+        for (seg_i, (seg_text, (s, e))) in segments.into_iter().zip(spans.into_iter()).enumerate() {
+            let line_text = if multi_speaker && seg_i == 0 && !speaker.is_empty() {
+                format!("{speaker}：{seg_text}")
+            } else {
+                seg_text
+            };
+            out.push_str(&format!(
+                "{cue_idx}\n{} --> {}\n{line_text}\n\n",
+                format_srt_time(s),
+                format_srt_time(e),
+            ));
+            cue_idx += 1;
+        }
     }
     std::fs::write(srt_path, out).map_err(|e| format!("write srt failed: {e}"))
+}
+
+struct ExportMediaMeta<'a> {
+    cover_image_path: Option<&'a str>,
+    title: Option<&'a str>,
+    artist: Option<&'a str>,
+    album: Option<&'a str>,
+    album_artist: Option<&'a str>,
+    genre: Option<&'a str>,
+    year: Option<&'a str>,
+    track: Option<&'a str>,
+    comment: Option<&'a str>,
 }
 
 fn mix_clips_with_ffmpeg(
@@ -426,6 +822,7 @@ fn mix_clips_with_ffmpeg(
     output_path: &str,
     format: &str,
     normalize_lufs: bool,
+    meta: &ExportMediaMeta<'_>,
 ) -> Result<f64, String> {
     if clips.is_empty() {
         return Err("沒有可匯出的有效音訊片段".to_string());
@@ -492,10 +889,37 @@ fn mix_clips_with_ffmpeg(
     mix_expr.push_str("[outa]");
     filter_parts.push(mix_expr);
 
+    let supports_cover = matches!(format, "mp3" | "m4a");
+    let cover_input_idx: Option<usize> = if supports_cover {
+        meta.cover_image_path
+            .map(str::trim)
+            .filter(|p| !p.is_empty() && Path::new(p).exists())
+            .map(|cover_path| {
+                let idx = mix_count;
+                args.push("-i".to_string());
+                args.push(cover_path.to_string());
+                idx
+            })
+    } else {
+        None
+    };
+
     args.push("-filter_complex".to_string());
     args.push(filter_parts.join(";"));
     args.push("-map".to_string());
     args.push("[outa]".to_string());
+    if let Some(cidx) = cover_input_idx {
+        args.push("-map".to_string());
+        args.push(format!("{cidx}:v:0"));
+        args.push("-c:v".to_string());
+        args.push("copy".to_string());
+        args.push("-disposition:v:0".to_string());
+        args.push("attached_pic".to_string());
+        args.push("-metadata:s:v".to_string());
+        args.push("title=Album cover".to_string());
+        args.push("-metadata:s:v".to_string());
+        args.push("comment=Cover (front)".to_string());
+    }
     args.push("-ar".to_string());
     args.push("48000".to_string());
     if format == "mp3" {
@@ -503,13 +927,37 @@ fn mix_clips_with_ffmpeg(
         args.push("libmp3lame".to_string());
         args.push("-b:a".to_string());
         args.push("192k".to_string());
+        args.push("-id3v2_version".to_string());
+        args.push("3".to_string());
+    } else if format == "m4a" {
+        args.push("-c:a".to_string());
+        args.push("aac".to_string());
+        args.push("-b:a".to_string());
+        args.push("192k".to_string());
+        args.push("-movflags".to_string());
+        args.push("+faststart".to_string());
     } else {
         args.push("-c:a".to_string());
         args.push("pcm_s16le".to_string());
     }
+    for (k, v) in [
+        ("title", meta.title),
+        ("artist", meta.artist),
+        ("album", meta.album),
+        ("album_artist", meta.album_artist),
+        ("genre", meta.genre),
+        ("date", meta.year),
+        ("track", meta.track),
+        ("comment", meta.comment),
+    ] {
+        if let Some(val) = v.map(str::trim).filter(|s| !s.is_empty()) {
+            args.push("-metadata".to_string());
+            args.push(format!("{k}={val}"));
+        }
+    }
     args.push(output_path.to_string());
 
-    let out = Command::new(ffmpeg_bin())
+    let out = hidden_command(ffmpeg_bin())
         .args(&args)
         .output()
         .map_err(|e| format!("ffmpeg mix launch failed: {e}"))?;
@@ -537,13 +985,29 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
         }
     }
 
-    let total_dur =
-        mix_clips_with_ffmpeg(&active_clips, &req.output_path, &req.format, req.normalize_lufs)?;
+    let media_meta = ExportMediaMeta {
+        cover_image_path: req.cover_image_path.as_deref().or(project.cover_image_path.as_deref()),
+        title: req.meta_title.as_deref().or(project.meta_title.as_deref()).or(Some(project.name.as_str())),
+        artist: req.meta_artist.as_deref().or(project.meta_artist.as_deref()),
+        album: req.meta_album.as_deref().or(project.meta_album.as_deref()),
+        album_artist: req.meta_album_artist.as_deref().or(project.meta_album_artist.as_deref()),
+        genre: req.meta_genre.as_deref().or(project.meta_genre.as_deref()),
+        year: req.meta_year.as_deref().or(project.meta_year.as_deref()),
+        track: req.meta_track.as_deref().or(project.meta_track.as_deref()),
+        comment: req.meta_comment.as_deref().or(project.meta_comment.as_deref()),
+    };
+    let total_dur = mix_clips_with_ffmpeg(
+        &active_clips,
+        &req.output_path,
+        &req.format,
+        req.normalize_lufs,
+        &media_meta,
+    )?;
 
     let srt_path = if req.export_srt {
         let p = Path::new(&req.output_path).with_extension("srt");
         let ps = p.to_string_lossy().to_string();
-        export_srt_file(project, &ps)?;
+        export_srt_file(project, &ps, req.srt_max_chars, req.srt_strip_trailing_punct)?;
         Some(ps)
     } else {
         None
@@ -577,7 +1041,7 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
                 .collect();
             let sp = parent.join(format!("{stem_prefix}_stem_{safe_name}.{}", req.format));
             let sps = sp.to_string_lossy().to_string();
-            let _ = mix_clips_with_ffmpeg(&t_clips, &sps, &req.format, req.normalize_lufs)?;
+            let _ = mix_clips_with_ffmpeg(&t_clips, &sps, &req.format, req.normalize_lufs, &media_meta)?;
             stem_paths.push(sps);
         }
     }
@@ -588,4 +1052,58 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
         stem_paths,
         total_duration_sec: total_dur,
     })
+}
+
+#[cfg(test)]
+mod srt_tests {
+    use super::*;
+
+    #[test]
+    fn smart_srt_splits_long_cjk_sentence_and_strips_punct() {
+        let txt = "心理學家的研究發現，收藏行為能給悲傷的人帶來安慰。當人們感到失去或傷痛時，就會寄情於收藏。";
+        let segs = split_subtitle_segments(txt, 14, true);
+        assert!(segs.len() >= 3);
+        for s in &segs {
+            assert!(!s.ends_with('，') && !s.ends_with('。'));
+            assert!(visual_char_width(s) <= 17.5);
+        }
+        let unsplit = split_subtitle_segments(txt, 0, false);
+        assert_eq!(unsplit.len(), 1);
+        assert_eq!(unsplit[0], txt);
+    }
+
+    #[test]
+    fn wav_valley_alignment_snaps_cut_to_actual_silence_gap() {
+        // Build a 2.0s mono 24kHz WAV with loud speech [0.0..0.7s], silence [0.7..0.9s], loud speech [0.9..2.0s]
+        let wav_path = std::env::temp_dir().join(format!("hvox_srt_valley_{}.wav", uuid::Uuid::new_v4()));
+        {
+            let mut w = hound::WavWriter::create(
+                &wav_path,
+                hound::WavSpec {
+                    channels: 1,
+                    sample_rate: 24_000,
+                    bits_per_sample: 16,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )
+            .unwrap();
+            for i in 0..48_000 {
+                let t = i as f64 / 24_000.0;
+                let sample = if t >= 0.70 && t <= 0.90 {
+                    0i16
+                } else {
+                    ((t * 440.0 * std::f64::consts::TAU).sin() * 12000.0) as i16
+                };
+                w.write_sample(sample).unwrap();
+            }
+            w.finalize().unwrap();
+        }
+        // Proportional estimate for equal-length segments would be 1.0s, but true pause is at 0.80s
+        let segs = vec!["第一段人聲內容".to_string(), "第二段人聲內容".to_string()];
+        let spans = align_segment_boundaries(&segs, 0.0, 2.0, &wav_path.to_string_lossy(), 0.0, 0.0, 1.0);
+        assert_eq!(spans.len(), 2);
+        let cut = spans[0].1;
+        assert!(cut >= 0.68 && cut <= 0.92, "expected cut near 0.80s silence gap, got {cut}");
+        let _ = std::fs::remove_file(wav_path);
+    }
 }

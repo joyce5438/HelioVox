@@ -5,6 +5,30 @@ use crate::models::{
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// Replace a file, preserving the previous destination if replacement fails.
+pub fn replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    #[cfg(not(target_os = "windows"))]
+    { std::fs::rename(src, dst) }
+    #[cfg(target_os = "windows")]
+    {
+        match std::fs::rename(src, dst) {
+            Ok(()) => Ok(()),
+            Err(error) if !dst.exists() => Err(error),
+            Err(_) => {
+                let backup = dst.with_file_name(format!(".{}.{}.bak", dst.file_name().unwrap_or_default().to_string_lossy(), uuid::Uuid::new_v4()));
+                std::fs::rename(dst, &backup)?;
+                match std::fs::rename(src, dst) {
+                    Ok(()) => { let _ = std::fs::remove_file(backup); Ok(()) }
+                    Err(error) => {
+                        std::fs::rename(&backup, dst).map_err(|restore| std::io::Error::new(restore.kind(), format!("replacement failed: {error}; backup restore failed: {restore}; backup: {}", backup.display())))?;
+                        Err(error)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Crash-safe atomic file write: writes to a unique sibling `.tmp` file, flushes to disk,
 /// then atomically renames over `path` so a crash or power loss can never truncate JSON data.
 pub fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
@@ -30,7 +54,7 @@ pub fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(e.to_string());
     }
-    if let Err(e) = std::fs::rename(&tmp_path, path) {
+    if let Err(e) = replace_file(&tmp_path, path) {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(e.to_string());
     }
@@ -38,7 +62,7 @@ pub fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
 }
 
 pub fn app_support_dir() -> PathBuf {
-    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("/tmp"));
+    let base = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
     let dir = base.join("HelioVox");
     let _ = std::fs::create_dir_all(dir.join("voices"));
     let _ = std::fs::create_dir_all(dir.join("projects"));
@@ -285,6 +309,15 @@ pub fn default_project() -> Project {
         ],
         lines,
         clips: Vec::new(),
+        cover_image_path: None,
+        meta_title: None,
+        meta_artist: None,
+        meta_album: None,
+        meta_album_artist: None,
+        meta_genre: None,
+        meta_year: None,
+        meta_track: None,
+        meta_comment: None,
     };
     let _ = save_project(&p);
     p
@@ -463,6 +496,15 @@ pub fn create_blank_project(name: &str) -> Result<Project, String> {
             active_take_id: None,
         }],
         clips: Vec::new(),
+        cover_image_path: None,
+        meta_title: None,
+        meta_artist: None,
+        meta_album: None,
+        meta_album_artist: None,
+        meta_genre: None,
+        meta_year: None,
+        meta_track: None,
+        meta_comment: None,
     };
     save_project(&p)?;
     Ok(p)
@@ -756,6 +798,21 @@ pub fn estimate_cost(lines: &[&ScriptLine], model: &str) -> CostEstimate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replace_file_overwrites_existing_destination() {
+        let dir = std::env::temp_dir().join(format!("hvox_replace_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("new");
+        let dst = dir.join("old");
+        std::fs::write(&src, "new").unwrap();
+        std::fs::write(&dst, "old").unwrap();
+        replace_file(&src, &dst).unwrap();
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "new");
+        assert!(!src.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn atomic_write_replaces_file_without_leaving_tmp() {

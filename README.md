@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### Native macOS Multi-Track AI Voice, Music & Podcast Broadcast Studio
+### Native macOS & Windows Multi-Track AI Voice, Music & Podcast Broadcast Studio
 **14 MB Universal macOS DMG · Native Rust/Tauri App (Zero Electron Bloat) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria AI Music · 52-Tool Live MCP Server**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/4%20Flagship%20TTS%20Engines-Gemini%20%C2%B7%20Seed%20%C2%B7%20Fish%20%C2%B7%20ElevenLabs-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](LICENSE)
@@ -27,11 +28,16 @@
 
 Creating studio-grade AI podcasts, voiceovers, and video narrations shouldn't mean juggling raw API scripts, messy WAV folders, and broken subtitles.
 
-**HelioVox** is a lightning-fast **native macOS (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **ElevenLabs**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
+**HelioVox** is a lightning-fast **native macOS and Windows (Rust + Tauri v2)** multi-track broadcast workstation built around **Google Gemini 3.8 Flash TTS**, **ByteDance Seed TTS 3.0**, **Fish Audio S3 Pro**, **ElevenLabs**, **Google Lyria AI Music**, and **Model Context Protocol (MCP)** — letting you edit visually in a refined **Apple Liquid Glass + Y2K Broadcast** interface while AI agents (Claude, Antigravity, Cursor, Codex) co-produce live on the exact same timeline.
 
 ---
 
 ## Key Features
+
+- **ElevenLabs v4 and ElevenLabs Music v2** for voice and music generation.
+- **Cross-Language Pronunciation Checker**: built-in 28,729-entry Taiwan/Mainland difference dictionary, year detection, and personal rules; edits only TTS text, leaving subtitles unchanged.
+- **M4A export** with cover art and full ID3/MP4 metadata; smart WAV-aligned SRT segmentation in compact or standard mode, with optional trailing punctuation removal.
+- **Native macOS Universal and Windows x64**, with bundled FFmpeg and no console popups on Windows.
 
 ### 🌐 One-Click Multi-Language Script Translation & Multilingual Voice Cloning
 - **One Script → 24+ Languages in the Exact Same Voices**: Click **`🌐 Translate`** from any project in the **Studio** or **Project Hub** to translate your entire podcast script into **24+ Gemini TTS languages** (English, Mandarin, Japanese, Korean, Spanish, French, German, Thai, Vietnamese, and more) via **Gemini 3.8 Flash** using your same `GEMINI_API_KEY`.
@@ -83,9 +89,13 @@ Switch seamlessly between **English (Default)**, **繁體中文**, **简体中�
 
 ---
 
-## Quick Start (macOS)
+## Quick Start (macOS / Windows)
 
-1. Download **`HelioVox_1.5.7_universal.dmg`** (or **`HelioVox-1.5.7-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+**Windows:** Download and run **`HelioVox_1.6.0_x64-setup.exe`** from [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest); FFmpeg is bundled. On first launch, Windows SmartScreen may warn you: click **More info → Run anyway**.
+
+**macOS:**
+
+1. Download **`HelioVox_1.6.0_universal.dmg`** (or **`HelioVox-1.6.0-macOS-universal.zip`**) from the [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Drag **HelioVox.app** into `/Applications` and launch.
 3. Open **Preferences (`Cmd+,`) → AI Engines & Keys** and enter your `GEMINI_API_KEY` (auto-detected if stored in macOS Keychain via `gemini-api` CLI).
 4. Optional: Open **Preferences → MCP & AI Agents** to copy the ready-to-paste `mcp_config.json` for Claude / Cursor / Antigravity!

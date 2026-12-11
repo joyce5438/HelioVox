@@ -1,6 +1,34 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PronunciationRule {
+    pub term: String,
+    pub replacement: String,
+    #[serde(default)]
+    pub note: String,
+}
+
+fn default_pronunciation_rules() -> Vec<PronunciationRule> {
+    vec![
+        PronunciationRule {
+            term: "垃圾".to_string(),
+            replacement: "樂色".to_string(),
+            note: "台灣發音：ㄌㄜˋ ㄙㄜˋ".to_string(),
+        },
+        PronunciationRule {
+            term: "炸雞".to_string(),
+            replacement: "詐雞".to_string(),
+            note: "台灣發音：炸讀四聲".to_string(),
+        },
+        PronunciationRule {
+            term: "企業".to_string(),
+            replacement: "氣業".to_string(),
+            note: "台灣發音：企讀四聲".to_string(),
+        },
+    ]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub api_key: String,
     pub tts_model: String,
@@ -63,6 +91,8 @@ pub struct AppSettings {
     pub favorite_elevenlabs_voices: Option<Vec<String>>,
     #[serde(default)]
     pub custom_engines: Vec<CustomEngine>,
+    #[serde(default = "default_pronunciation_rules")]
+    pub pronunciation_rules: Vec<PronunciationRule>,
 }
 
 fn default_fish_model() -> String {
@@ -153,6 +183,7 @@ impl Default for AppSettings {
             elevenlabs_custom_voices: Vec::new(),
             favorite_elevenlabs_voices: None,
             custom_engines: Vec::new(),
+            pronunciation_rules: default_pronunciation_rules(),
         }
     }
 }
@@ -311,15 +342,59 @@ pub struct Project {
     pub tracks: Vec<Track>,
     pub lines: Vec<ScriptLine>,
     pub clips: Vec<TimelineClip>,
+    #[serde(default)]
+    pub cover_image_path: Option<String>,
+    #[serde(default)]
+    pub meta_title: Option<String>,
+    #[serde(default)]
+    pub meta_artist: Option<String>,
+    #[serde(default)]
+    pub meta_album: Option<String>,
+    #[serde(default)]
+    pub meta_album_artist: Option<String>,
+    #[serde(default)]
+    pub meta_genre: Option<String>,
+    #[serde(default)]
+    pub meta_year: Option<String>,
+    #[serde(default)]
+    pub meta_track: Option<String>,
+    #[serde(default)]
+    pub meta_comment: Option<String>,
+}
+
+fn default_srt_max_chars() -> usize {
+    16
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
     pub output_path: String,
-    pub format: String, // "wav" | "mp3"
+    pub format: String, // "wav" | "mp3" | "m4a"
     pub normalize_lufs: bool,
     pub export_srt: bool,
     pub export_stems: bool,
+    #[serde(default = "default_srt_max_chars")]
+    pub srt_max_chars: usize,
+    #[serde(default)]
+    pub srt_strip_trailing_punct: bool,
+    #[serde(default)]
+    pub cover_image_path: Option<String>,
+    #[serde(default)]
+    pub meta_title: Option<String>,
+    #[serde(default)]
+    pub meta_artist: Option<String>,
+    #[serde(default)]
+    pub meta_album: Option<String>,
+    #[serde(default)]
+    pub meta_album_artist: Option<String>,
+    #[serde(default)]
+    pub meta_genre: Option<String>,
+    #[serde(default)]
+    pub meta_year: Option<String>,
+    #[serde(default)]
+    pub meta_track: Option<String>,
+    #[serde(default)]
+    pub meta_comment: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

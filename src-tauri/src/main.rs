@@ -19,6 +19,7 @@ use models::{
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+#[cfg(target_os = "macos")]
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, State};
 
@@ -825,30 +826,51 @@ async fn insert_sound_asset(
 }
 
 pub(crate) async fn run_ai_music_generation(
-    api_key: &str,
+    gemini_api_key: &str,
+    elevenlabs_api_key: &str,
     model: &str,
     prompt: &str,
     title: Option<&str>,
     instrumental: bool,
     duration_sec: Option<f64>,
 ) -> Result<SoundAsset, String> {
-    let model_id = match model.trim() {
-        "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
-        _ => "lyria-3-clip-preview",
+    let trimmed_model = model.trim();
+    let is_elevenlabs_music = trimmed_model.starts_with("elevenlabs_music")
+        || trimmed_model == "music_v2"
+        || trimmed_model == "music_v1";
+    let model_id = if is_elevenlabs_music {
+        "ElevenLabs Music"
+    } else {
+        match trimmed_model {
+            "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
+            _ => "lyria-3-clip-preview",
+        }
     };
     let id = format!("ai-{}", &uuid::Uuid::new_v4().to_string()[..8]);
     let out_path = soundlib::ai_music_dir().join(format!("{id}.mp3"));
     let out_str = out_path.to_string_lossy().to_string();
 
-    let dur = gemini::generate_lyria_music(
-        api_key,
-        model_id,
-        prompt,
-        instrumental,
-        duration_sec,
-        &out_str,
-    )
-    .await?;
+    let dur = if is_elevenlabs_music {
+        elevenlabs::generate_elevenlabs_music(
+            elevenlabs_api_key,
+            trimmed_model,
+            prompt,
+            instrumental,
+            duration_sec,
+            &out_str,
+        )
+        .await?
+    } else {
+        gemini::generate_lyria_music(
+            gemini_api_key,
+            model_id,
+            prompt,
+            instrumental,
+            duration_sec,
+            &out_str,
+        )
+        .await?
+    };
 
     let display_name = match title.map(str::trim).filter(|s| !s.is_empty()) {
         Some(t) => t.to_string(),
@@ -893,9 +915,13 @@ async fn generate_ai_music(
     instrumental: Option<bool>,
     duration_sec: Option<f64>,
 ) -> Result<SoundAsset, String> {
-    let api_key = state.settings.lock().unwrap().api_key.clone();
+    let (gemini_key, el_key) = {
+        let s = state.settings.lock().unwrap();
+        (s.api_key.clone(), s.elevenlabs_api_key.clone())
+    };
     run_ai_music_generation(
-        &api_key,
+        &gemini_key,
+        &el_key,
         model.as_deref().unwrap_or("lyria-3-clip-preview"),
         &prompt,
         title.as_deref(),
@@ -1045,6 +1071,15 @@ pub(crate) async fn translate_project_core(
         tracks: next_tracks,
         lines: next_lines,
         clips: next_clips,
+        cover_image_path: source.cover_image_path.clone(),
+        meta_title: source.meta_title.clone(),
+        meta_artist: source.meta_artist.clone(),
+        meta_album: source.meta_album.clone(),
+        meta_album_artist: source.meta_album_artist.clone(),
+        meta_genre: source.meta_genre.clone(),
+        meta_year: source.meta_year.clone(),
+        meta_track: source.meta_track.clone(),
+        meta_comment: source.meta_comment.clone(),
     };
 
     storage::save_project(&new_project)?;
@@ -1180,7 +1215,7 @@ pub(crate) async fn run_update_check(feed_url: &str) -> UpdateCheckResult {
             current_version: APP_VERSION.to_string(),
             latest_version: APP_VERSION.to_string(),
             update_available: false,
-            release_notes: "當你正式發佈第一個 GitHub Release（例如 tag v1.2.0 並附上 .dmg/.app.tar.gz）後，所有用戶點選「檢查更新」即可自動偵測並一鍵下載新版。".to_string(),
+            release_notes: "當你正式發佈第一個 GitHub Release（例如 tag v1.6.0 並附上 .dmg / .exe）後，所有用戶點選「檢查更新」即可自動偵測並一鍵下載新版。".to_string(),
             download_url: String::new(),
             status_message: format!("目前已是最新版本 v{APP_VERSION}（尚未偵測到遠端公開 Release）"),
         };
@@ -1217,13 +1252,18 @@ pub(crate) async fn run_update_check(feed_url: &str) -> UpdateCheckResult {
         .get("assets")
         .and_then(|a| a.as_array())
         .and_then(|arr| {
-            arr.iter()
-                .find(|x| {
-                    x.get("name")
-                        .and_then(|n| n.as_str())
-                        .map(|s| s.ends_with(".dmg") || s.ends_with(".zip") || s.ends_with(".tar.gz"))
-                        .unwrap_or(false)
-                })
+            #[cfg(target_os = "windows")]
+            let asset = ["-setup.exe", ".exe", ".msi", ".zip"].iter().find_map(|suffix| {
+                arr.iter().find(|x| x.get("name").and_then(|n| n.as_str())
+                    .map(|s| s.to_ascii_lowercase().ends_with(suffix)).unwrap_or(false))
+            });
+            #[cfg(not(target_os = "windows"))]
+            let asset = arr.iter().find(|x| {
+                x.get("name").and_then(|n| n.as_str())
+                    .map(|s| s.ends_with(".dmg") || s.ends_with(".zip") || s.ends_with(".tar.gz"))
+                    .unwrap_or(false)
+            });
+            asset
                 .and_then(|x| x.get("browser_download_url"))
                 .and_then(|u| u.as_str())
         })
@@ -1261,15 +1301,37 @@ fn open_external_url(url: String) -> Result<(), String> {
     if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
         return Err("僅允許開啟 http/https 網址".to_string());
     }
-    std::process::Command::new("open")
-        .arg(trimmed)
-        .spawn()
+    #[cfg(target_os = "macos")]
+    let mut command = { let mut c = std::process::Command::new("open"); c.arg(trimmed); c };
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = crate::audio::hidden_command("rundll32");
+        c.args(["url.dll,FileProtocolHandler", trimmed]);
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = { let mut c = std::process::Command::new("xdg-open"); c.arg(trimmed); c };
+    command.spawn()
         .map_err(|e| format!("開啟瀏覽器失敗: {e}"))?;
     Ok(())
 }
 
 #[tauri::command]
 fn get_mcp_binary_path() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(parent) = exe.parent() {
+                for path in ["heliovox-mcp.exe", "bin/heliovox-mcp.exe", "resources/heliovox-mcp.exe"] {
+                    let candidate = parent.join(path);
+                    if candidate.exists() { return candidate.to_string_lossy().to_string(); }
+                }
+            }
+        }
+        "heliovox-mcp.exe".to_string()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
             let sibling = parent.join("heliovox-mcp");
@@ -1283,10 +1345,12 @@ fn get_mcp_binary_path() -> String {
         return app_bundle_path.to_string_lossy().to_string();
     }
     "heliovox-mcp".to_string()
+    }
 }
 
 // ---------- Local HTTP Live-Sync Bridge for MCP (127.0.0.1:17920) ----------
 
+#[cfg(target_os = "macos")]
 fn build_native_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let about_item = MenuItemBuilder::with_id("open_about", "關於 HelioVox").build(app)?;
     let check_updates_item = MenuItemBuilder::with_id("check_updates", "檢查更新…").build(app)?;
@@ -1418,12 +1482,15 @@ fn main() {
         .manage(shared.clone())
         .setup(move |app| {
             *shared.app_handle.lock().unwrap() = Some(app.handle().clone());
-            let menu = build_native_menu(app.handle())?;
-            app.set_menu(menu)?;
-            let handle = app.handle().clone();
-            app.on_menu_event(move |_app, event| {
-                let _ = handle.emit("menu-action", event.id().0.as_str());
-            });
+            #[cfg(target_os = "macos")]
+            {
+                let menu = build_native_menu(app.handle())?;
+                app.set_menu(menu)?;
+                let handle = app.handle().clone();
+                app.on_menu_event(move |_app, event| {
+                    let _ = handle.emit("menu-action", event.id().0.as_str());
+                });
+            }
             tauri::async_runtime::spawn(async move {
                 soundlib::ensure_builtin_sounds();
                 mcp_bridge::start_mcp_http_bridge(bridge_state).await;

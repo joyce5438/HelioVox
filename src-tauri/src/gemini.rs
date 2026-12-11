@@ -3,6 +3,7 @@ use crate::models::VoiceProfile;
 use base64::Engine;
 use serde_json::{json, Value};
 use std::path::Path;
+#[cfg(target_os = "macos")]
 use std::process::Command;
 
 pub fn decode_keychain_secret(raw: &str) -> String {
@@ -25,6 +26,7 @@ pub fn detect_keychain_api_key() -> Option<String> {
         }
     }
     // Check macOS keychain entry written by gemini-api CLI
+    #[cfg(target_os = "macos")]
     for service in ["gemini-api", "GEMINI_API_KEY"] {
         if let Ok(out) = Command::new("security")
             .args(["find-generic-password", "-s", service, "-w"])
@@ -211,14 +213,7 @@ fn find_audio_b64(v: &Value) -> Option<&str> {
 }
 
 fn probe_media_duration_sec(path: &str) -> Option<f64> {
-    let ffprobe = if Path::new("/opt/homebrew/bin/ffprobe").exists() {
-        "/opt/homebrew/bin/ffprobe"
-    } else if Path::new("/usr/local/bin/ffprobe").exists() {
-        "/usr/local/bin/ffprobe"
-    } else {
-        "ffprobe"
-    };
-    let out = Command::new(ffprobe)
+    let out = crate::audio::hidden_command(crate::audio::ffprobe_bin())
         .args([
             "-v",
             "error",
@@ -335,7 +330,7 @@ pub async fn generate_lyria_music(
                 let fade_d = (clamped * 0.14).clamp(0.4, 1.5);
                 let fade_st = (clamped - fade_d).max(0.0);
                 let af = format!("afade=t=out:st={fade_st:.3}:d={fade_d:.3}");
-                let out = Command::new(crate::audio::ffmpeg_bin())
+                let out = crate::audio::hidden_command(crate::audio::ffmpeg_bin())
                     .args([
                         "-y",
                         "-i",
@@ -361,11 +356,17 @@ pub async fn generate_lyria_music(
             }
         }
 
-        std::fs::rename(&raw_tmp, &out_owned)
-            .or_else(|_| {
-                std::fs::copy(&raw_tmp, &out_owned)?;
-                let _ = std::fs::remove_file(&raw_tmp);
-                Ok::<(), std::io::Error>(())
+        crate::storage::replace_file(Path::new(&raw_tmp), Path::new(&out_owned))
+            .or_else(|error| {
+                #[cfg(target_os = "windows")]
+                { Err(error) }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = error;
+                    std::fs::copy(&raw_tmp, &out_owned)?;
+                    let _ = std::fs::remove_file(&raw_tmp);
+                    Ok::<(), std::io::Error>(())
+                }
             })
             .map_err(|e| format!("儲存 AI 配樂檔案失敗: {e}"))?;
 

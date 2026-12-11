@@ -1,3 +1,4 @@
+import { IS_MAC } from "../platform";
 import React, { createContext, useContext, useMemo } from "react";
 import zhTW from "./locales/zh-TW.json";
 import zhCN from "./locales/zh-CN.json";
@@ -54,6 +55,35 @@ export function I18nProvider({
     const dict = DICTIONARIES[safeLocale];
     const t = (key: string, params?: Record<string, string | number>) => {
       let template = dict[key] ?? en[key as keyof typeof en] ?? zhTW[key as keyof typeof zhTW] ?? key;
+      if (!IS_MAC) {
+        if (key === "settings.geminiKey") {
+          const winGeminiLabels: Record<LocaleCode, string> = {
+            "zh-TW": "GEMINI_API_KEY（儲存於本機設定檔／環境變數）",
+            "zh-CN": "GEMINI_API_KEY（保存于本地配置／环境变量）",
+            en: "GEMINI_API_KEY (saved locally or via env var)",
+            ja: "GEMINI_API_KEY（ローカル設定／環境変数から読込）",
+            ko: "GEMINI_API_KEY (로컬 설정 / 환경 변수에서 불러옴)",
+            es: "GEMINI_API_KEY (guardada localmente o vía variable de entorno)",
+            fr: "GEMINI_API_KEY (stockée localement ou via variable d'environnement)",
+          };
+          template = winGeminiLabels[safeLocale];
+        } else {
+          template = template
+            .replaceAll("⌘", "Ctrl+")
+            .replaceAll("⌥ Option", "Alt")
+            .replaceAll("⌥", "Alt+")
+            .replaceAll("macOS", "Windows")
+            .replaceAll(".dmg", ".exe");
+          if (key === "export.coverHint") {
+            const explorer = safeLocale === "zh-TW" ? "檔案總管" : safeLocale === "zh-CN" ? "文件资源管理器" : "Explorer";
+            template = template.replaceAll("Finder", explorer);
+          } else if (key === "voices.localDesc") {
+            template = template
+              .replaceAll("Apple Silicon ", "")
+              .replaceAll("MLX Audio / ", "");
+          }
+        }
+      }
       if (params) {
         for (const [k, v] of Object.entries(params)) {
           template = template

@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### Estudio nativo de macOS multipista para voz IA, música y pódcast
+### Estudio nativo para macOS y Windows multipista para voz IA, música y pódcast
 **DMG Universal macOS de 14 MB · App nativa (Rust/Tauri, sin Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria · 52 herramientas MCP**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voces%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Herramientas-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -24,6 +25,11 @@
 ---
 
 ## Características principales
+
+- **ElevenLabs v4 y ElevenLabs Music v2** para generar voz y música.
+- **Corrector de pronunciación entre idiomas**: diccionario integrado de 28.729 diferencias entre Taiwán y China continental, detección de años y reglas personales; solo modifica el texto TTS, sin alterar los subtítulos.
+- **Exportación M4A** con portada y metadatos ID3/MP4 completos; segmentación inteligente de SRT alineada con WAV, con modos compacto/estándar y eliminación opcional de puntuación final.
+- **macOS Universal y Windows x64 nativos**: Windows incluye FFmpeg y no abre ventanas de consola.
 
 ### 🌐 Traducción multilingüe en un clic ＋ Clonación de voz multilingüe
 - **Un guion → 24+ idiomas con las mismas voces**: Haz clic en **`🌐 Traducir`** desde el estudio o el centro de proyectos para traducir todo tu guion a **24+ idiomas compatibles con Gemini 3.8 TTS** mediante **Gemini 3.8 Flash** usando tu misma `GEMINI_API_KEY`.
@@ -49,9 +55,13 @@
 
 ---
 
-## Inicio rápido (macOS)
+## Inicio rápido (macOS / Windows)
 
-1. Descarga **`HelioVox_1.5.7_universal.dmg`** (o **`HelioVox-1.5.7-macOS-universal.zip`**) desde [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
+**Windows:** Descarga y ejecuta **`HelioVox_1.6.0_x64-setup.exe`** desde [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest); incluye FFmpeg. Si Windows SmartScreen muestra una advertencia al iniciar por primera vez, haz clic en **Más información → Ejecutar de todas formas**.
+
+**macOS:**
+
+1. Descarga **`HelioVox_1.6.0_universal.dmg`** (o **`HelioVox-1.6.0-macOS-universal.zip`**) desde [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest).
 2. Arrastra **HelioVox.app** a `/Applications` y ábrela.
 3. Configura tu `GEMINI_API_KEY` en **Preferencias (`Cmd+,`)**.
 

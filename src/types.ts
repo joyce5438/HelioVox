@@ -2,6 +2,12 @@ export type TtsProvider = "gemini" | "seed" | "fish" | "elevenlabs" | `custom:${
 export interface CustomVoice { id: string; name: string; }
 export interface CustomEngine { id: string; name: string; template: "kokoro" | "mlx" | "qwen" | "openai" | "custom"; location: "local" | "cloud"; base_url: string; api_key: string; model: string; voices: CustomVoice[]; favorite_voice_ids: string[]; }
 
+export interface PronunciationRule {
+  term: string;
+  replacement: string;
+  note?: string;
+}
+
 export interface AppSettings {
   custom_engines?: CustomEngine[];
   api_key: string;
@@ -36,6 +42,7 @@ export interface AppSettings {
   elevenlabs_speed?: number;
   elevenlabs_custom_voices?: VoiceProfile[];
   favorite_elevenlabs_voices?: string[] | null;
+  pronunciation_rules?: PronunciationRule[];
 }
 
 export interface ElevenLabsVoiceItem {
@@ -157,6 +164,15 @@ export interface Project {
   tracks: Track[];
   lines: ScriptLine[];
   clips: TimelineClip[];
+  cover_image_path?: string | null;
+  meta_title?: string | null;
+  meta_artist?: string | null;
+  meta_album?: string | null;
+  meta_album_artist?: string | null;
+  meta_genre?: string | null;
+  meta_year?: string | null;
+  meta_track?: string | null;
+  meta_comment?: string | null;
 }
 
 export interface CostEstimate {

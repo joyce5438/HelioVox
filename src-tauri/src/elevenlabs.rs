@@ -1,7 +1,6 @@
 use crate::models::VoiceProfile;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::process::Command;
 
 const ELEVENLABS_API_BASE: &str = "https://api.elevenlabs.io/v1";
 
@@ -59,11 +58,15 @@ pub fn snap_v3_stability(stability: f64) -> f64 {
     }
 }
 
-/// Convert Gemini `<tags>` to ElevenLabs v3 `[bracket]` audio tags, or strip all built-in tags
+fn is_expressive_v3_or_v4(model_id: &str) -> bool {
+    let m = model_id.trim();
+    m.starts_with("eleven_v3") || m.starts_with("eleven_v4")
+}
+
+/// Convert Gemini `<tags>` to ElevenLabs v3/v4 `[bracket]` audio tags, or strip all built-in tags
 /// cleanly for v2 / v2.5 models (which do not support inline audio tags and would read them aloud).
 pub fn prepare_elevenlabs_text(raw: &str, model_id: &str) -> String {
-    let is_v3 = model_id.trim().starts_with("eleven_v3");
-    if !is_v3 {
+    if !is_expressive_v3_or_v4(model_id) {
         return crate::custom_tts::plain_text(raw);
     }
     let map: [(&str, &str); 22] = [
@@ -105,7 +108,7 @@ pub fn build_voice_settings_json(
     speed: f64,
 ) -> Value {
     let clamped_speed = speed.clamp(0.7, 1.2);
-    if model_id.trim().starts_with("eleven_v3") {
+    if is_expressive_v3_or_v4(model_id) {
         json!({
             "stability": snap_v3_stability(stability),
             "similarity_boost": similarity_boost.clamp(0.0, 1.0),
@@ -435,7 +438,7 @@ async fn synthesize_elevenlabs_wav_at(
         }
         let tmp_mp3 = format!("{out_owned}.el_raw.mp3");
         std::fs::write(&tmp_mp3, &bytes_vec).map_err(|e| e.to_string())?;
-        let ff = Command::new(crate::audio::ffmpeg_bin())
+        let ff = crate::audio::hidden_command(crate::audio::ffmpeg_bin())
             .args([
                 "-y",
                 "-i",
@@ -461,6 +464,97 @@ async fn synthesize_elevenlabs_wav_at(
     })
     .await
     .map_err(|e| format!("ElevenLabs 轉檔任務異常：{e}"))?
+}
+
+/// Generate AI music via ElevenLabs official `POST /v1/music` REST API (shares `xi-api-key`).
+pub async fn generate_elevenlabs_music(
+    api_key: &str,
+    model_id: &str,
+    prompt: &str,
+    instrumental: bool,
+    target_duration_sec: Option<f64>,
+    out_mp3_path: &str,
+) -> Result<f64, String> {
+    let key = api_key.trim();
+    if key.is_empty() {
+        return Err("請先於「偏好設定 → TTS 引擎與 API」填入 ElevenLabs API Key".to_string());
+    }
+    let clean_prompt = prompt.trim();
+    if clean_prompt.is_empty() {
+        return Err("請輸入想生成的配樂風格描述".to_string());
+    }
+    let api_model = match model_id.trim() {
+        "elevenlabs_music_v1" | "music_v1" => "music_v1",
+        _ => "music_v2",
+    };
+    let dur_sec = target_duration_sec.unwrap_or(30.0).clamp(3.0, 240.0);
+    let music_length_ms = (dur_sec * 1000.0).round() as u64;
+
+    let payload = json!({
+        "prompt": clean_prompt,
+        "music_length_ms": music_length_ms,
+        "force_instrumental": instrumental,
+        "model_id": api_model
+    });
+
+    let resp = crate::http::long_client()
+        .post(format!("{ELEVENLABS_API_BASE}/music"))
+        .header("xi-api-key", key)
+        .header("Accept", "audio/mpeg")
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("ElevenLabs Music API 連線失敗：{e}"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        let detail = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| {
+                v.pointer("/detail/message")
+                    .or_else(|| v.get("detail"))
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_string())
+            })
+            .unwrap_or_else(|| body.chars().take(240).collect());
+        return Err(format!("ElevenLabs Music 生成失敗（HTTP {status}）：{detail}"));
+    }
+
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("讀取 ElevenLabs Music 音訊失敗：{e}"))?;
+    if bytes.len() < 128 {
+        return Err("ElevenLabs Music 未回傳有效音訊資料".to_string());
+    }
+
+    let out_owned = out_mp3_path.to_string();
+    let bytes_vec = bytes.to_vec();
+    tokio::task::spawn_blocking(move || -> Result<f64, String> {
+        if let Some(parent) = std::path::Path::new(&out_owned).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        std::fs::write(&out_owned, &bytes_vec).map_err(|e| format!("寫入音樂檔失敗：{e}"))?;
+        let probed = crate::audio::hidden_command(crate::audio::ffprobe_bin())
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                &out_owned,
+            ])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<f64>().ok())
+            .filter(|d| d.is_finite() && *d > 0.0);
+        Ok(probed.unwrap_or(dur_sec))
+    })
+    .await
+    .map_err(|e| format!("ElevenLabs Music 儲存任務異常：{e}"))?
 }
 
 #[cfg(test)]

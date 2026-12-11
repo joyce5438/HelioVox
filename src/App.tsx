@@ -1,3 +1,4 @@
+import { IS_MAC, MOD_KEY, ALT_KEY } from "./platform";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -57,6 +58,7 @@ import { AboutModal } from "./components/AboutModal";
 import { CostEstimateModal } from "./components/CostEstimateModal";
 import { ExportModal } from "./components/ExportModal";
 import { ImportScriptModal } from "./components/ImportScriptModal";
+import { PronunciationModal } from "./components/PronunciationModal";
 import { WaveformBars } from "./components/WaveformBars";
 import type {
   AppSettings,
@@ -595,7 +597,7 @@ function HelioVoxInner({
 
   // Modals
   const [activeModal, setActiveModal] = useState<
-    null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about" | "translate"
+    null | "projects" | "voices" | "sounds" | "import" | "settings" | "export" | "cost" | "about" | "translate" | "pronunciation"
   >(null);
 
   // Translate / Multi-language Dub Modal state
@@ -950,7 +952,7 @@ function HelioVoxInner({
   const [onlineSounds, setOnlineSounds] = useState<SoundAsset[]>([]);
   const [aiMusicList, setAiMusicList] = useState<SoundAsset[]>([]);
   const [aiPrompt, setAiPrompt] = useState<string>("");
-  const [aiModel, setAiModel] = useState<"lyria-3-clip-preview" | "lyria-3.5">("lyria-3-clip-preview");
+  const [aiModel, setAiModel] = useState<"lyria-3-clip-preview" | "lyria-3.5" | "elevenlabs_music_v2">("lyria-3-clip-preview");
   const [aiDurationSec, setAiDurationSec] = useState<string>("30");
   const [aiInstrumental, setAiInstrumental] = useState<boolean>(true);
   const [aiGenerating, setAiGenerating] = useState<boolean>(false);
@@ -985,9 +987,11 @@ function HelioVoxInner({
   }, [locale, presets.auditionSample, auditionEdited]);
 
   // Export & Settings form
-  const [exportFormat, setExportFormat] = useState<"mp3" | "wav">("mp3");
+  const [exportFormat, setExportFormat] = useState<"mp3" | "m4a" | "wav">("mp3");
   const [exportLufs, setExportLufs] = useState(true);
   const [exportSrt, setExportSrt] = useState(true);
+  const [srtMaxChars, setSrtMaxChars] = useState(14);
+  const [srtStripPunct, setSrtStripPunct] = useState(true);
   const [exportStems, setExportStems] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
 
@@ -1166,13 +1170,22 @@ function HelioVoxInner({
     showToast("已刪除選中片段");
   }, [project, selectedClipId, commitProject, showToast]);
 
+  const releaseWindowsAudio = (audio: HTMLAudioElement) => {
+    if (!IS_MAC) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+  };
+
   const stopPlayback = useCallback(() => {
     setIsPlaying(false);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     for (const a of audioPoolRef.current) {
       a.pause();
-      a.src = "";
+      if (IS_MAC) a.src = "";
+      else releaseWindowsAudio(a);
     }
     audioPoolRef.current = [];
     triggeredClipsRef.current.clear();
@@ -1204,7 +1217,7 @@ function HelioVoxInner({
       const c = project.clips.find((x) => x.id === cid);
       if (!c) return;
       setClipboardClip({ ...c });
-      showToast(`已複製片段「${c.label}」(⌘V 貼上)`);
+      showToast(`已複製片段「${c.label}」(${MOD_KEY}V 貼上)`);
     },
     [project, selectedClipId, showToast]
   );
@@ -1302,7 +1315,10 @@ function HelioVoxInner({
 
   const handlePreviewSingleClip = useCallback(
     (clip: TimelineClip) => {
-      if (previewAudioRef.current) previewAudioRef.current.pause();
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        releaseWindowsAudio(previewAudioRef.current);
+      }
       const tr = project?.tracks.find((t) => t.id === clip.track_id);
       const effSpeed = getClipEffSpeed(clip, tr);
       const a = new Audio(convertFileSrc(clip.file_path));
@@ -1313,7 +1329,7 @@ function HelioVoxInner({
       previewAudioRef.current = a;
       a.play().catch(() => {});
       const stopMs = Math.max(60, getClipEffDur(clip, tr) * 1000);
-      setTimeout(() => a.pause(), stopMs);
+      setTimeout(() => { a.pause(); releaseWindowsAudio(a); }, stopMs);
     },
     [project, getClipEffSpeed, getClipEffDur]
   );
@@ -1383,6 +1399,7 @@ function HelioVoxInner({
             const stopDelayMs = Math.max(20, (clipEnd - cur) * 1000);
             setTimeout(() => {
               audio.pause();
+              releaseWindowsAudio(audio);
             }, stopDelayMs);
           }
         }
@@ -1604,7 +1621,31 @@ function HelioVoxInner({
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "w" && viewMode === "studio") {
+      const key = e.key.toLowerCase();
+      if (!IS_MAC && !import.meta.env.DEV && (key === "f5" || (e.ctrlKey && key === "r"))) {
+        e.preventDefault();
+        return;
+      }
+      if (!IS_MAC && e.ctrlKey && !e.altKey && !e.metaKey &&
+          (["=", "+", "-", "0"].includes(key) || (key === "arrowleft" && !inInput && viewMode === "studio"))) {
+        e.preventDefault();
+        if (viewMode === "studio" && (key === "=" || key === "+")) setPxPerSec((p) => Math.min(160, p + 16));
+        else if (viewMode === "studio" && key === "-") setPxPerSec((p) => Math.max(24, p - 16));
+        else if (key === "arrowleft") seekPlayhead(0);
+        return;
+      }
+      if (!IS_MAC && e.ctrlKey && !e.altKey && !e.metaKey &&
+          (["n", "o", "i", "e", "k", "l", ","].includes(key) || (key === "y" && !inInput))) {
+        e.preventDefault();
+        if (key === "n" || key === "o") { void refreshProjects(); setViewMode("hub"); }
+        else if (key === "i") setActiveModal("import");
+        else if (key === "e") setActiveModal("export");
+        else if (key === "k") setActiveModal("sounds");
+        else if (key === "l" && e.shiftKey) void toggleTheme();
+        else if (key === "l") setActiveModal("voices");
+        else if (key === ",") setActiveModal("settings");
+        else if (key === "y") handleRedo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "w" && viewMode === "studio") {
         e.preventDefault();
         void closeCurrentProject();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -1699,6 +1740,8 @@ function HelioVoxInner({
     handleCutClip,
     handlePasteClip,
     handleDuplicateClip,
+    refreshProjects,
+    toggleTheme,
     showToast,
   ]);
 
@@ -1809,7 +1852,8 @@ function HelioVoxInner({
       previewAudioRef.current.onerror = null;
       previewAudioRef.current.pause();
       previewAudioRef.current.currentTime = 0;
-      previewAudioRef.current.src = "";
+      if (IS_MAC) previewAudioRef.current.src = "";
+      else releaseWindowsAudio(previewAudioRef.current);
       previewAudioRef.current = null;
     }
     setPreviewingSoundId(null);
@@ -1834,12 +1878,14 @@ function HelioVoxInner({
       if (previewReqIdRef.current !== reqId) return;
       const a = new Audio(convertFileSrc(localPath));
       a.onended = () => {
+        releaseWindowsAudio(a);
         if (previewReqIdRef.current === reqId) {
           previewAudioRef.current = null;
           setPreviewingSoundId(null);
         }
       };
       a.onerror = () => {
+        releaseWindowsAudio(a);
         if (previewReqIdRef.current === reqId) {
           previewAudioRef.current = null;
           setPreviewingSoundId(null);
@@ -2224,6 +2270,7 @@ function HelioVoxInner({
       if (previewReqIdRef.current !== reqId) return;
       const a = new Audio(convertFileSrc(wavPath));
       a.onended = () => {
+        releaseWindowsAudio(a);
         if (previewReqIdRef.current === reqId) previewAudioRef.current = null;
       };
       previewAudioRef.current = a;
@@ -2253,6 +2300,17 @@ function HelioVoxInner({
           normalize_lufs: exportLufs,
           export_srt: exportSrt,
           export_stems: exportStems,
+          srt_max_chars: srtMaxChars,
+          srt_strip_trailing_punct: srtStripPunct,
+          cover_image_path: project.cover_image_path || null,
+          meta_title: project.meta_title || project.name,
+          meta_artist: project.meta_artist || null,
+          meta_album: project.meta_album || null,
+          meta_album_artist: project.meta_album_artist || null,
+          meta_genre: project.meta_genre || null,
+          meta_year: project.meta_year || null,
+          meta_track: project.meta_track || null,
+          meta_comment: project.meta_comment || null,
         },
       });
       showToast(
@@ -2341,6 +2399,7 @@ function HelioVoxInner({
 
   const handleDeleteAiMusic = async (asset: SoundAsset) => {
     try {
+      if (!IS_MAC) { stopPreviewAudio(); stopPlayback(); }
       await invoke("delete_ai_music", { id: asset.id });
       setAiMusicList((prev) => prev.filter((a) => a.id !== asset.id));
       // Remove from favorites if starred
@@ -3357,12 +3416,12 @@ function HelioVoxInner({
                     <div className="voice-filter-chips">
                       {(
                         [
-                          ["all", "全部"],
-                          ["preset_female", "♀ 預設女聲"],
-                          ["preset_male", "♂ 預設男聲"],
+                          ["all", t("voice.elAll")],
+                          ["preset_female", t("voice.elFemale")],
+                          ["preset_male", t("voice.elMale")],
                           ["fav", `★ ${t("voices.filterFav")} (${favElevenlabsIds.length}/8)`],
-                          ["my_voices", "我的聲線 / 克隆"],
-                          ["shared", "社群聲線庫"],
+                          ["my_voices", t("voice.elMine")],
+                          ["shared", t("voice.elShared")],
                         ] as const
                       ).map(([cat, label]) => (
                         <button
@@ -3394,14 +3453,14 @@ function HelioVoxInner({
                       style={{ flex: "0 0 155px", fontSize: 12 }}
                       value={newElVoiceName}
                       onChange={(e) => setNewElVoiceName(e.target.value)}
-                      placeholder="顯示名稱（例如 我的旁白）"
+                      placeholder={t("voice.elName")}
                     />
                     <input
                       className="text-input"
                       style={{ flex: 1, fontSize: 12 }}
                       value={newElVoiceId}
                       onChange={(e) => setNewElVoiceId(e.target.value)}
-                      placeholder="ElevenLabs Voice ID（例如 EXAVITQu4vr4xnSDxMaL）"
+                      placeholder={t("voice.elId")}
                     />
                     <button
                       className="btn btn-sm btn-primary"
@@ -3412,7 +3471,7 @@ function HelioVoxInner({
                         const label = newElVoiceName.trim() || vid.slice(0, 12);
                         const existing = settings.elevenlabs_custom_voices || [];
                         if (existing.some((x) => x.google_voice_id === vid)) {
-                          showToast("此 Voice ID 已存在");
+                          showToast(t("voice.elDuplicate"));
                           return;
                         }
                         const customProfile: VoiceProfile = {
@@ -3430,10 +3489,10 @@ function HelioVoxInner({
                         await invoke("update_settings", { settings: nextSettings }).catch(() => {});
                         setNewElVoiceId("");
                         setNewElVoiceName("");
-                        showToast(`已新增 ElevenLabs 聲線：${label}`);
+                        showToast(t("voice.elAdded", { name: label }));
                       }}
                     >
-                      ＋ 新增 ID
+                      {t("voice.elAdd")}
                     </button>
                   </div>
 
@@ -3447,14 +3506,14 @@ function HelioVoxInner({
                         onKeyDown={(e) => {
                           if (e.key === "Enter") void fetchElSharedVoices(elSearchQuery);
                         }}
-                        placeholder="搜尋 ElevenLabs 社群聲線庫（例如 narration, warm, mandarin, podcast...）"
+                        placeholder={t("voice.elSearch")}
                       />
                       <button
                         className="btn btn-sm btn-primary"
                         disabled={elLoading || !(settings.elevenlabs_api_key || "").trim()}
                         onClick={() => void fetchElSharedVoices(elSearchQuery)}
                       >
-                        {elLoading ? "搜尋中..." : "搜尋"}
+                        {elLoading ? t("voice.searching") : t("common.search")}
                       </button>
                     </div>
                   )}
@@ -3462,9 +3521,9 @@ function HelioVoxInner({
                   {(elCategory === "my_voices" || elCategory === "shared") &&
                   !(settings.elevenlabs_api_key || "").trim() ? (
                     <div className="inspector-card" style={{ padding: 24, alignItems: "center", textAlign: "center" }}>
-                      <div style={{ fontWeight: 700, marginBottom: 4 }}>請先填入 ElevenLabs API Key</div>
+                      <div style={{ fontWeight: 700, marginBottom: 4 }}>{t("voice.elKeyRequired")}</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 10 }}>
-                        填入後即可自動同步你帳號內的克隆聲線並搜尋 ElevenLabs 社群聲線庫。
+                        {t("voice.elKeyHint")}
                       </div>
                       <button
                         className="btn btn-sm btn-primary"
@@ -3473,14 +3532,14 @@ function HelioVoxInner({
                           setActiveModal("settings");
                         }}
                       >
-                        前往設定 API Key
+                        {t("voice.keySettings")}
                       </button>
                     </div>
                   ) : elCategory === "my_voices" || elCategory === "shared" ? (
                     <div className="voice-card-list">
                       {elLoading && (
                         <div style={{ padding: 18, textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
-                          正在載入 ElevenLabs 聲線...
+                          {t("voice.elLoading")}
                         </div>
                       )}
                       {!elLoading &&
@@ -3585,7 +3644,7 @@ function HelioVoxInner({
                                 {isCustomSaved && (
                                   <button
                                     className="btn btn-sm btn-icon"
-                                    title="移除自訂 Voice ID"
+                                    title={t("voice.removeId")}
                                     onClick={async () => {
                                       const nextCustom = (settings.elevenlabs_custom_voices || []).filter(
                                         (x) => x.google_voice_id !== v.google_voice_id
@@ -3690,7 +3749,7 @@ function HelioVoxInner({
       setUpdateResult(res);
       showToast(res.status_message);
     } catch (e) {
-      showToast(`檢查更新失敗：${String(e)}`);
+      showToast(t("update.failed", { error: String(e) }));
     } finally {
       setCheckingUpdate(false);
     }
@@ -3699,9 +3758,9 @@ function HelioVoxInner({
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`已複製${label}`);
+      showToast(t("settings.copySuccess", { label }));
     } catch {
-      showToast("複製失敗，請手動全選複製");
+      showToast(t("settings.copyFailed"));
     }
   };
 
@@ -3946,11 +4005,11 @@ function HelioVoxInner({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7, fontWeight: 800, fontSize: 13 }}>
             <Sparkles size={14} color="var(--accent)" />
-            <span>HelioVox v{updateResult.latest_version} 已推出</span>
+            <span>{t("update.available", { version: updateResult.latest_version })}</span>
           </div>
           <button
             className="btn-icon"
-            title="稍後提醒"
+            title={t("update.later")}
             onClick={() => setUpdateBannerDismissed(true)}
             style={{ width: 22, height: 22 }}
           >
@@ -3972,20 +4031,20 @@ function HelioVoxInner({
             {previewNotes}
           </div>
         )}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 2 }}>
           {updateResult.download_url && (
             <button
               className="btn btn-sm btn-primary"
               onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
             >
-              <ExternalLink size={12} /> 前往下載
+              <ExternalLink size={12} /> {t("update.download")}
             </button>
           )}
           <button
             className="btn btn-sm"
             onClick={() => setActiveModal("about")}
           >
-            查看詳情
+            {t("update.details")}
           </button>
           <button
             className="btn btn-sm"
@@ -3999,7 +4058,7 @@ function HelioVoxInner({
               setUpdateBannerDismissed(true);
             }}
           >
-            略過此版
+            {t("update.skip")}
           </button>
         </div>
       </div>
@@ -4009,7 +4068,7 @@ function HelioVoxInner({
   // Full 4-Tab macOS Preferences Center (General | AI & APIs | MCP & Agents | Updates)
   const renderSettingsModal = () => (
     <div className="modal-backdrop" onClick={() => setActiveModal(null)}>
-      <div className="glass-strong modal-box modal-wide" onClick={(e) => e.stopPropagation()}>
+      <div className="glass-strong modal-box modal-wide i18n-settings" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span>{t("settings.title")}</span>
           <button className="btn btn-icon" onClick={() => setActiveModal(null)}>
@@ -4032,13 +4091,13 @@ function HelioVoxInner({
               className={`provider-item ${settingsTab === "ai" ? "active" : ""}`}
               onClick={() => setSettingsTab("ai")}
             >
-              <span>{locale === "zh-TW" ? "TTS 引擎與 API" : locale === "zh-CN" ? "TTS 引擎与 API" : "TTS Engines & APIs"}</span>
+              <span>{t("settings.tabTtsApi")}</span>
             </button>
             <button
               className={`provider-item ${settingsTab === "audio_api" ? "active" : ""}`}
               onClick={() => setSettingsTab("audio_api")}
             >
-              <span>{locale === "zh-TW" ? "音樂音效引擎 API" : locale === "zh-CN" ? "音乐音效引擎 API" : "Music & SFX APIs"}</span>
+              <span>{t("settings.tabAudioApi")}</span>
             </button>
             <button
               className={`provider-item ${settingsTab === "mcp" ? "active" : ""}`}
@@ -4115,7 +4174,7 @@ function HelioVoxInner({
                 </div>
                 <div className="inspector-card" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>
                   <div>
-                    <strong>自動儲存與復原保護：</strong>每次編輯皆會即時寫入專案資料夾，並於記憶體保留最多 <strong>100 步</strong> 復原／重做記錄（<code>Cmd+Z</code> / <code>Cmd+Shift+Z</code>）。
+                    {t("settings.autosaveInfo")}
                   </div>
                 </div>
               </>
@@ -4133,13 +4192,13 @@ function HelioVoxInner({
                     }
                   >
                     <option value="gemini">Google Gemini 3.8 Flash TTS</option>
-                    <option value="seed">ByteDance Seed TTS 3.0 (BytePlus / 火山引擎)</option>
+                    <option value="seed">ByteDance Seed TTS 3.0 (BytePlus / Volcengine)</option>
                     <option value="fish">Fish Audio S3 Pro (Free / Paid API)</option>
                     <option value="elevenlabs">ElevenLabs (Eleven v3 / Multilingual v2 / Flash v2.5)</option>
                   </select>
                 </div>
                 <div className="slider-row">
-                  <span>GEMINI_API_KEY（已自動從鑰匙圈解碼載入）</span>
+                  <span>{t("settings.geminiKey")}</span>
                   <div style={{ display: "flex", gap: 6 }}>
                     <input
                       type={showApiKey ? "text" : "password"}
@@ -4148,12 +4207,12 @@ function HelioVoxInner({
                       onChange={(e) => setSettings({ ...settings, api_key: e.target.value })}
                     />
                     <button className="btn btn-sm" onClick={() => setShowApiKey((v) => !v)}>
-                      {showApiKey ? "隱藏" : "顯示"}
+                      {showApiKey ? t("common.hide") : t("common.show")}
                     </button>
                     <button
                       className="btn btn-sm"
                       onClick={async () => {
-                        setBusyMsg("正在測試 Gemini API 連線...");
+                        setBusyMsg(t("settings.testing", { name: "Gemini API" }));
                         try {
                           const msg = await invoke<string>("test_api_connection", {
                             apiKey: settings.api_key,
@@ -4166,19 +4225,19 @@ function HelioVoxInner({
                         }
                       }}
                     >
-                      測試連線
+                      {t("settings.test")}
                     </button>
                   </div>
                 </div>
                 <div className="slider-row">
-                  <span>Google TTS 語音模型</span>
+                  <span>{t("settings.googleModel")}</span>
                   <select
                     className="select-input"
                     value={settings.tts_model}
                     onChange={(e) => setSettings({ ...settings, tts_model: e.target.value })}
                   >
-                    <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts（標準高品質）</option>
-                    <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts（輕量低價）</option>
+                    <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts ({t("settings.standard")})</option>
+                    <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts ({t("settings.lite")})</option>
                   </select>
                 </div>
 
@@ -4190,9 +4249,9 @@ function HelioVoxInner({
                     background: "rgba(16, 185, 129, 0.05)",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                     <strong style={{ fontSize: 12.5, color: "#059669" }}>
-                      ByteDance Seed TTS 3.0（BytePlus / 火山引擎官方直連）
+                      {t("settings.seedTitle")}
                     </strong>
                     <select
                       className="select-input"
@@ -4202,8 +4261,8 @@ function HelioVoxInner({
                         setSettings({ ...settings, seed_region: e.target.value as "byteplus" | "volcengine" })
                       }
                     >
-                      <option value="byteplus">BytePlus（國際版）</option>
-                      <option value="volcengine">火山引擎（中國版）</option>
+                      <option value="byteplus">BytePlus ({t("settings.international")})</option>
+                      <option value="volcengine">Volcengine ({t("settings.china")})</option>
                     </select>
                   </div>
                   <div className="slider-row">
@@ -4214,7 +4273,7 @@ function HelioVoxInner({
                         className="text-input"
                         value={settings.seed_api_key || ""}
                         onChange={(e) => setSettings({ ...settings, seed_api_key: e.target.value })}
-                        placeholder="貼上 BytePlus 或火山引擎 API Key"
+                        placeholder={t("settings.seedPlaceholder")}
                       />
                       <button className="btn btn-sm" onClick={() => setShowSeedKey((v) => !v)}>
                         {showSeedKey ? t("common.hide") : t("common.show")}
@@ -4222,7 +4281,7 @@ function HelioVoxInner({
                       <button
                         className="btn btn-sm"
                         onClick={async () => {
-                          setBusyMsg("正在測試 Seed TTS 3.0 連線...");
+                          setBusyMsg(t("settings.testing", { name: "Seed TTS 3.0" }));
                           try {
                             const msg = await invoke<string>("test_seed_connection", {
                               apiKey: settings.seed_api_key || "",
@@ -4238,13 +4297,13 @@ function HelioVoxInner({
                           }
                         }}
                       >
-                        測試連線
+                        {t("settings.test")}
                       </button>
                     </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <div className="slider-row">
-                      <span>Resource ID（預設 seed-tts-3.0）</span>
+                      <span>{t("settings.resource")}</span>
                       <input
                         className="text-input"
                         value={settings.seed_resource_id || "seed-tts-3.0"}
@@ -4252,12 +4311,12 @@ function HelioVoxInner({
                       />
                     </div>
                     <div className="slider-row">
-                      <span>App ID（選填，僅舊版火山引擎用）</span>
+                      <span>{t("settings.appId")}</span>
                       <input
                         className="text-input"
                         value={settings.seed_app_id || ""}
                         onChange={(e) => setSettings({ ...settings, seed_app_id: e.target.value })}
-                        placeholder="新版單一 API Key 免填"
+                        placeholder={t("settings.appIdHint")}
                       />
                     </div>
                   </div>
@@ -4271,9 +4330,9 @@ function HelioVoxInner({
                     background: "rgba(2, 132, 199, 0.05)",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                     <strong style={{ fontSize: 12.5, color: "#0284c7" }}>
-                      Fish Audio S3 Pro（支援 S3 Pro Free 免費 API）
+                      {t("settings.fishTitle")}
                     </strong>
                     <select
                       className="select-input"
@@ -4281,9 +4340,9 @@ function HelioVoxInner({
                       value={settings.fish_model || "s3-pro-free"}
                       onChange={(e) => setSettings({ ...settings, fish_model: e.target.value })}
                     >
-                      <option value="s3-pro-free">s3-pro-free（免費 Fair-Use）</option>
-                      <option value="s3-pro">s3-pro（付費正式版 $15/1M）</option>
-                      <option value="drama-3">drama-3（廣播劇專用）</option>
+                      <option value="s3-pro-free">s3-pro-free ({t("settings.fishFree")})</option>
+                      <option value="s3-pro">s3-pro ({t("settings.fishPaid")})</option>
+                      <option value="drama-3">drama-3 ({t("settings.fishDrama")})</option>
                     </select>
                   </div>
                   <div className="slider-row">
@@ -4294,7 +4353,7 @@ function HelioVoxInner({
                         className="text-input"
                         value={settings.fish_api_key || ""}
                         onChange={(e) => setSettings({ ...settings, fish_api_key: e.target.value })}
-                        placeholder="貼上 Fish Audio API Key"
+                        placeholder={t("settings.pasteKey", { name: "Fish Audio" })}
                       />
                       <button className="btn btn-sm" onClick={() => setShowFishKey((v) => !v)}>
                         {showFishKey ? t("common.hide") : t("common.show")}
@@ -4302,7 +4361,7 @@ function HelioVoxInner({
                       <button
                         className="btn btn-sm"
                         onClick={async () => {
-                          setBusyMsg("正在測試 Fish Audio 連線...");
+                          setBusyMsg(t("settings.testing", { name: "Fish Audio" }));
                           try {
                             const msg = await invoke<string>("test_fish_connection", {
                               apiKey: settings.fish_api_key || "",
@@ -4316,7 +4375,7 @@ function HelioVoxInner({
                           }
                         }}
                       >
-                        測試連線
+                        {t("settings.test")}
                       </button>
                     </div>
                   </div>
@@ -4330,20 +4389,22 @@ function HelioVoxInner({
                     background: "rgba(124, 58, 237, 0.05)",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <strong style={{ fontSize: 12.5, color: "#7c3aed", whiteSpace: "nowrap" }}>
-                      ElevenLabs（v3 / Multilingual v2 / Flash v2.5）
+                      ElevenLabs TTS
                     </strong>
                     <select
                       className="select-input"
-                      style={{ width: 220, padding: "3px 7px", fontSize: 11.5 }}
+                      style={{ width: 225, padding: "3px 7px", fontSize: 11.5 }}
                       value={settings.elevenlabs_model || "eleven_v3"}
                       onChange={(e) => setSettings({ ...settings, elevenlabs_model: e.target.value })}
                     >
-                      <option value="eleven_v3">eleven_v3（旗艦・70+ 語・情緒標籤）</option>
-                      <option value="eleven_multilingual_v2">eleven_multilingual_v2（長文穩健・29 語）</option>
-                      <option value="eleven_flash_v2_5">eleven_flash_v2_5（超快低延遲・32 語）</option>
-                      <option value="eleven_turbo_v2_5">eleven_turbo_v2_5（均衡速度品質・32 語）</option>
+                      <option value="eleven_v4">eleven_v4 ({t("settings.flagship")})</option>
+                      <option value="eleven_v4_turbo">eleven_v4_turbo ({t("settings.lowLatency")})</option>
+                      <option value="eleven_v3">eleven_v3 ({t("settings.tags")})</option>
+                      <option value="eleven_multilingual_v2">eleven_multilingual_v2 ({t("settings.longForm")})</option>
+                      <option value="eleven_flash_v2_5">eleven_flash_v2_5 ({t("settings.fast")})</option>
+                      <option value="eleven_turbo_v2_5">eleven_turbo_v2_5 ({t("settings.balanced")})</option>
                     </select>
                   </div>
                   <div className="slider-row">
@@ -4354,7 +4415,7 @@ function HelioVoxInner({
                         className="text-input"
                         value={settings.elevenlabs_api_key || ""}
                         onChange={(e) => setSettings({ ...settings, elevenlabs_api_key: e.target.value })}
-                        placeholder="貼上 ElevenLabs API Key (sk_...)"
+                        placeholder={t("settings.pasteKey", { name: "ElevenLabs" })}
                       />
                       <button className="btn btn-sm" onClick={() => setShowElKey((v) => !v)}>
                         {showElKey ? t("common.hide") : t("common.show")}
@@ -4362,7 +4423,7 @@ function HelioVoxInner({
                       <button
                         className="btn btn-sm"
                         onClick={async () => {
-                          setBusyMsg("正在測試 ElevenLabs 連線...");
+                          setBusyMsg(t("settings.testing", { name: "ElevenLabs" }));
                           try {
                             const msg = await invoke<string>("test_elevenlabs_connection", {
                               apiKey: settings.elevenlabs_api_key || "",
@@ -4375,7 +4436,7 @@ function HelioVoxInner({
                           }
                         }}
                       >
-                        測試連線
+                        {t("settings.test")}
                       </button>
                     </div>
                   </div>
@@ -4386,48 +4447,67 @@ function HelioVoxInner({
             {settingsTab === "audio_api" && (
               <>
                 <div className="inspector-card" style={{ gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: 12.5 }}>Freesound 音效庫 API（選填）</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5 }}>{t("settings.freesoundTitle")}</strong>
                     <span className="meta-pill">
-                      {(settings.freesound_api_key || "").trim() ? "已設定" : "未設定"}
+                      {(settings.freesound_api_key || "").trim() ? t("settings.configured") : t("settings.notConfigured")}
                     </span>
                   </div>
                   <div className="slider-row">
-                    <span>Freesound API Key（於 freesound.org/apiv2/apply 免費申請）</span>
+                    <span>{t("settings.freesoundLabel")}</span>
                     <input
                       type="password"
                       className="text-input"
                       value={settings.freesound_api_key}
                       onChange={(e) => setSettings({ ...settings, freesound_api_key: e.target.value })}
-                      placeholder="貼上 Freesound API Key（不填也能用其他免金鑰音效庫）"
+                      placeholder={t("settings.freesoundHint")}
                     />
                   </div>
                 </div>
 
                 <div className="inspector-card" style={{ gap: 6 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: 12.5 }}>Google Lyria AI 配樂生成</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5 }}>{t("settings.lyriaTitle")}</strong>
                     <span className={`meta-pill ${(settings.api_key || "").trim() ? "accent" : ""}`}>
-                      {(settings.api_key || "").trim() ? "共用 GEMINI_API_KEY" : "尚未設定 Gemini 金鑰"}
+                      {(settings.api_key || "").trim() ? t("settings.sharedGemini") : t("settings.noGemini")}
                     </span>
                   </div>
                   <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
-                    AI 配樂（Lyria 3.5 / Lyria 3 Clip）直接使用你在「TTS 引擎與 API」填寫的 <code>GEMINI_API_KEY</code>，無須額外申請金鑰。
+                    {t("settings.lyriaHint")}
                   </div>
                   {!(settings.api_key || "").trim() && (
                     <div>
                       <button className="btn btn-sm" onClick={() => setSettingsTab("ai")}>
-                        前往設定 GEMINI_API_KEY
+                        {t("settings.setGemini")}
                       </button>
                     </div>
                   )}
                 </div>
 
                 <div className="inspector-card" style={{ gap: 6 }}>
-                  <strong style={{ fontSize: 12.5 }}>內建免金鑰免費音樂與音效庫</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 12.5, color: "#7c3aed" }}>{t("settings.musicTitle")}</strong>
+                    <span className={`meta-pill ${(settings.elevenlabs_api_key || "").trim() ? "el-pill" : ""}`}>
+                      {(settings.elevenlabs_api_key || "").trim() ? t("settings.sharedEl") : t("settings.noEl")}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+                    {t("settings.musicHint")}
+                  </div>
+                  {!(settings.elevenlabs_api_key || "").trim() && (
+                    <div>
+                      <button className="btn btn-sm" onClick={() => setSettingsTab("ai")}>
+                        {t("settings.setEl")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="inspector-card" style={{ gap: 6 }}>
+                  <strong style={{ fontSize: 12.5 }}>{t("settings.freeLibraries")}</strong>
                   <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                    以下來源皆已內建且免申請 API Key，開啟音效庫即可直接搜尋與插入時間軸：
-                    <br />• 內建廣播音效（Built-in）· 日本効果音ラボ · Mixkit · Unminus · Openverse / Internet Archive
+                    {t("settings.freeLibrariesHint")}
+                    <br />• {t("settings.builtin")}· 日本効果音ラボ · Mixkit · Unminus · Openverse / Internet Archive
                   </div>
                 </div>
               </>
@@ -4521,24 +4601,24 @@ function HelioVoxInner({
                 {mcpSnippetTab === "json" ? (
                   <>
                     <div className="code-box">{mcpConfigJson}</div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        貼入 <code>mcp_config.json</code> 或 <code>claude_desktop_config.json</code> 即可連線
+                        {t("settings.mcpJsonHint")}
                       </span>
-                      <button className="btn btn-sm" onClick={() => void copyText(mcpConfigJson, " MCP 設定 JSON")}>
-                        <Copy size={12} /> 複製設定 JSON
+                      <button className="btn btn-sm" onClick={() => void copyText(mcpConfigJson, "JSON")}>
+                        <Copy size={12} /> {t("settings.copyJson")}
                       </button>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="code-box">{universalAiPrompt}</div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        專案根目錄亦附有 <code>AGENTS.md</code> 與 <code>MCP_GUIDE.md</code> 供 AI 自動讀取
+                        {t("settings.mcpPromptHint")}
                       </span>
-                      <button className="btn btn-sm" onClick={() => void copyText(universalAiPrompt, "通用 AI 連接提示語")}>
-                        <Copy size={12} /> 複製通用提示語
+                      <button className="btn btn-sm" onClick={() => void copyText(universalAiPrompt, t("settings.mcpTabPrompt"))}>
+                        <Copy size={12} /> {t("settings.copyPrompt")}
                       </button>
                     </div>
                   </>
@@ -4549,11 +4629,11 @@ function HelioVoxInner({
             {settingsTab === "updates" && (
               <>
                 <div className="inspector-card" style={{ gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                     <div>
                       <div style={{ fontWeight: 800, fontSize: 14 }}>HelioVox v{__APP_VERSION__}</div>
                       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                        原生 macOS 多軌 AI 語音與 Podcast 廣播製作工作室
+                        {t("app.tagline")}
                       </div>
                     </div>
                     <button
@@ -4561,7 +4641,7 @@ function HelioVoxInner({
                       disabled={checkingUpdate}
                       onClick={() => void handleCheckUpdates()}
                     >
-                      <RefreshCw size={12} /> {checkingUpdate ? "檢查中..." : "立即檢查更新"}
+                      <RefreshCw size={12} /> {checkingUpdate ? t("settings.checking") : t("settings.checkUpdate")}
                     </button>
                   </div>
                   {updateResult && (
@@ -4578,7 +4658,7 @@ function HelioVoxInner({
                           style={{ marginTop: 8 }}
                           onClick={() => void invoke("open_external_url", { url: updateResult.download_url })}
                         >
-                          <ExternalLink size={12} /> 下載新版 v{updateResult.latest_version}
+                          <ExternalLink size={12} /> {t("update.downloadVersion", { version: updateResult.latest_version })}
                         </button>
                       )}
                     </div>
@@ -4600,20 +4680,20 @@ function HelioVoxInner({
                     checked={settings.auto_check_updates !== false}
                     onChange={(e) => setSettings({ ...settings, auto_check_updates: e.target.checked })}
                   />
-                  <span>啟動時自動在背景檢查新版本</span>
+                  <span>{t("update.auto")}</span>
                 </label>
 
                 <div className="slider-row">
-                  <span>更新來源網址（支援 GitHub Releases API 或自訂 JSON）</span>
+                  <span>{t("settings.updateFeed")}</span>
                   <input
                     className="text-input"
                     value={settings.update_feed_url || ""}
                     onChange={(e) => setSettings({ ...settings, update_feed_url: e.target.value })}
-                    placeholder="https://api.github.com/repos/你的帳號/HelioVox/releases/latest"
+                    placeholder="https://api.github.com/repos/owner/HelioVox/releases/latest"
                   />
                 </div>
                 <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.55 }}>
-                  未來正式發佈時，只需將 GitHub Repo 網址填入此處並在 GitHub 建立 Release（Tag 例如 <code>v1.2.0</code> 附上 <code>.dmg</code>），所有使用者的 App 點選「檢查更新」或選單「HelioVox → 檢查更新…」即可自動偵測並引導升級。
+                  {t("settings.feedHint")}
                 </div>
               </>
             )}
@@ -4698,7 +4778,7 @@ function HelioVoxInner({
             <div className="sunflower-badge">
               <Sun size={18} strokeWidth={2.5} />
             </div>
-            <span className="brand-title">HelioVox 1.5</span>
+            <span className="brand-title">HelioVox {__APP_VERSION__.split(".").slice(0, 2).join(".")}</span>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("app.tagline")}</span>
           </div>
           <div className="top-actions">
@@ -4889,6 +4969,7 @@ function HelioVoxInner({
                           onClick={async (e) => {
                             e.stopPropagation();
                             try {
+                              if (!IS_MAC) { stopPreviewAudio(); stopPlayback(); }
                               await invoke("delete_project", { projectDir: ps.project_dir });
                               await refreshProjects();
                               showToast(`已刪除「${ps.name}」`);
@@ -4982,7 +5063,8 @@ function HelioVoxInner({
                         onClick={async (e) => {
                           e.stopPropagation();
                           try {
-                            await invoke("delete_project", { projectDir: ps.project_dir });
+                            if (!IS_MAC) { stopPreviewAudio(); stopPlayback(); }
+                              await invoke("delete_project", { projectDir: ps.project_dir });
                             await refreshProjects();
                             showToast(`已刪除「${ps.name}」`);
                           } catch (err) {
@@ -5124,7 +5206,7 @@ function HelioVoxInner({
           <button
             className={`btn btn-icon ${inspectorOpen ? "btn-active" : ""}`}
             onClick={() => setInspectorOpen((v) => !v)}
-            title="收合／展開右側檢視器 (⌘⌥I)"
+            title={`收合／展開右側檢視器 (${MOD_KEY}${ALT_KEY}I)`}
           >
             <PanelRight size={14} />
           </button>
@@ -5153,6 +5235,13 @@ function HelioVoxInner({
               {t("script.title", { count: project.lines.length })}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
+              <button
+                className="btn btn-sm"
+                title={t("pron.tooltip")}
+                onClick={() => setActiveModal("pronunciation")}
+              >
+                <Sparkles size={13} /> {t("pron.btn")}
+              </button>
               <button
                 className="btn btn-sm"
                 title={t("translate.tooltip")}
@@ -5280,6 +5369,10 @@ function HelioVoxInner({
                           onClick={(e) => {
                             e.stopPropagation();
                             const a = new Audio(convertFileSrc(clip.file_path));
+                            if (!IS_MAC) {
+                              audioPoolRef.current.push(a);
+                              a.onended = () => releaseWindowsAudio(a);
+                            }
                             a.currentTime = clip.trim_start_sec;
                             a.play().catch(() => {});
                           }}
@@ -5363,7 +5456,11 @@ function HelioVoxInner({
               (inspProv === "fish" && !(settings.fish_api_key || "").trim()) ||
               (inspProv === "elevenlabs" && !(settings.elevenlabs_api_key || "").trim());
             const elModelBadge =
-              (settings.elevenlabs_model || "eleven_v3") === "eleven_v3"
+              (settings.elevenlabs_model || "eleven_v3") === "eleven_v4"
+                ? "Eleven v4"
+                : settings.elevenlabs_model === "eleven_v4_turbo"
+                ? "v4 Turbo"
+                : (settings.elevenlabs_model || "eleven_v3") === "eleven_v3"
                 ? "Eleven v3"
                 : settings.elevenlabs_model === "eleven_multilingual_v2"
                 ? "Multilingual v2"
@@ -5423,7 +5520,7 @@ function HelioVoxInner({
                   const isBracketLine = lineProv === "seed" || lineProv === "fish";
                   const isElevenLabsLine = lineProv === "elevenlabs";
                   const elModel = settings.elevenlabs_model || "eleven_v3";
-                  const isElV3 = elModel.startsWith("eleven_v3");
+                  const isElV3 = elModel.startsWith("eleven_v3") || elModel.startsWith("eleven_v4");
                   const persistElSetting = (patch: Partial<AppSettings>) => {
                     const next = { ...settings, ...patch };
                     setSettings(next);
@@ -5493,24 +5590,24 @@ function HelioVoxInner({
                       </>
                     ) : (
                       <p className="engine-plain-text-hint" style={{ margin: "2px 0 4px" }}>
-                        目前使用 <strong>{elModel}</strong>（不支援行內標籤，系統會自動過濾）。如需使用 [laughs] / [whispers] 等演技標籤，請在偏好設定切換為 <strong>eleven_v3</strong>。
+                        {t("voice.unsupported", { model: elModel })}
                       </p>
                     )}
 
                     {/* ElevenLabs Native Voice Delivery Controls */}
                     <div className="field-label" style={{ marginTop: 6 }}>
-                      <span>ElevenLabs 語音控制項（Voice Settings）</span>
+                      <span>{t("voice.settings")}</span>
                     </div>
                     {isElV3 ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                          穩定度模式（Eleven v3 專用三段式）
+                          {t("voice.stabilityMode")}
                         </div>
                         <div className="segmented-control">
                           {[
-                            { v: 0.0, l: "Creative 表現力" },
-                            { v: 0.5, l: "Natural 自然" },
-                            { v: 1.0, l: "Robust 穩健" },
+                            { v: 0.0, l: t("voice.creative") },
+                            { v: 0.5, l: t("voice.natural") },
+                            { v: 1.0, l: t("voice.robust") },
                           ].map((m) => {
                             const cur = settings.elevenlabs_stability ?? 0.5;
                             const active =
@@ -5532,7 +5629,7 @@ function HelioVoxInner({
                     ) : (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <div className="slider-row">
-                          <span>穩定度 Stability（{Math.round((settings.elevenlabs_stability ?? 0.5) * 100)}%）</span>
+                          <span>{t("voice.stability")} ({Math.round((settings.elevenlabs_stability ?? 0.5) * 100)}%)</span>
                           <input
                             type="range"
                             min={0}
@@ -5543,7 +5640,7 @@ function HelioVoxInner({
                           />
                         </div>
                         <div className="slider-row">
-                          <span>相似度 Similarity（{Math.round((settings.elevenlabs_similarity ?? 0.75) * 100)}%）</span>
+                          <span>{t("voice.similarity")} ({Math.round((settings.elevenlabs_similarity ?? 0.75) * 100)}%)</span>
                           <input
                             type="range"
                             min={0}
@@ -5554,7 +5651,7 @@ function HelioVoxInner({
                           />
                         </div>
                         <div className="slider-row">
-                          <span>風格誇張度 Style（{Math.round((settings.elevenlabs_style ?? 0.0) * 100)}%）</span>
+                          <span>{t("voice.style")} ({Math.round((settings.elevenlabs_style ?? 0.0) * 100)}%)</span>
                           <input
                             type="range"
                             min={0}
@@ -5567,7 +5664,7 @@ function HelioVoxInner({
                       </div>
                     )}
                     <div className="slider-row">
-                      <span>語速 Speed（{(settings.elevenlabs_speed ?? 1.0).toFixed(2)}x）</span>
+                      <span>{t("voice.speed")} ({(settings.elevenlabs_speed ?? 1.0).toFixed(2)}x)</span>
                       <input
                         type="range"
                         min={0.7}
@@ -5954,7 +6051,7 @@ function HelioVoxInner({
                   if (isPlaying) stopPlayback();
                   seekPlayhead(0);
                 }}
-                title="Jump to Start (⌘←)"
+                title={`Jump to Start (${MOD_KEY}←)`}
               >
                 <SkipBack size={12} />
               </button>
@@ -6061,7 +6158,7 @@ function HelioVoxInner({
                 </div>
               )}
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }} title="⌥ Option + 滾輪縮放 · Z 鍵一鍵全覽">
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5 }} title={`${ALT_KEY}${IS_MAC ? " Option" : ""} + 滾輪縮放 · Z 鍵一鍵全覽`}>
               <span>{t("timeline.zoom")}</span>
               <input
                 type="range"
@@ -6899,10 +6996,10 @@ function HelioVoxInner({
                     />
                     <select
                       className="select-input"
-                      style={{ width: 215, fontSize: 12 }}
+                      style={{ width: 225, fontSize: 12 }}
                       value={aiModel}
                       onChange={(e) => {
-                        const m = e.target.value as "lyria-3-clip-preview" | "lyria-3.5";
+                        const m = e.target.value as "lyria-3-clip-preview" | "lyria-3.5" | "elevenlabs_music_v2";
                         setAiModel(m);
                         if (m === "lyria-3-clip-preview" && Number(aiDurationSec) > 30) {
                           setAiDurationSec("30");
@@ -6913,6 +7010,7 @@ function HelioVoxInner({
                     >
                       <option value="lyria-3-clip-preview">{t("sounds.aiModelClip")}</option>
                       <option value="lyria-3.5">{t("sounds.aiModelFull")}</option>
+                      <option value="elevenlabs_music_v2">{t("sounds.aiModelElMusic")}</option>
                     </select>
                     <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-secondary)" }}>
                       <span>{t("sounds.aiDurationLabel")}</span>
@@ -6963,7 +7061,9 @@ function HelioVoxInner({
                     ))}
                   </div>
                   <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                    {t("sounds.aiHint")}
+                    {aiModel === "elevenlabs_music_v2"
+                      ? t("sounds.aiElMusicHint")
+                      : t("sounds.aiHint")}
                   </div>
                 </div>
               )}
@@ -7448,6 +7548,28 @@ function HelioVoxInner({
       {activeModal === "about" && renderAboutModal()}
       {activeModal === "translate" && renderTranslateModal()}
 
+      {/* MODAL: Pronunciation Checker & Cross-Language Rules */}
+      {activeModal === "pronunciation" && (
+        <PronunciationModal
+          t={t}
+          lines={project.lines}
+          rules={settings.pronunciation_rules || []}
+          defaultCheckTw={locale === "zh-TW"}
+          onSaveRules={async (nextRules) => {
+            const nextSettings = { ...settings, pronunciation_rules: nextRules };
+            setSettings(nextSettings);
+            await invoke("update_settings", { settings: nextSettings }).catch(() => {});
+          }}
+          onApplyLinePatches={(patches) => {
+            const nextLines = project.lines.map((ln) =>
+              patches[ln.id] !== undefined ? { ...ln, tts_text: patches[ln.id] } : ln
+            );
+            void commitProject({ ...project, lines: nextLines }, true);
+          }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
       {/* MODAL: Export Master */}
       {activeModal === "export" && (
         <ExportModal
@@ -7458,8 +7580,41 @@ function HelioVoxInner({
           setExportLufs={setExportLufs}
           exportSrt={exportSrt}
           setExportSrt={setExportSrt}
+          srtMaxChars={srtMaxChars}
+          setSrtMaxChars={setSrtMaxChars}
+          srtStripPunct={srtStripPunct}
+          setSrtStripPunct={setSrtStripPunct}
           exportStems={exportStems}
           setExportStems={setExportStems}
+          coverImagePath={project.cover_image_path || ""}
+          onPickCoverImage={async () => {
+            const picked = await open({
+              multiple: false,
+              filters: [{ name: "Cover Image", extensions: ["jpg", "jpeg", "png"] }],
+            });
+            if (typeof picked === "string" && picked) {
+              void commitProject({ ...project, cover_image_path: picked }, false);
+            }
+          }}
+          onClearCoverImage={() => {
+            void commitProject({ ...project, cover_image_path: null }, false);
+          }}
+          metaTitle={project.meta_title ?? project.name}
+          setMetaTitle={(v) => void commitProject({ ...project, meta_title: v }, false)}
+          metaArtist={project.meta_artist || ""}
+          setMetaArtist={(v) => void commitProject({ ...project, meta_artist: v }, false)}
+          metaAlbum={project.meta_album || ""}
+          setMetaAlbum={(v) => void commitProject({ ...project, meta_album: v }, false)}
+          metaAlbumArtist={project.meta_album_artist || ""}
+          setMetaAlbumArtist={(v) => void commitProject({ ...project, meta_album_artist: v }, false)}
+          metaGenre={project.meta_genre || ""}
+          setMetaGenre={(v) => void commitProject({ ...project, meta_genre: v }, false)}
+          metaYear={project.meta_year || ""}
+          setMetaYear={(v) => void commitProject({ ...project, meta_year: v }, false)}
+          metaTrack={project.meta_track || ""}
+          setMetaTrack={(v) => void commitProject({ ...project, meta_track: v }, false)}
+          metaComment={project.meta_comment || ""}
+          setMetaComment={(v) => void commitProject({ ...project, meta_comment: v }, false)}
           onClose={() => setActiveModal(null)}
           onExport={() => {
             void flushProjectSave().then(() => handleExport());
@@ -7502,7 +7657,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.copy")}</span>
-                  <span className="ctx-kbd">⌘C</span>
+                  <span className="ctx-kbd">{MOD_KEY}C</span>
                 </button>
                 <button
                   className="ctx-item"
@@ -7512,7 +7667,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.cut")}</span>
-                  <span className="ctx-kbd">⌘X</span>
+                  <span className="ctx-kbd">{MOD_KEY}X</span>
                 </button>
                 <button
                   className="ctx-item"
@@ -7522,7 +7677,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.duplicate")}</span>
-                  <span className="ctx-kbd">⌘D</span>
+                  <span className="ctx-kbd">{MOD_KEY}D</span>
                 </button>
                 <button
                   className="ctx-item"
@@ -7533,7 +7688,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.paste")}</span>
-                  <span className="ctx-kbd">⌘V</span>
+                  <span className="ctx-kbd">{MOD_KEY}V</span>
                 </button>
                 <div className="ctx-sep" />
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", padding: "3px 10px 0" }}>
@@ -7607,7 +7762,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.pasteHere", { time: formatTimecode(contextMenu.atSec) })}</span>
-                  <span className="ctx-kbd">⌘V</span>
+                  <span className="ctx-kbd">{MOD_KEY}V</span>
                 </button>
                 <button
                   className="ctx-item"
@@ -7619,7 +7774,7 @@ function HelioVoxInner({
                   }}
                 >
                   <span>{t("ctx.insertSoundHere")}</span>
-                  <span className="ctx-kbd">⌘K</span>
+                  <span className="ctx-kbd">{MOD_KEY}K</span>
                 </button>
                 <button
                   className="ctx-item"

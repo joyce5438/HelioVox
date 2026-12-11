@@ -4,11 +4,12 @@
 
 # HelioVox
 
-### 네이티브 macOS 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
+### 네이티브 macOS·Windows 멀티트랙 AI 보이스·배경음악·팟캐스트 제작 스튜디오
 **14 MB Universal macOS DMG · 네이티브 Rust/Tauri 앱 (Zero Electron) · Gemini 3.8, Seed TTS 3.0, Fish Audio S3, ElevenLabs & Lyria AI 음악 · 52개 실시간 MCP 도구**
 
-[![Version](https://img.shields.io/badge/release-v1.5.7-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/Gemini%203.8%20%2B%20Seed%203.0%20%2B%20Fish%20S3-70%20Voices%20%C2%B7%20Lyria%20BGM-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![MCP](https://img.shields.io/badge/MCP%20Server-52%20Live%20Tools-10B981?style=for-the-badge)](../MCP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial%20Only-EF4444?style=for-the-badge)](../LICENSE)
@@ -24,6 +25,11 @@
 ---
 
 ## 주요 기능
+
+- 음성 생성용 **ElevenLabs v4**와 음악 생성용 **ElevenLabs Music v2**.
+- **언어 간 발음 검사기**: 대만／중국 본토 용어 차이 28,729개가 담긴 내장 사전, 연도 감지와 개인 규칙 지원. TTS 텍스트만 수정하며 자막은 변경하지 않습니다.
+- 표지 이미지와 전체 ID3／MP4 메타데이터를 포함한 **M4A 내보내기**. WAV에 맞춘 스마트 SRT 분할은 간결／표준 모드와 끝 문장부호 제거 옵션을 지원합니다.
+- **네이티브 macOS Universal 및 Windows x64**: Windows에 FFmpeg가 포함되며 콘솔 창이 뜨지 않습니다.
 
 ### 🌐 원클릭 다국어 대본 번역 ＋ 다국어 보이스 클로닝 (하나의 대본 → 24+ 언어 발성)
 - **원클릭 다국어 프로젝트 변환**: 스튜디오 또는 프로젝트 허브에서 **`🌐 다국어 변환`** 클릭 한 번으로 기존 `GEMINI_API_KEY`와 **Gemini 3.8 Flash**를 통해 전체 대본을 **24+ Gemini TTS 언어**로 자연스럽게 번역합니다.
@@ -53,9 +59,13 @@
 
 ---
 
-## 빠른 시작 (macOS)
+## 빠른 시작 (macOS / Windows)
 
-1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.5.7_universal.dmg`** (또는 **`HelioVox-1.5.7-macOS-universal.zip`**) 다운로드.
+**Windows:** [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.6.0_x64-setup.exe`**를 다운로드하여 실행하세요. FFmpeg가 포함되어 있습니다. 처음 실행할 때 Windows SmartScreen 경고가 나타나면 **「추가 정보」→「실행」**을 선택하세요.
+
+**macOS:**
+
+1. [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest)에서 **`HelioVox_1.6.0_universal.dmg`** (또는 **`HelioVox-1.6.0-macOS-universal.zip`**) 다운로드.
 2. **HelioVox.app**을 `/Applications`로 드래그 후 실행.
 3. **환경설정 (`Cmd+,`) → AI 엔진 & 키**에 `GEMINI_API_KEY` 입력.
 

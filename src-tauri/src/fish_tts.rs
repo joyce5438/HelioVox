@@ -1,7 +1,6 @@
 use crate::models::VoiceProfile;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FishCatalogVoice {
@@ -264,7 +263,7 @@ pub async fn synthesize_fish_wav(
         let tmp_in = format!("{out_owned}.fish_raw.wav");
         std::fs::write(&tmp_in, &wav_vec).map_err(|e| e.to_string())?;
 
-        let ff = Command::new(crate::audio::ffmpeg_bin())
+        let ff = crate::audio::hidden_command(crate::audio::ffmpeg_bin())
             .args([
                 "-y",
                 "-i",

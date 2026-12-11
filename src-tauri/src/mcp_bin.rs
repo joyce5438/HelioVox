@@ -89,10 +89,12 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "tts_model": { "type": "string", "enum": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] },
-                    "tts_provider": { "type": "string", "description": "gemini, seed, fish, or custom:<engine-id>" },
+                    "tts_provider": { "type": "string", "description": "gemini, seed, fish, elevenlabs, or custom:<engine-id>" },
                     "seed_region": { "type": "string", "enum": ["byteplus", "volcengine"] },
                     "seed_resource_id": { "type": "string", "description": "e.g. seed-tts-3.0" },
                     "fish_model": { "type": "string", "description": "s3-pro-free, s3-pro, or drama-3" },
+                    "elevenlabs_model": { "type": "string", "description": "eleven_v4, eleven_v4_turbo, eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, or eleven_turbo_v2_5" },
+                    "pronunciation_rules": { "type": "array", "items": { "type": "object" }, "description": "Cross-language pronunciation rules [{term, replacement, note}]" },
                     "custom_engines": { "type": "array", "items": { "type": "object" }, "description": "Replace engine definitions. Use settings_get summaries; omitted api_key preserves an existing engine key by ID, explicit empty api_key clears it." },
                     "default_gap_sec": { "type": "number" },
                     "theme": { "type": "string", "enum": ["light", "dark"] },
@@ -466,7 +468,7 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "prompt": { "type": "string", "description": "Style/mood/BPM description, e.g. 'Lo-Fi cafe piano 90 BPM warm chill'" },
-                    "model": { "type": "string", "enum": ["lyria-3-clip-preview", "lyria-3.5"] },
+                    "model": { "type": "string", "enum": ["lyria-3-clip-preview", "lyria-3.5", "elevenlabs_music_v2"] },
                     "title": { "type": "string", "description": "Optional custom display name for the saved track" },
                     "instrumental": { "type": "boolean", "description": "Default true (no vocals)" },
                     "duration_sec": { "type": "number", "description": "Optional target duration in seconds (2-300); trims cleanly with fade-out if shorter than generated audio" },
@@ -594,9 +596,20 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "output_path": { "type": "string" },
-                    "format": { "type": "string", "enum": ["wav", "mp3"] },
+                    "format": { "type": "string", "enum": ["wav", "mp3", "m4a"] },
                     "normalize_lufs": { "type": "boolean" },
                     "export_srt": { "type": "boolean" },
+                    "srt_max_chars": { "type": "integer", "description": "Smart SRT max CJK chars per cue (14=compact, 20=standard, 0=unsplit)" },
+                    "srt_strip_trailing_punct": { "type": "boolean" },
+                    "cover_image_path": { "type": "string" },
+                    "meta_title": { "type": "string" },
+                    "meta_artist": { "type": "string" },
+                    "meta_album": { "type": "string" },
+                    "meta_album_artist": { "type": "string" },
+                    "meta_genre": { "type": "string" },
+                    "meta_year": { "type": "string" },
+                    "meta_track": { "type": "string" },
+                    "meta_comment": { "type": "string" },
                     "export_stems": { "type": "boolean" }
                 },
                 "required": ["output_path", "format"]
@@ -704,11 +717,26 @@ async fn dispatch_tool(client: &reqwest::Client, name: &str, args: &Value) -> Re
         "heliovox_clip_duplicate" => send_req(client, "POST", "/api/clip/duplicate", Some(args)).await,
         "heliovox_sounds_favorites" => send_req(client, "POST", "/api/sounds/favorites", Some(args)).await,
         "heliovox_export_master" => {
+            #[cfg(target_os = "windows")]
+            let default_output = std::env::temp_dir().join("heliovox_master.mp3").to_string_lossy().into_owned();
+            #[cfg(not(target_os = "windows"))]
+            let default_output = "/tmp/heliovox_master.mp3".to_string();
             let body = json!({
-                "output_path": args.get("output_path").and_then(|v| v.as_str()).unwrap_or("/tmp/heliovox_master.mp3"),
+                "output_path": args.get("output_path").and_then(|v| v.as_str()).unwrap_or(&default_output),
                 "format": args.get("format").and_then(|v| v.as_str()).unwrap_or("mp3"),
                 "normalize_lufs": args.get("normalize_lufs").and_then(|v| v.as_bool()).unwrap_or(true),
                 "export_srt": args.get("export_srt").and_then(|v| v.as_bool()).unwrap_or(true),
+                "srt_max_chars": args.get("srt_max_chars").and_then(|v| v.as_u64()).unwrap_or(14),
+                "srt_strip_trailing_punct": args.get("srt_strip_trailing_punct").and_then(|v| v.as_bool()).unwrap_or(true),
+                "cover_image_path": args.get("cover_image_path").and_then(|v| v.as_str()),
+                "meta_title": args.get("meta_title").and_then(|v| v.as_str()),
+                "meta_artist": args.get("meta_artist").and_then(|v| v.as_str()),
+                "meta_album": args.get("meta_album").and_then(|v| v.as_str()),
+                "meta_album_artist": args.get("meta_album_artist").and_then(|v| v.as_str()),
+                "meta_genre": args.get("meta_genre").and_then(|v| v.as_str()),
+                "meta_year": args.get("meta_year").and_then(|v| v.as_str()),
+                "meta_track": args.get("meta_track").and_then(|v| v.as_str()),
+                "meta_comment": args.get("meta_comment").and_then(|v| v.as_str()),
                 "export_stems": args.get("export_stems").and_then(|v| v.as_bool()).unwrap_or(false),
             });
             send_req(client, "POST", "/api/export", Some(&body)).await
@@ -747,7 +775,7 @@ async fn main() {
                         "resources": { "subscribe": false, "listChanged": false },
                         "prompts": { "listChanged": false }
                     },
-                    "serverInfo": { "name": "heliovox-mcp", "version": "1.5.0" },
+                    "serverInfo": { "name": "heliovox-mcp", "version": env!("CARGO_PKG_VERSION") },
                     "instructions": "HelioVox is a native macOS multi-track AI voice & podcast studio. Call heliovox_capabilities first to inspect its dual-text (SRT vs TTS) workflow, 25 official Gemini inline vocal tags, Lyria AI music generation, and 40 full-parity tools."
                 }
             })),
