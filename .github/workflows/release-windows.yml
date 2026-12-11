@@ -61,6 +61,7 @@ jobs:
       - name: Build & stage heliovox-mcp.exe
         shell: pwsh
         run: |
+          New-Item -ItemType File -Force -Path "src-tauri\bin\heliovox-mcp.exe" | Out-Null
           cargo build --manifest-path src-tauri\Cargo.toml --release --bin heliovox-mcp
           Copy-Item "src-tauri\target\release\heliovox-mcp.exe" "src-tauri\bin\heliovox-mcp.exe" -Force
 
