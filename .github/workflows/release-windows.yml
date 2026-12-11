@@ -67,7 +67,9 @@ jobs:
 
       - name: Run Rust unit tests (Windows)
         shell: pwsh
-        run: cargo test --manifest-path src-tauri\Cargo.toml
+        run: |
+          $env:PATH = "$PWD\src-tauri\bin;$env:PATH"
+          cargo test --manifest-path src-tauri\Cargo.toml
 
       - name: Build Windows NSIS installer
         shell: pwsh
