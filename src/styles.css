@@ -2172,3 +2172,7 @@ html.os-windows ::-webkit-scrollbar-track { background: rgba(120, 90, 40, 0.08);
 html.os-windows ::-webkit-scrollbar-thumb { background: rgba(120, 90, 40, 0.35); border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
 html.os-windows[data-theme="dark"] ::-webkit-scrollbar-track { background: rgba(255, 220, 150, 0.06); }
 html.os-windows[data-theme="dark"] ::-webkit-scrollbar-thumb { background-color: rgba(255, 220, 150, 0.32); }
+
+.snap-guide-line { position: absolute; top: 28px; bottom: 0; width: 1px; background: #f5c451; z-index: 29; pointer-events: none; }
+.playhead-hit { position: absolute; left: -11px; top: 0; width: 24px; height: 22px; cursor: ew-resize; pointer-events: auto; }
+.playhead-hit .playhead-cap { left: 5px; }

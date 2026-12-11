@@ -25,12 +25,15 @@ export const WaveformCanvas = React.memo(function WaveformCanvas({
     ctx.scale(ratio, ratio);
     ctx.clearRect(0, 0, drawW, height);
     ctx.fillStyle = "rgba(255, 245, 230, 0.68)";
-    const count = Math.max(1, peaks.length);
+    const count = Math.max(1, Math.floor(drawW / 4.5));
     const step = drawW / count;
     const hasRoundRect = typeof ctx.roundRect === "function";
-    for (let i = 0; i < peaks.length; i++) {
-      const h = Math.max(3.6, Math.min(height, peaks[i] * height));
-      const w = Math.max(1, step - 1.5);
+    for (let i = 0; i < (peaks.length ? count : 0); i++) {
+      const pos = count === 1 ? 0 : i * (peaks.length - 1) / (count - 1);
+      const lo = Math.floor(pos);
+      const peak = peaks[lo] + (peaks[Math.min(lo + 1, peaks.length - 1)] - peaks[lo]) * (pos - lo);
+      const h = Math.max(3.6, Math.min(height, peak * height));
+      const w = Math.min(2.5, step);
       const x = i * step;
       const y = (height - h) / 2;
       if (hasRoundRect) {

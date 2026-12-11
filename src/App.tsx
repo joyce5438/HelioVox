@@ -21,6 +21,7 @@ import {
   LayoutGrid,
   List,
   Mic,
+  Magnet,
   Moon,
   Music,
   PanelRight,
@@ -394,6 +395,8 @@ function HelioVoxInner({
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [tagGroupIdx, setTagGroupIdx] = useState<number>(0);
   const [pxPerSec, setPxPerSec] = useState<number>(80);
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [snapGuidePx, setSnapGuidePx] = useState<number | null>(null);
   const [playheadSec, setPlayheadSec] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
@@ -459,6 +462,41 @@ function HelioVoxInner({
       playheadElRef.current.style.transform = `translate3d(${playheadSecRef.current * pxPerSec}px, 0, 0)`;
     }
   }, [pxPerSec]);
+
+  const zoomAtPlayhead = (next: number) => {
+    const old = pxPerSecRef.current;
+    const sc = lanesScrollRef.current;
+    const target = sc ? Math.max(0, sc.scrollLeft + playheadSecRef.current * (next - old)) : 0;
+    pxPerSecRef.current = next;
+    setPxPerSec(next);
+    requestAnimationFrame(() => {
+      if (sc) { programmaticScrollAtRef.current = performance.now(); sc.scrollLeft = target; lastScrollLeftRef.current = sc.scrollLeft; }
+    });
+  };
+
+  // Keep the last pointer position alive while scrolling changes timeline coordinates.
+  const edgeDrag = (initialX: number, update: (x: number, alt: boolean) => void) => {
+    let x = initialX, alt = false, frame = 0;
+    const tick = () => {
+      const sc = lanesScrollRef.current;
+      if (sc) {
+        const rect = sc.getBoundingClientRect();
+        const distance = x < rect.left + 48 ? x - (rect.left + 48) : x > rect.right - 48 ? x - (rect.right - 48) : 0;
+        if (distance) {
+          programmaticScrollAtRef.current = performance.now();
+          sc.scrollLeft += Math.sign(distance) * Math.min(28, Math.abs(distance) * 0.25);
+          lastScrollLeftRef.current = sc.scrollLeft;
+          update(x, alt);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return {
+      move: (event: MouseEvent) => { x = event.clientX; alt = event.altKey; update(x, alt); },
+      stop: () => cancelAnimationFrame(frame),
+    };
+  };
 
   const seekPlayhead = useCallback((sec: number) => {
     const clamped = Math.max(0, sec);
@@ -1302,6 +1340,7 @@ function HelioVoxInner({
   };
 
   const stopPlayback = useCallback(() => {
+    isPlayingRef.current = false;
     setIsPlaying(false);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
@@ -1466,6 +1505,7 @@ function HelioVoxInner({
   const startPlayback = useCallback(() => {
     if (!project) return;
     stopPlayback();
+    isPlayingRef.current = true;
     setIsPlaying(true);
     playStartWallRef.current = performance.now();
     playStartSecRef.current = playheadSecRef.current;
@@ -1548,6 +1588,20 @@ function HelioVoxInner({
     };
     rafRef.current = requestAnimationFrame(tick);
   }, [project, totalDurationSec, stopPlayback, seekPlayhead, getClipEffSpeed, getClipEffDur]);
+
+  const liveSeek = (sec: number) => {
+    seekPlayhead(sec);
+    if (isPlayingRef.current) {
+      for (const audio of audioPoolRef.current) {
+        audio.pause();
+        if (IS_MAC) audio.src = ""; else releaseWindowsAudio(audio);
+      }
+      audioPoolRef.current = [];
+      triggeredClipsRef.current.clear();
+      playStartWallRef.current = performance.now();
+      playStartSecRef.current = playheadSecRef.current;
+    }
+  };
 
   const toggleTheme = useCallback(async () => {
     if (!settings) return;
@@ -1708,10 +1762,10 @@ function HelioVoxInner({
           void toggleTheme();
           break;
         case "zoom_in":
-          setPxPerSec((p) => Math.min(160, p + 16));
+          zoomAtPlayhead(Math.min(160, pxPerSecRef.current + 16));
           break;
         case "zoom_out":
-          setPxPerSec((p) => Math.max(24, p - 16));
+          zoomAtPlayhead(Math.max(24, pxPerSecRef.current - 16));
           break;
         case "toggle_play":
           if (isPlaying) stopPlayback();
@@ -1753,8 +1807,8 @@ function HelioVoxInner({
       if (!IS_MAC && e.ctrlKey && !e.altKey && !e.metaKey &&
           (["=", "+", "-", "0"].includes(key) || (key === "arrowleft" && !inInput && viewMode === "studio"))) {
         e.preventDefault();
-        if (viewMode === "studio" && (key === "=" || key === "+")) setPxPerSec((p) => Math.min(160, p + 16));
-        else if (viewMode === "studio" && key === "-") setPxPerSec((p) => Math.max(24, p - 16));
+        if (viewMode === "studio" && (key === "=" || key === "+")) zoomAtPlayhead(Math.min(160, pxPerSecRef.current + 16));
+        else if (viewMode === "studio" && key === "-") zoomAtPlayhead(Math.max(24, pxPerSecRef.current - 16));
         else if (key === "arrowleft") seekPlayhead(0);
         return;
       }
@@ -2279,13 +2333,37 @@ function HelioVoxInner({
     setInspectorTab("clip");
 
     const startX = e.clientX;
+    const startScroll = lanesScrollRef.current?.scrollLeft ?? 0;
     const origStart = clip.start_sec;
     const origTrimStart = clip.trim_start_sec;
     const origTrimEnd = clip.trim_end_sec;
     const snapshot = project;
 
-    const onMove = (me: MouseEvent) => {
-      const dxSec = (me.clientX - startX) / pxPerSec;
+    const updateDrag = (clientX: number, alt: boolean) => {
+      let dxSec = (clientX - startX + (lanesScrollRef.current?.scrollLeft ?? 0) - startScroll) / pxPerSec;
+      const speed = getClipEffSpeed(clip);
+      const duration = getClipEffDur(clip);
+      const rawEdge = mode === "trim-right" ? origStart + duration + dxSec : origStart + dxSec;
+      let adjustment = 0;
+      let guide: number | null = null;
+      if (snapEnabled && !alt) {
+        const targets = [0, playheadSecRef.current, ...snapshot.clips.filter(c => c.id !== clip.id).flatMap(c => {
+          const end = c.start_sec + getClipEffDur(c);
+          return [c.start_sec, end, end + (snapshot.default_gap_sec || 0)];
+        })];
+        const edges = mode === "move" ? [rawEdge, rawEdge + duration] : [rawEdge];
+        let best = 8 / pxPerSec;
+        for (const edge of edges) for (const target of targets) {
+          const delta = target - edge;
+          const proposedDx = dxSec + delta;
+          const valid = mode === "move" ? origStart + proposedDx >= 0
+            : mode === "trim-left" ? origStart + proposedDx >= 0 && origTrimStart + proposedDx >= 0 && origTrimStart + proposedDx <= clip.source_duration_sec - origTrimEnd - 0.1
+            : origTrimEnd - proposedDx * speed >= 0 && origTrimEnd - proposedDx * speed <= clip.source_duration_sec - origTrimStart - 0.1;
+          if (Math.abs(delta) <= best && valid) { best = Math.abs(delta); adjustment = delta; guide = target; }
+        }
+      }
+      dxSec += adjustment;
+      setSnapGuidePx(guide === null ? null : guide * pxPerSec);
       setProject((cur) => {
         if (!cur) return cur;
         if (mode === "move") {
@@ -2322,7 +2400,7 @@ function HelioVoxInner({
           return { ...cur, clips };
         }
         const maxTrim = clip.source_duration_sec - origTrimStart - 0.1;
-        const nextTrim = Math.min(maxTrim, Math.max(0, origTrimEnd - dxSec));
+        const nextTrim = Math.min(maxTrim, Math.max(0, origTrimEnd - dxSec * speed));
         const clips = cur.clips.map((c) =>
           c.id === clip.id ? { ...c, trim_end_sec: nextTrim } : c
         );
@@ -2330,7 +2408,11 @@ function HelioVoxInner({
       });
     };
 
+    const drag = edgeDrag(e.clientX, updateDrag);
+    const onMove = (event: MouseEvent) => drag.move(event);
     const onUp = () => {
+      drag.stop();
+      setSnapGuidePx(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
       setProject((cur) => {
@@ -5242,18 +5324,25 @@ function HelioVoxInner({
   }
 
   const startRulerScrub = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
-    const rulerEl = e.currentTarget;
-    const updateFromClientX = (clientX: number) => {
-      const rect = rulerEl.getBoundingClientRect();
-      const sec = Math.max(0, Math.min(totalDurationSec, (clientX - rect.left) / pxPerSec));
-      seekPlayhead(sec);
+    e.stopPropagation();
+    const wasPlaying = isPlayingRef.current;
+    if (wasPlaying) stopPlayback();
+    const update = (clientX: number) => {
+      const sc = lanesScrollRef.current;
+      if (!sc) return;
+      const sec = (clientX - sc.getBoundingClientRect().left + sc.scrollLeft) / pxPerSecRef.current;
+      seekPlayhead(Math.max(0, Math.min(totalDurationSec, sec)));
     };
-    updateFromClientX(e.clientX);
-    const onMove = (ev: MouseEvent) => updateFromClientX(ev.clientX);
+    update(e.clientX);
+    const drag = edgeDrag(e.clientX, update);
+    const onMove = (event: MouseEvent) => drag.move(event);
     const onUp = () => {
+      drag.stop();
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      if (wasPlaying) startPlayback();
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
@@ -6226,6 +6315,9 @@ function HelioVoxInner({
             >
               {project.ripple_edit ? t("timeline.rippleOn") : t("timeline.rippleOff")}
             </button>
+            <button className={`btn btn-sm ${snapEnabled ? "btn-active" : ""}`} onClick={() => setSnapEnabled(v => !v)} aria-pressed={snapEnabled}>
+              <Magnet size={12} /> {t("timeline.snap")}
+            </button>
             <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5 }}>
               <span>{t("timeline.gap")}</span>
               <input
@@ -6297,7 +6389,7 @@ function HelioVoxInner({
                 min={24}
                 max={160}
                 value={pxPerSec}
-                onChange={(e) => setPxPerSec(Number(e.target.value))}
+                onChange={(e) => zoomAtPlayhead(Number(e.target.value))}
                 style={{ width: 72, accentColor: "var(--accent)" }}
               />
             </div>
@@ -6718,6 +6810,12 @@ function HelioVoxInner({
                   <div
                     key={track.id}
                     className="track-lane"
+                    onMouseDown={(e) => {
+                      if (e.button !== 0 || e.target !== e.currentTarget) return;
+                      setSelectedClipId(null);
+                      const sec = (e.clientX - e.currentTarget.getBoundingClientRect().left) / pxPerSec;
+                      liveSeek(Math.max(0, Math.min(totalDurationSec, sec)));
+                    }}
                     style={{ backgroundSize: `${pxPerSec}px 100%` }}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -6854,12 +6952,13 @@ function HelioVoxInner({
                 );
               })}
 
+              {snapGuidePx !== null && <div className="snap-guide-line" style={{ left: snapGuidePx }} />}
               <div
                 ref={playheadElRef}
                 className="playhead-line"
                 style={{ transform: `translate3d(${playheadSec * pxPerSec}px, 0, 0)` }}
               >
-                <div className="playhead-cap" />
+                <div className="playhead-hit" onMouseDown={startRulerScrub}><div className="playhead-cap" /></div>
               </div>
             </div>
           </div>
