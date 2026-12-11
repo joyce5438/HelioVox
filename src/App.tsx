@@ -923,6 +923,9 @@ function HelioVoxInner({
 
   // Projects state
   const [projectList, setProjectList] = useState<ProjectSummary[]>([]);
+  const [renamingProjectDir, setRenamingProjectDir] = useState<string | null>(null);
+  const [renamingProjectName, setRenamingProjectName] = useState("");
+  const renamePendingRef = useRef(false);
   const [newProjName, setNewProjName] = useState<string>("");
 
   // Import state
@@ -1011,6 +1014,53 @@ function HelioVoxInner({
     const list = await invoke<ProjectSummary[]>("list_projects");
     setProjectList(list);
   }, []);
+
+  const saveProjectName = async (projectDir: string) => {
+    if (renamePendingRef.current) return;
+    renamePendingRef.current = true;
+    try {
+      const name = await invoke<string>("rename_project", { projectDir, newName: renamingProjectName });
+      setProject((current) => current?.project_dir === projectDir ? { ...current, name } : current);
+      setRenamingProjectDir(null);
+      await refreshProjects();
+      showToast(t("hub.renamed", { name }));
+    } catch (err) {
+      showToast(String(err));
+    } finally {
+      renamePendingRef.current = false;
+    }
+  };
+
+  const projectNameEditor = (ps: ProjectSummary) => (
+    <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, width: "100%" }} onDoubleClick={(e) => e.stopPropagation()}>
+      <input
+        className="input"
+        style={{ minWidth: 0, width: "100%" }}
+        autoFocus
+        value={renamingProjectName}
+        onChange={(e) => setRenamingProjectName(e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") { e.preventDefault(); void saveProjectName(ps.project_dir); }
+          if (e.key === "Escape") setRenamingProjectDir(null);
+        }}
+      />
+      <button className="btn btn-sm btn-icon" title={t("hub.rename")} onClick={(e) => { e.stopPropagation(); void saveProjectName(ps.project_dir); }}>
+        <Check size={13} />
+      </button>
+    </span>
+  );
+
+  const renameProjectButton = (ps: ProjectSummary) => (
+    <button className="btn btn-sm btn-icon" title={t("hub.rename")} onClick={(e) => {
+      e.stopPropagation();
+      setRenamingProjectName(ps.name);
+      setRenamingProjectDir(ps.project_dir);
+    }} onDoubleClick={(e) => e.stopPropagation()}>
+      <Pencil size={13} />
+    </button>
+  );
 
   // Initial load
   useEffect(() => {
@@ -4935,7 +4985,7 @@ function HelioVoxInner({
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="hub-card-title" title={ps.name}>
-                          {ps.name}
+                          {renamingProjectDir === ps.project_dir ? projectNameEditor(ps) : ps.name}
                         </div>
                         <div className="hub-card-meta">
                           <span>{t("hub.linesClips", { lines: ps.line_count, clips: ps.clip_count })}</span>
@@ -4963,6 +5013,7 @@ function HelioVoxInner({
                         >
                           <Globe size={12} />
                         </button>
+                        {renameProjectButton(ps)}
                         <button
                           className="btn btn-sm btn-icon hub-del-btn"
                           title={t("hub.delete")}
@@ -5018,7 +5069,7 @@ function HelioVoxInner({
                         <Sun size={14} strokeWidth={2.4} />
                       </div>
                       <span className="hub-list-title" title={ps.name}>
-                        {ps.name}
+                        {renamingProjectDir === ps.project_dir ? projectNameEditor(ps) : ps.name}
                       </span>
                     </div>
 
@@ -5057,6 +5108,7 @@ function HelioVoxInner({
                       >
                         <Globe size={12} />
                       </button>
+                      {renameProjectButton(ps)}
                       <button
                         className="btn btn-sm btn-icon hub-del-btn"
                         title={t("hub.delete")}

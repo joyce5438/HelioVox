@@ -45,9 +45,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "src-tauri\bin" | Out-Null
-          $zipPath = "$env:TEMP\ffmpeg-essentials.zip"
+          $zipPath = "$env:TEMP\ffmpeg-win64.zip"
           $extractDir = "$env:TEMP\ffmpeg-extract"
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zipPath
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $zipPath
           Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
           $ffmpeg = Get-ChildItem -Path $extractDir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
           $ffprobe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffprobe.exe" | Select-Object -First 1

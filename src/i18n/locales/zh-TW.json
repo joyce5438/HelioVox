@@ -9,6 +9,8 @@
   "hub.recentProjects": "所有專案",
   "hub.linesClips": "{{lines}} 句台詞 · {{clips}} 個音訊片段",
   "hub.open": "開啟專案",
+  "hub.rename": "重新命名",
+  "hub.renamed": "已重新命名為「{{name}}」",
   "hub.delete": "刪除",
   "hub.empty": "目前尚無專案，請在上方建立第一個專案。",
   "top.backToHub": "專案大廳",

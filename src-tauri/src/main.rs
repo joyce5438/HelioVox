@@ -101,6 +101,16 @@ fn open_project(state: State<'_, SharedState>, project_dir: String) -> Result<Pr
 }
 
 #[tauri::command]
+fn rename_project(state: State<'_, SharedState>, project_dir: String, new_name: String) -> Result<String, String> {
+    let name = storage::rename_project_dir(&project_dir, &new_name)?;
+    let mut project = state.project.lock().unwrap();
+    if project.project_dir == project_dir {
+        project.name = name.clone();
+    }
+    Ok(name)
+}
+
+#[tauri::command]
 fn delete_project(project_dir: String) -> Result<(), String> {
     storage::delete_project_dir(&project_dir)
 }
@@ -1503,6 +1513,7 @@ fn main() {
             list_projects,
             new_project,
             open_project,
+            rename_project,
             delete_project,
             save_project_as,
             get_settings,

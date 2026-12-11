@@ -9,6 +9,8 @@
   "hub.recentProjects": "Todos los proyectos",
   "hub.linesClips": "{{lines}} líneas · {{clips}} clips de audio",
   "hub.open": "Abrir",
+  "hub.rename": "Cambiar nombre",
+  "hub.renamed": "Nombre cambiado a «{{name}}»",
   "hub.delete": "Eliminar",
   "hub.empty": "Aún no hay proyectos. Crea tu primer proyecto arriba.",
   "top.backToHub": "Proyectos",

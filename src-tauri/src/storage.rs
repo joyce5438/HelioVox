@@ -519,6 +519,22 @@ pub fn load_project_from_dir(dir: &str) -> Result<Project, String> {
     Ok(p)
 }
 
+pub fn rename_project_dir(dir: &str, new_name: &str) -> Result<String, String> {
+    let trimmed = new_name.trim();
+    if trimmed.is_empty() {
+        return Err("專案名稱不可為空".to_string());
+    }
+    let target = PathBuf::from(dir).canonicalize().map_err(|e| e.to_string())?;
+    let root = app_support_dir().join("projects").canonicalize().map_err(|e| e.to_string())?;
+    if !target.starts_with(&root) || target == root {
+        return Err("僅允許重新命名 HelioVox 專案資料夾內的專案".to_string());
+    }
+    let mut p = load_project_from_dir(dir)?;
+    p.name = trimmed.to_string();
+    save_project(&p)?;
+    Ok(p.name)
+}
+
 pub fn delete_project_dir(dir: &str) -> Result<(), String> {
     let target = PathBuf::from(dir);
     let root = app_support_dir().join("projects");

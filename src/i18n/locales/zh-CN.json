@@ -9,6 +9,8 @@
   "hub.recentProjects": "所有项目",
   "hub.linesClips": "{{lines}} 句台词 · {{clips}} 个音频片段",
   "hub.open": "打开项目",
+  "hub.rename": "重命名",
+  "hub.renamed": "已重命名为「{{name}}」",
   "hub.delete": "删除",
   "hub.empty": "当前尚无项目，请在上方创建第一个项目。",
   "top.backToHub": "项目大厅",
