@@ -817,85 +817,185 @@ struct ExportMediaMeta<'a> {
     comment: Option<&'a str>,
 }
 
+const MIX_RATE: usize = 48_000;
+const MIX_WINDOW: usize = MIX_RATE * 10;
+
+struct ExportTemps(std::path::PathBuf);
+impl ExportTemps {
+    fn new() -> Result<Self, String> {
+        let p = std::env::temp_dir().join(format!("heliovox-export-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&p).map_err(|e| e.to_string())?;
+        Ok(Self(p))
+    }
+}
+impl Drop for ExportTemps {
+    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+// Direct PCM reader; only a small resampling block is held at any time.
+fn read_pcm_block(reader: &mut hound::WavReader<std::io::BufReader<std::fs::File>>, start: u32, count: usize) -> Result<Vec<[f32; 2]>, String> {
+    let spec = reader.spec();
+    let channels = spec.channels as usize;
+    if channels == 0 { return Err("WAV has no channels".into()); }
+    reader.seek(start).map_err(|e| e.to_string())?;
+    let mut result = Vec::with_capacity(count);
+    if spec.sample_format == hound::SampleFormat::Float {
+        let mut samples = reader.samples::<f32>();
+        for _ in 0..count {
+            let mut frame = [0.0; 2];
+            for ch in 0..channels { let s = samples.next().transpose().map_err(|e| e.to_string())?.unwrap_or(0.0); if ch < 2 { frame[ch] = s; } }
+            if channels == 1 { frame[1] = frame[0]; } result.push(frame);
+        }
+    } else {
+        let scale = (2.0_f32).powi(spec.bits_per_sample as i32 - 1);
+        let mut samples = reader.samples::<i32>();
+        for _ in 0..count {
+            let mut frame = [0.0; 2];
+            for ch in 0..channels { let s = samples.next().transpose().map_err(|e| e.to_string())?.unwrap_or(0) as f32 / scale; if ch < 2 { frame[ch] = s; } }
+            if channels == 1 { frame[1] = frame[0]; } result.push(frame);
+        }
+    }
+    Ok(result)
+}
+
+struct HighPass { x1: f32, x2: f32, y1: f32, y2: f32 }
+impl HighPass {
+    fn new() -> Self { Self { x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 } }
+    fn process(&mut self, x: f32) -> f32 {
+        let k = (std::f32::consts::PI * 80.0 / 48_000.0).tan();
+        let n = 1.0 / (1.0 + std::f32::consts::SQRT_2 * k + k*k);
+        let y = n*x - 2.0*n*self.x1 + n*self.x2 - 2.0*(k*k-1.0)*n*self.y1 - (1.0-std::f32::consts::SQRT_2*k+k*k)*n*self.y2;
+        self.x2=self.x1; self.x1=x; self.y2=self.y1; self.y1=y; y
+    }
+}
+
+struct VocalCleanup {
+    mode: String, hp: [HighPass; 2], rms: f32, gate: f32,
+    denoise: Option<[Box<nnnoiseless::DenoiseState<'static>>; 2]>,
+}
+impl VocalCleanup {
+    fn new(mode: &str) -> Self { Self { mode: mode.into(), hp: [HighPass::new(), HighPass::new()], rms: 0.0, gate: 1.0, denoise: if mode == "ai_denoise" { Some([nnnoiseless::DenoiseState::new(), nnnoiseless::DenoiseState::new()]) } else { None } } }
+    fn process(&mut self, block: &mut [[f32; 2]; 480]) {
+        if self.mode == "off" { return; }
+        for frame in block.iter_mut() {
+            for (ch, sample) in frame.iter_mut().enumerate() { *sample = self.hp[ch].process(*sample); }
+            if self.mode == "broadcast" {
+                let power = (frame[0]*frame[0] + frame[1]*frame[1])*0.5;
+                self.rms += (power - self.rms) * (1.0 - (-1.0_f32 / (0.015 * 48_000.0)).exp());
+                let target = if self.rms.sqrt() < 10.0_f32.powf(-46.0/20.0) { 0.15 } else { 1.0 };
+                let tau = if target > self.gate { 0.015 } else { 0.080 };
+                self.gate += (target - self.gate) * (1.0 - (-1.0_f32 / (tau * 48_000.0)).exp());
+                frame[0] *= self.gate; frame[1] *= self.gate;
+            }
+        }
+        if self.mode == "ai_denoise" {
+            for ch in 0..2 {
+                let mut input = [0.0; 480]; let mut output = [0.0; 480];
+                for i in 0..480 { input[i] = block[i][ch] * 32768.0; }
+                self.denoise.as_mut().unwrap()[ch].process_frame(&mut output, &input);
+                for i in 0..480 { block[i][ch] = output[i] / 32768.0; }
+            }
+        }
+    }
+}
+
+fn prepare_clip(clip: &TimelineClip, speed: f64, cleanup: &str, dir: &Path, idx: usize) -> Result<(std::path::PathBuf, usize), String> {
+    let source = Path::new(&clip.file_path);
+    let direct = source.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("wav")).unwrap_or(false)
+        && (speed - 1.0).abs() <= 0.01 && hound::WavReader::open(source).is_ok();
+    let mut start = clip.trim_start_sec.max(0.0);
+    let duration = ((clip.source_duration_sec - start - clip.trim_end_sec.max(0.0)).max(0.0) / if direct { 1.0 } else { speed }).max(0.0);
+    let decoded = dir.join(format!("decode-{idx}.wav"));
+    let input = if direct { source } else {
+        let filter = format!("atrim=start={start}:end={},asetpts=PTS-STARTPTS,atempo={speed}", (clip.source_duration_sec - clip.trim_end_sec.max(0.0)).max(start));
+        let out = hidden_command(ffmpeg_bin()).args(["-y", "-i"]).arg(source).args(["-af", &filter, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le"]).arg(&decoded).output().map_err(|e| e.to_string())?;
+        if !out.status.success() { return Err(format!("ffmpeg decode failed: {}", String::from_utf8_lossy(&out.stderr))); }
+        start = 0.0; &decoded
+    };
+    let mut reader = hound::WavReader::open(input).map_err(|e| e.to_string())?;
+    let spec = reader.spec(); let ratio = spec.sample_rate as f64 / MIX_RATE as f64;
+    let frames = (duration * MIX_RATE as f64).round() as usize;
+    let path = dir.join(format!("clip-{idx}.wav"));
+    let mut writer = hound::WavWriter::create(&path, hound::WavSpec { channels: 2, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).map_err(|e| e.to_string())?;
+    let mut processor = VocalCleanup::new(cleanup);
+    let blocks = (frames + 479) / 480;
+    // RNNoise has one frame of algorithmic delay: discard its first output and flush once.
+    let extra = usize::from(cleanup == "ai_denoise");
+    let mut written = 0;
+    for b in 0..blocks + extra {
+        let mut block = [[0.0_f32; 2]; 480];
+        if b < blocks {
+            let first = start * spec.sample_rate as f64 + (b * 480) as f64 * ratio;
+            let base = first.floor() as u32;
+            let count = ((479.0 * ratio + first.fract()).ceil() as usize) + 2;
+            let available = reader.duration();
+            let src = read_pcm_block(&mut reader, base.min(available), count)?;
+            for (i, frame) in block.iter_mut().enumerate() {
+                if b*480+i >= frames { break; }
+                let pos = first.fract() + i as f64 * ratio; let n = pos.floor() as usize; let f = pos.fract() as f32;
+                for ch in 0..2 { frame[ch] = src[n][ch] * (1.0-f) + src[n+1][ch]*f; }
+            }
+        }
+        processor.process(&mut block);
+        if extra == 1 && b == 0 { continue; }
+        for frame in block.iter().take(frames.saturating_sub(written).min(480)) {
+            for s in frame { writer.write_sample((s.clamp(-1.0,1.0)*32767.0).round() as i16).map_err(|e| e.to_string())?; }
+            written += 1;
+        }
+    }
+    writer.finalize().map_err(|e| e.to_string())?;
+    if !direct { let _ = std::fs::remove_file(decoded); }
+    Ok((path, frames))
+}
+
+fn stream_mix(clips: &[(&TimelineClip, f64, f64, bool)], path: &Path, mode: &str, dir: &Path) -> Result<f64, String> {
+    let mode = if mode.trim().is_empty() { "off" } else { mode.trim() };
+    if !matches!(mode, "off" | "broadcast" | "ai_denoise") { return Err("invalid voice_enhance".into()); }
+    let mut prepared = Vec::new(); let mut end = 0usize;
+    for (idx, (clip, gain, speed, speaker)) in clips.iter().enumerate() {
+        if !Path::new(&clip.file_path).exists() { continue; }
+        let (path, frames) = prepare_clip(clip, *speed, if *speaker { mode } else { "off" }, dir, idx)?;
+        let start = (clip.start_sec.max(0.0)*MIX_RATE as f64).round() as usize;
+        end = end.max(start.saturating_add(frames)); prepared.push((clip, *gain, path, start, frames));
+    }
+    if prepared.is_empty() { return Err("找不到任何音訊檔案，請先生成音訊".into()); }
+    let mut writer = hound::WavWriter::create(path, hound::WavSpec { channels: 2, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).map_err(|e| e.to_string())?;
+    for chunk in (0..end).step_by(MIX_WINDOW) {
+        let len = (end-chunk).min(MIX_WINDOW); let mut mix = vec![[0.0_f32;2]; len];
+        for (clip, gain, file, start, frames) in &prepared {
+            let from = chunk.max(*start); let to = (chunk+len).min(start+frames);
+            if from >= to { continue; }
+            let mut reader = hound::WavReader::open(file).map_err(|e| e.to_string())?;
+            reader.seek((from-start) as u32).map_err(|e| e.to_string())?;
+            let mut samples = reader.samples::<i16>();
+            for pos in from..to {
+                let t = (pos-start) as f64 / MIX_RATE as f64; let dur = *frames as f64 / MIX_RATE as f64;
+                let fade_in = if clip.fade_in_sec > 0.0 { (t/clip.fade_in_sec).clamp(0.0,1.0) } else { 1.0 };
+                let fade_out = if clip.fade_out_sec > 0.0 { ((dur-t)/clip.fade_out_sec).clamp(0.0,1.0) } else { 1.0 };
+                for ch in 0..2 { let s = samples.next().transpose().map_err(|e| e.to_string())?.unwrap_or(0) as f32 / 32768.0; mix[pos-chunk][ch] += s * (gain.max(0.0)*fade_in*fade_out) as f32; }
+            }
+        }
+        for frame in mix { for s in frame { let a=s.abs(); let v=if a>0.92 { s.signum()*(0.92+0.08*((a-0.92)/0.08).tanh()) } else { s }; writer.write_sample((v.clamp(-1.0,1.0)*32767.0).round() as i16).map_err(|e| e.to_string())?; } }
+    }
+    writer.finalize().map_err(|e| e.to_string())?; Ok(end as f64/MIX_RATE as f64)
+}
+
 fn mix_clips_with_ffmpeg(
-    clips: &[(&TimelineClip, f64, f64)],
-    output_path: &str,
-    format: &str,
-    normalize_lufs: bool,
-    meta: &ExportMediaMeta<'_>,
+    clips: &[(&TimelineClip, f64, f64, bool)],
+    output_path: &str, format: &str, normalize_lufs: bool,
+    meta: &ExportMediaMeta<'_>, mode: &str,
 ) -> Result<f64, String> {
-    if clips.is_empty() {
-        return Err("沒有可匯出的有效音訊片段".to_string());
-    }
-
-    let mut args: Vec<String> = vec!["-y".to_string()];
-    let mut filter_parts: Vec<String> = Vec::new();
-    let mut mix_inputs: Vec<String> = Vec::new();
-    let mut max_end = 0.0_f64;
-
-    for (idx, (clip, effective_vol, effective_speed)) in clips.iter().enumerate() {
-        if !Path::new(&clip.file_path).exists() {
-            continue;
-        }
-        let spd = effective_speed.clamp(0.5, 2.0);
-        let raw_dur = (clip.source_duration_sec - clip.trim_start_sec - clip.trim_end_sec).max(0.05);
-        let dur = (raw_dur / spd).max(0.05);
-        let end_t = clip.start_sec + dur;
-        if end_t > max_end {
-            max_end = end_t;
-        }
-        args.push("-i".to_string());
-        args.push(clip.file_path.clone());
-
-        let delay_ms = (clip.start_sec.max(0.0) * 1000.0).round() as u64;
-        let mut chain = format!(
-            "[{idx}:a]atrim=start={:.4}:end={:.4},asetpts=PTS-STARTPTS",
-            clip.trim_start_sec.max(0.0),
-            (clip.source_duration_sec - clip.trim_end_sec).max(clip.trim_start_sec + 0.05)
-        );
-        if (spd - 1.0).abs() > 0.005 {
-            chain.push_str(&format!(",atempo={spd:.4}"));
-        }
-        if clip.fade_in_sec > 0.005 {
-            chain.push_str(&format!(",afade=t=in:st=0:d={:.3}", clip.fade_in_sec));
-        }
-        if clip.fade_out_sec > 0.005 && dur > clip.fade_out_sec {
-            chain.push_str(&format!(
-                ",afade=t=out:st={:.3}:d={:.3}",
-                (dur - clip.fade_out_sec).max(0.0),
-                clip.fade_out_sec
-            ));
-        }
-        chain.push_str(&format!(
-            ",volume={:.4},adelay={delay_ms}|{delay_ms}[a{idx}]",
-            effective_vol.max(0.0)
-        ));
-        filter_parts.push(chain);
-        mix_inputs.push(format!("[a{idx}]"));
-    }
-
-    if mix_inputs.is_empty() {
-        return Err("找不到任何音訊檔案，請先生成音訊".to_string());
-    }
-
-    let mix_count = mix_inputs.len();
-    let mut mix_expr = format!(
-        "{}amix=inputs={mix_count}:duration=longest:dropout_transition=0:normalize=0",
-        mix_inputs.join("")
-    );
-    if normalize_lufs {
-        mix_expr.push_str(",loudnorm=I=-16:TP=-1.5:LRA=11");
-    }
-    mix_expr.push_str("[outa]");
-    filter_parts.push(mix_expr);
-
+    let temps = ExportTemps::new()?;
+    let mix_path = temps.0.join("mix.wav");
+    let max_end = stream_mix(clips, &mix_path, mode, &temps.0)?;
+    let mut args = vec!["-y".to_string(), "-i".to_string(), mix_path.to_string_lossy().to_string()];
     let supports_cover = matches!(format, "mp3" | "m4a");
     let cover_input_idx: Option<usize> = if supports_cover {
         meta.cover_image_path
             .map(str::trim)
             .filter(|p| !p.is_empty() && Path::new(p).exists())
             .map(|cover_path| {
-                let idx = mix_count;
+                let idx = 1;
                 args.push("-i".to_string());
                 args.push(cover_path.to_string());
                 idx
@@ -904,10 +1004,8 @@ fn mix_clips_with_ffmpeg(
         None
     };
 
-    args.push("-filter_complex".to_string());
-    args.push(filter_parts.join(";"));
-    args.push("-map".to_string());
-    args.push("[outa]".to_string());
+    if normalize_lufs { args.extend(["-af".into(), "loudnorm=I=-16:TP=-1.5:LRA=11".into()]); }
+    args.extend(["-map".into(), "0:a:0".into()]);
     if let Some(cidx) = cover_input_idx {
         args.push("-map".to_string());
         args.push(format!("{cidx}:v:0"));
@@ -975,13 +1073,13 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
     let track_map: HashMap<&str, &crate::models::Track> =
         project.tracks.iter().map(|t| (t.id.as_str(), t)).collect();
 
-    let mut active_clips: Vec<(&TimelineClip, f64, f64)> = Vec::new();
+    let mut active_clips: Vec<(&TimelineClip, f64, f64, bool)> = Vec::new();
     for clip in &project.clips {
         if let Some(track) = track_map.get(clip.track_id.as_str()) {
             if track.muted || (any_solo && !track.solo) {
                 continue;
             }
-            active_clips.push((clip, clip.gain * track.volume, (clip.speed * track.speed).clamp(0.5, 2.0)));
+            active_clips.push((clip, clip.gain * track.volume, (clip.speed * track.speed).clamp(0.5, 2.0), track.kind == "speaker"));
         }
     }
 
@@ -1002,6 +1100,7 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
         &req.format,
         req.normalize_lufs,
         &media_meta,
+        &req.voice_enhance,
     )?;
 
     let srt_path = if req.export_srt {
@@ -1025,11 +1124,11 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
             if track.muted || (any_solo && !track.solo) {
                 continue;
             }
-            let t_clips: Vec<(&TimelineClip, f64, f64)> = project
+            let t_clips: Vec<(&TimelineClip, f64, f64, bool)> = project
                 .clips
                 .iter()
                 .filter(|c| c.track_id == track.id)
-                .map(|c| (c, c.gain * track.volume, (c.speed * track.speed).clamp(0.5, 2.0)))
+                .map(|c| (c, c.gain * track.volume, (c.speed * track.speed).clamp(0.5, 2.0), track.kind == "speaker"))
                 .collect();
             if t_clips.is_empty() {
                 continue;
@@ -1041,7 +1140,7 @@ pub fn export_project(project: &Project, req: &ExportRequest) -> Result<ExportRe
                 .collect();
             let sp = parent.join(format!("{stem_prefix}_stem_{safe_name}.{}", req.format));
             let sps = sp.to_string_lossy().to_string();
-            let _ = mix_clips_with_ffmpeg(&t_clips, &sps, &req.format, req.normalize_lufs, &media_meta)?;
+            let _ = mix_clips_with_ffmpeg(&t_clips, &sps, &req.format, req.normalize_lufs, &media_meta, &req.voice_enhance)?;
             stem_paths.push(sps);
         }
     }
@@ -1105,5 +1204,54 @@ mod srt_tests {
         let cut = spans[0].1;
         assert!(cut >= 0.68 && cut <= 0.92, "expected cut near 0.80s silence gap, got {cut}");
         let _ = std::fs::remove_file(wav_path);
+    }
+}
+
+#[cfg(test)]
+mod streaming_mixer_tests {
+    use super::*;
+    fn fixture(dir: &Path) -> TimelineClip {
+        let path = dir.join("voice.wav");
+        let mut writer = hound::WavWriter::create(&path, hound::WavSpec { channels: 1, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int }).unwrap();
+        for i in 0..4_800 { let s = (0.22 * (i as f32 * 0.0576).sin() + 0.008 * (i as f32 * 1.7).sin()) * 32767.0; writer.write_sample(s as i16).unwrap(); }
+        writer.finalize().unwrap();
+        TimelineClip { id: "clip".into(), track_id: "track".into(), line_id: None, label: String::new(), display_text: String::new(), file_path: path.to_string_lossy().into_owned(), start_sec: 0.0, source_duration_sec: 0.1, trim_start_sec: 0.0, trim_end_sec: 0.0, gain: 1.0, speed: 1.0, fade_in_sec: 0.0, fade_out_sec: 0.0, peaks: vec![] }
+    }
+    #[test]
+    fn streaming_mixer_handles_many_clips_and_produces_valid_wav() {
+        let temp = ExportTemps::new().unwrap(); let mut clips = Vec::new();
+        let base = fixture(&temp.0);
+        for i in 0..55 { let mut clip = base.clone(); clip.start_sec = i as f64 * 0.2; clips.push(clip); }
+        let inputs: Vec<_> = clips.iter().map(|c| (c, 1.0, 1.0, true)).collect();
+        let output = temp.0.join("mixed.wav");
+        assert!((stream_mix(&inputs, &output, "off", &temp.0).unwrap() - 10.9).abs() < 0.001);
+        let mut wav = hound::WavReader::open(output).unwrap();
+        assert_eq!(wav.spec().sample_rate, 48_000); assert_eq!(wav.spec().channels, 2);
+        assert_eq!(wav.duration(), 523_200); assert!(wav.samples::<i16>().any(|x| x.unwrap() != 0));
+    }
+    #[test]
+    fn vocal_cleanup_broadcast_and_ai_denoise_preserve_length_and_remain_finite() {
+        let temp = ExportTemps::new().unwrap(); let clip = fixture(&temp.0);
+        for (i, mode) in ["broadcast", "ai_denoise"].iter().enumerate() {
+            let mut processor = VocalCleanup::new(mode);
+            let mut output = Vec::new();
+            for block in 0..11 {
+                let mut samples = [[0.0; 2]; 480];
+                if block < 10 { for (j, frame) in samples.iter_mut().enumerate() {
+                    let x = (block * 480 + j) as f32;
+                    *frame = [0.22 * (x * 0.0576).sin() + 0.008 * (x * 1.7).sin(); 2];
+                } }
+                processor.process(&mut samples);
+                if *mode != "ai_denoise" || block > 0 { output.extend_from_slice(&samples); }
+            }
+            output.truncate(4_800);
+            assert_eq!(output.len(), 4_800);
+            assert!(output.iter().flatten().all(|s| s.is_finite()));
+            assert!(output.iter().flatten().any(|s| s.abs() > 0.0001));
+            let (path, frames) = prepare_clip(&clip, 1.0, mode, &temp.0, i).unwrap();
+            let mut reader = hound::WavReader::open(path).unwrap(); assert_eq!(frames, 4_800); assert_eq!(reader.duration(), frames as u32);
+            let samples: Vec<f32> = reader.samples::<i16>().map(|s| s.unwrap() as f32 / 32768.0).collect();
+            assert!(samples.iter().all(|s| s.is_finite())); assert!(samples.iter().any(|s| s.abs() > 0.0001));
+        }
     }
 }

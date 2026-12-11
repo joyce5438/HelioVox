@@ -992,6 +992,7 @@ function HelioVoxInner({
   // Export & Settings form
   const [exportFormat, setExportFormat] = useState<"mp3" | "m4a" | "wav">("mp3");
   const [exportLufs, setExportLufs] = useState(true);
+  const [voiceEnhance, setVoiceEnhance] = useState<"off" | "broadcast" | "ai_denoise">("off");
   const [exportSrt, setExportSrt] = useState(true);
   const [srtMaxChars, setSrtMaxChars] = useState(14);
   const [srtStripPunct, setSrtStripPunct] = useState(true);
@@ -2348,6 +2349,7 @@ function HelioVoxInner({
           output_path: outPath,
           format: exportFormat,
           normalize_lufs: exportLufs,
+          voice_enhance: voiceEnhance,
           export_srt: exportSrt,
           export_stems: exportStems,
           srt_max_chars: srtMaxChars,
@@ -7630,6 +7632,8 @@ function HelioVoxInner({
           setExportFormat={setExportFormat}
           exportLufs={exportLufs}
           setExportLufs={setExportLufs}
+          voiceEnhance={voiceEnhance}
+          setVoiceEnhance={setVoiceEnhance}
           exportSrt={exportSrt}
           setExportSrt={setExportSrt}
           srtMaxChars={srtMaxChars}

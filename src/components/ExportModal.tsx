@@ -8,6 +8,8 @@ interface ExportModalProps {
   setExportFormat: (fmt: "mp3" | "m4a" | "wav") => void;
   exportLufs: boolean;
   setExportLufs: (v: boolean) => void;
+  voiceEnhance: "off" | "broadcast" | "ai_denoise";
+  setVoiceEnhance: (v: "off" | "broadcast" | "ai_denoise") => void;
   exportSrt: boolean;
   setExportSrt: (v: boolean) => void;
   srtMaxChars: number;
@@ -45,6 +47,8 @@ export const ExportModal = React.memo(function ExportModal({
   setExportFormat,
   exportLufs,
   setExportLufs,
+  voiceEnhance,
+  setVoiceEnhance,
   exportSrt,
   setExportSrt,
   srtMaxChars,
@@ -255,6 +259,15 @@ export const ExportModal = React.memo(function ExportModal({
           />
           {t("export.lufs")}
         </label>
+        <div className="slider-row">
+          <span>{t("export.voiceEnhance")}</span>
+          <select className="select-input" value={voiceEnhance} onChange={(e) => setVoiceEnhance(e.target.value as "off" | "broadcast" | "ai_denoise")}>
+            <option value="off">{t("export.voiceEnhanceOff")}</option>
+            <option value="broadcast">{t("export.voiceEnhanceBroadcast")}</option>
+            <option value="ai_denoise">{t("export.voiceEnhanceAi")}</option>
+          </select>
+        </div>
+        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{t("export.voiceEnhanceHint")}</div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
           <input
             type="checkbox"

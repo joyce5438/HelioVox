@@ -1,5 +1,7 @@
 <div align="center">
 
+- v1.7.0: Rust streaming mixer for 500–5,000+ clips and three-mode vocal cleanup.
+
 <img src="assets/logo.png" alt="HelioVox Logo" width="96" />
 
 # HelioVox
@@ -7,7 +9,7 @@
 ### 原生 macOS 與 Windows 多軌 AI 語音、配樂與 Podcast 廣播製作工作室
 **14 MB Universal macOS 安裝檔 · 原生 Rust/Tauri 軟體（非笨重 Electron）· Gemini 3.8、Seed TTS 3.0、Fish Audio S3、ElevenLabs & Lyria AI 配樂 · 52 項即時 MCP 工具**
 
-[![Version](https://img.shields.io/badge/release-v1.6.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
+[![Version](https://img.shields.io/badge/release-v1.7.0-F59E0B?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Size](https://img.shields.io/badge/macOS%20Universal-14%20MB%20DMG-0EA5E9?style=for-the-badge&logo=apple)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-x64-0078D4?style=for-the-badge)](https://github.com/joyce5438/HelioVox/releases/latest)
 [![TTS](https://img.shields.io/badge/4%20大主力%20TTS%20引擎-Gemini%20%C2%B7%20Seed%20%C2%B7%20Fish%20%C2%B7%20ElevenLabs-4285F4?style=for-the-badge)](https://ai.google.dev/)
@@ -90,11 +92,11 @@
 
 ## 快速開始（macOS／Windows）
 
-**Windows：** 從 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載並執行 **`HelioVox_1.6.0_x64-setup.exe`**，內含 FFmpeg。首次啟動若出現 Windows SmartScreen 警告，請點選 **「更多資訊」→「仍要執行」**。
+**Windows：** 從 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載並執行 **`HelioVox_1.7.0_x64-setup.exe`**，內含 FFmpeg。首次啟動若出現 Windows SmartScreen 警告，請點選 **「更多資訊」→「仍要執行」**。
 
 **macOS:**
 
-1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.6.0_universal.dmg`**（或 **`HelioVox-1.6.0-macOS-universal.zip`**）。
+1. 前往 [**Latest Release**](https://github.com/joyce5438/HelioVox/releases/latest) 下載 **`HelioVox_1.7.0_universal.dmg`**（或 **`HelioVox-1.7.0-macOS-universal.zip`**）。
 2. 將 **HelioVox.app** 拖進 `/Applications` 並開啟。
 3. 打開 **偏好設定（`Cmd+,`）→ AI 引擎與金鑰** 填入 `GEMINI_API_KEY`（若已透過 `gemini-api` CLI 存入 macOS 鑰匙圈將自動偵測）。
 4. 選用：到 **偏好設定 → MCP 與 AI 代理** 一鍵複製 `mcp_config.json` 貼入 Claude／Cursor／Antigravity！

@@ -1,6 +1,6 @@
 # HelioVox — AI Agent Operating Guide (`AGENTS.md`)
 
-**HelioVox** (`v1.6.0`) is a native macOS multi-track AI voice, music & Podcast broadcast studio (`原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室`) with **100% live-synced 52-tool MCP operability**.
+**HelioVox** (`v1.7.0`) is a native macOS multi-track AI voice, music & Podcast broadcast studio (`原生 macOS 多軌 AI 語音、配樂與 Podcast 廣播製作工作室`) with **100% live-synced 52-tool MCP operability**.
 
 Whenever an AI agent (Antigravity, Claude Desktop, Claude Code, Cursor, Codex, Gemini CLI, etc.) connects to `heliovox-mcp` or opens this repository, follow these rules.
 

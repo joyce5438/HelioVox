@@ -1663,6 +1663,9 @@ pub async fn start_mcp_http_bridge(shared: SharedState) {
                 if let Err(e) = check_mcp_access(&st, &headers) {
                     return e;
                 }
+                if !matches!(req.voice_enhance.as_str(), "off" | "broadcast" | "ai_denoise") {
+                    return (StatusCode::BAD_REQUEST, Json(json!({"ok": false, "error": "Invalid voice_enhance"})));
+                }
                 let p = st.project.lock().unwrap().clone();
                 let res = tokio::task::spawn_blocking(move || audio::export_project(&p, &req))
                     .await

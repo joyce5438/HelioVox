@@ -184,6 +184,15 @@ export interface CostEstimate {
   model: string;
 }
 
+export interface ExportRequest {
+  output_path: string;
+  format: "wav" | "mp3" | "m4a";
+  normalize_lufs: boolean;
+  voice_enhance?: "off" | "broadcast" | "ai_denoise";
+  export_srt: boolean;
+  export_stems: boolean;
+}
+
 export interface ExportResult {
   audio_path: string;
   srt_path?: string | null;

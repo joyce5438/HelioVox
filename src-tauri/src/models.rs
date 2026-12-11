@@ -366,11 +366,15 @@ fn default_srt_max_chars() -> usize {
     16
 }
 
+fn default_voice_enhance() -> String { "off".to_string() }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportRequest {
     pub output_path: String,
     pub format: String, // "wav" | "mp3" | "m4a"
     pub normalize_lufs: bool,
+    #[serde(default = "default_voice_enhance")]
+    pub voice_enhance: String,
     pub export_srt: bool,
     pub export_stems: bool,
     #[serde(default = "default_srt_max_chars")]
