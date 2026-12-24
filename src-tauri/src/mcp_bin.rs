@@ -463,12 +463,12 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "heliovox_ai_music_generate",
-            "description": "Generate custom BGM music using Google Lyria (lyria-3-clip-preview for 30s clips or lyria-3.5 for full-length songs) with the user's GEMINI_API_KEY. Saves locally and optionally inserts directly onto track_id at start_sec.",
+            "description": "Generate custom BGM music using Google Lyria (lyria-3-clip-preview for 30s clips, lyria-3.5 for full-length songs, or lyria-4 for 48kHz up-to-5min tracks) or ElevenLabs Music v2. Saves locally and optionally inserts directly onto track_id at start_sec.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "prompt": { "type": "string", "description": "Style/mood/BPM description, e.g. 'Lo-Fi cafe piano 90 BPM warm chill'" },
-                    "model": { "type": "string", "enum": ["lyria-3-clip-preview", "lyria-3.5", "elevenlabs_music_v2"] },
+                    "model": { "type": "string", "enum": ["lyria-3-clip-preview", "lyria-3.5", "lyria-4", "elevenlabs_music_v2"] },
                     "title": { "type": "string", "description": "Optional custom display name for the saved track" },
                     "instrumental": { "type": "boolean", "description": "Default true (no vocals)" },
                     "duration_sec": { "type": "number", "description": "Optional target duration in seconds (2-300); trims cleanly with fade-out if shorter than generated audio" },

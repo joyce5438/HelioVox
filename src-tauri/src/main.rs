@@ -866,6 +866,7 @@ pub(crate) async fn run_ai_music_generation(
         "ElevenLabs Music"
     } else {
         match trimmed_model {
+            "lyria-4" => "lyria-4",
             "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
             _ => "lyria-3-clip-preview",
         }

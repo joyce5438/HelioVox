@@ -1035,7 +1035,7 @@ function HelioVoxInner({
   const [onlineSounds, setOnlineSounds] = useState<SoundAsset[]>([]);
   const [aiMusicList, setAiMusicList] = useState<SoundAsset[]>([]);
   const [aiPrompt, setAiPrompt] = useState<string>("");
-  const [aiModel, setAiModel] = useState<"lyria-3-clip-preview" | "lyria-3.5" | "elevenlabs_music_v2">("lyria-3-clip-preview");
+  const [aiModel, setAiModel] = useState<"lyria-3-clip-preview" | "lyria-3.5" | "lyria-4" | "elevenlabs_music_v2">("lyria-3-clip-preview");
   const [aiDurationSec, setAiDurationSec] = useState<string>("30");
   const [aiInstrumental, setAiInstrumental] = useState<boolean>(true);
   const [aiGenerating, setAiGenerating] = useState<boolean>(false);
@@ -7231,17 +7231,18 @@ function HelioVoxInner({
                       style={{ width: 225, fontSize: 12 }}
                       value={aiModel}
                       onChange={(e) => {
-                        const m = e.target.value as "lyria-3-clip-preview" | "lyria-3.5" | "elevenlabs_music_v2";
+                        const m = e.target.value as "lyria-3-clip-preview" | "lyria-3.5" | "lyria-4" | "elevenlabs_music_v2";
                         setAiModel(m);
                         if (m === "lyria-3-clip-preview" && Number(aiDurationSec) > 30) {
                           setAiDurationSec("30");
-                        } else if (m === "lyria-3.5" && Number(aiDurationSec) === 30) {
+                        } else if ((m === "lyria-3.5" || m === "lyria-4") && Number(aiDurationSec) === 30) {
                           setAiDurationSec("60");
                         }
                       }}
                     >
                       <option value="lyria-3-clip-preview">{t("sounds.aiModelClip")}</option>
                       <option value="lyria-3.5">{t("sounds.aiModelFull")}</option>
+                      <option value="lyria-4">{t("sounds.aiModelLyria4")}</option>
                       <option value="elevenlabs_music_v2">{t("sounds.aiModelElMusic")}</option>
                     </select>
                     <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--text-secondary)" }}>
@@ -7249,7 +7250,7 @@ function HelioVoxInner({
                       <input
                         type="number"
                         min={3}
-                        max={aiModel === "lyria-3-clip-preview" ? 30 : 240}
+                        max={aiModel === "lyria-4" ? 300 : aiModel === "lyria-3-clip-preview" ? 30 : 240}
                         step={1}
                         className="text-input"
                         style={{ width: 64, padding: "5px 8px", textAlign: "center" }}

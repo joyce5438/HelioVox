@@ -253,6 +253,7 @@ pub async fn generate_lyria_music(
     }
 
     let model_id = match model.trim() {
+        "lyria-4" => "lyria-4",
         "lyria-3.5" | "lyria-3-pro-preview" => "lyria-3.5",
         _ => "lyria-3-clip-preview",
     };
@@ -268,7 +269,7 @@ pub async fn generate_lyria_music(
         final_prompt.push_str(". Instrumental only, no vocals.");
     }
     if let Some(sec) = target_duration_sec {
-        if sec >= 3.0 && model_id == "lyria-3.5" {
+        if sec >= 3.0 && (model_id == "lyria-3.5" || model_id == "lyria-4") {
             final_prompt.push_str(&format!(
                 " Target duration: approximately {} seconds.",
                 sec.round() as u32

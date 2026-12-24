@@ -15,18 +15,35 @@ pub fn hidden_command<S: AsRef<std::ffi::OsStr>>(program: S) -> Command {
 }
 
 fn media_binary(name: &str) -> std::path::PathBuf {
-    #[cfg(target_os = "macos")]
-    for prefix in ["/opt/homebrew/bin", "/usr/local/bin"] {
-        let path = Path::new(prefix).join(name);
-        if path.exists() { return path; }
-    }
-    let filename = if cfg!(target_os = "windows") { format!("{name}.exe") } else { name.to_string() };
+    let filename = if cfg!(target_os = "windows") {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    };
+    // 1. Always prefer app-bundled static binary first (immune to Homebrew / system dylib drift)
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
+            #[cfg(target_os = "macos")]
+            {
+                let macos_res = dir.join("../Resources/bin").join(&filename);
+                if macos_res.exists() {
+                    return macos_res;
+                }
+            }
             for relative in ["bin", "resources/bin", "resources", ""] {
                 let path = dir.join(relative).join(&filename);
-                if path.exists() { return path; }
+                if path.exists() {
+                    return path;
+                }
             }
+        }
+    }
+    // 2. Fallback to Homebrew (dev/test on macOS) or system PATH
+    #[cfg(target_os = "macos")]
+    for prefix in ["/opt/homebrew/bin", "/usr/local/bin"] {
+        let path = Path::new(prefix).join(&filename);
+        if path.exists() {
+            return path;
         }
     }
     filename.into()

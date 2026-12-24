@@ -887,10 +887,11 @@ impl AiMusicRecord {
             name: self.name.clone(),
             category: "ai_music".to_string(),
             duration_sec: self.duration_sec,
-            license: if self.model == "lyria-3.5" {
-                "Lyria 3.5".to_string()
-            } else {
-                "Lyria 3 Clip".to_string()
+            license: match self.model.as_str() {
+                "lyria-4" => "Lyria 4".to_string(),
+                "lyria-3.5" => "Lyria 3.5".to_string(),
+                "ElevenLabs Music" | "elevenlabs_music_v2" => "ElevenLabs Music v2".to_string(),
+                _ => "Lyria 3 Clip".to_string(),
             },
             author: self.prompt.clone(),
             local_path: Some(self.file_path.clone()),
